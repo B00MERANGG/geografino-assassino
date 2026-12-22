@@ -27,7 +27,7 @@
 ["HMS Birkenhead","1845 steam troopship","ZAF","vulcan|hmsvulcan"],
 ["Swartkrans","Fossil-bearing cave in South Africa","ZAF",""],
 ["Cape Fold Belt","Late Paleozoic fold and thrust belt in southwestern South Africa","ZAF","kapfaltengurtel|cinturondeplieguesdelcabo|ceintureplisseeducap"],
-["Emlembe","Mountain in South Africa","ZAF","monteemlembe"],
+["Emlembe","Mountain in South Africa and Eswatini","ZAF","monteemlembe"],
 ["Prince George Circuit","Motorsport track in South Africa","ZAF","circuitoprincegeorge|circuitdeastlondon|circuitdeeastlondon|circuitodeeastlondon|circuitprincegeorge|circuitodieastlondon"],
 ["Agulhas National Park","National park in the Western Cape, South Africa","ZAF","agulhasnationaalpark|parquenacionalagulhas|parcnationaldesagulhas|parconazionaleagulhas|nationaalparkagulhas"],
 ["Mountain Zebra National Park","National park of South Africa","ZAF","parconazionaledellazebradimontagna|parcnationaldeszebresdemontagne|parconazionalemountainzebra|nationaalparkbergkwagga"],
@@ -46,7 +46,7 @@
 ["Makapansgat","Archaeological and paleontological site in South Africa","ZAF","makapanvalley"],
 ["Voortrekker Monument","Landmark in South Africa","ZAF","voortrekkerdenkmal|monumentoalvoortrekker|monumentovoortrekker"],
 ["Marakele National Park","National park in South Africa","ZAF","kransbergnationalpark|parconazionalemarakele|parquenacionaldemarakele|parcnationaldemarakele|nationaalparkmarakele"],
-["Njesuthi","Mountain in South Africa","ZAF",""],
+["Njesuthi","Mountain in South Africa and Lesotho","ZAF",""],
 ["Ponte City","Skyscraper in South Africa","ZAF","pontecityapartments|tourpontecity|pontetower"],
 ["Blyde River Canyon","Landmark in South Africa","ZAF","blyderivierspoort"],
 ["Diepkloof Rock Shelter","Rock shelter in South Africa","ZAF","refugioenlarocaendiepkloof|diepkloof"],
@@ -118,4 +118,8 @@
 ["Nurul Islam Mosque","Mosque in South Africa","ZAF",""],
 ["Slangkop Lighthouse","Lighthouse in South Africa","ZAF","slangkopvuurtoring|leuchtturmslangkop|phareslangkop|farodislangkop"],
 ["Statue of Mahatma Gandhi","Statue in Johannesburg","ZAF","statueofmahatmagandhijohannesburg|estatuademahatmagandhi"],
-["UShaka Marine World","Aquarium theme park in Durban KZN, South Africa","ZAF","mondemarindushaka|ushaka"]]}
+["UShaka Marine World","Aquarium theme park in Durban KZN, South Africa","ZAF","mondemarindushaka|ushaka"],
+["Ghaamsberg","Mountain in North Cape, South Africa","ZAF",""],
+["Popple Peak","Mountain in South Africa and Lesotho","ZAF","popplepiek"],
+["KwaDuma","Mountain peak in the Drakensberg","ZAF",""],
+["Sacred caves of the Basotho","Saurabh Tiwari has reviewed it , According to him \"The most marvelous, time enjoying place","ZAF","cuevassagradasdelosbasotho"]]}

@@ -120,7 +120,7 @@
 ["Lion of Babylon","Landmark in Iraq","IRQ","leondebabilonia|liondebabylone"],
 ["M’lefaat","Archaeological site in Iraq","IRQ",""],
 ["Tal Afar Citadel","Citadel of Tal Afar, Iraq","IRQ","zitadellevontalafar|ciudadeladetalafar|cidadeladetalafar"],
-["Tell Shemshara","Archaeological site in Iran","IRN","tellschemschara|tellshemsharah|shusharra"],
+["Tell Shemshara","Archaeological site in Iran and Iraq","IRQ","tellschemschara|tellshemsharah|shusharra"],
 ["Uzbek Mosque","Old Iraqi mosque built in the Ottoman Empire in 1682","IRQ","alazbakmosque|mosqueofalazbak|azbakmosque"],
 ["Abbasid Palace","Ancient Abbasid complex in Baghdad, Iraq","IRQ","palaisabbasside"],
 ["Al-Basha Mosque","Mosque in Mosul, Iraq","IRQ","pashamosquemosul|pashamosque"],
@@ -138,4 +138,6 @@
 ["Qasr Shemamok","Archaeological site in Iraq","IRQ","kilizu"],
 ["Qermez Dere","Early Neolithic settlement in Iraq","IRQ",""],
 ["Sherwana Castle","Palace-fortification in Iraq","IRQ","castillodesherwana|chateaudesherwana"],
-["Sultan Wais Mosque","Mosque in Iraq","IRQ","جامعالسلطانويس"]]}
+["Sultan Wais Mosque","Mosque in Iraq","IRQ","جامعالسلطانويس"],
+["Zubaydah Trail","Islamic pilgrimage and trade route","IRQ","darbzubayda"],
+["Karameh Border Crossing","Bridge in Turaibil, Iraq","IRQ",""]]}

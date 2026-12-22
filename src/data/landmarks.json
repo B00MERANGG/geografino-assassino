@@ -37,24 +37,46 @@
   "A landmark in the United Arab Emirates": "the-united-arab-emirates",
   "A landmark in the Netherlands": "the-netherlands",
   "A landmark in the United States, but not in New York": "the-united-states-but-not-in-new-york",
+  "A landmark in Afghanistan": "afghanistan",
   "A landmark in Albania": "albania",
   "A landmark in Algeria": "algeria",
+  "A landmark in Andorra": "andorra",
+  "A landmark in Angola": "angola",
   "A landmark in Argentina": "argentina",
   "A landmark in Armenia": "armenia",
   "A landmark in Austria": "austria",
   "A landmark in Azerbaijan": "azerbaijan",
+  "A landmark in Bangladesh": "bangladesh",
+  "A landmark in Belarus": "belarus",
   "A landmark in Belgium": "belgium",
+  "A landmark in Belize": "belize",
+  "A landmark in Bolivia": "bolivia",
   "A landmark in Bosnia and Herzegovina": "bosnia-and-herzegovina",
   "A landmark in Bulgaria": "bulgaria",
+  "A landmark in Cambodia": "cambodia",
+  "A landmark in Cameroon": "cameroon",
   "A landmark in Canada": "canada",
+  "A landmark in Cape Verde": "cape-verde",
   "A landmark in Chile": "chile",
+  "A landmark in Colombia": "colombia",
+  "A landmark in Costa Rica": "costa-rica",
   "A landmark in Croatia": "croatia",
+  "A landmark in Cuba": "cuba",
+  "A landmark in Cyprus": "cyprus",
   "A landmark in Czechia": "czechia",
   "A landmark in Denmark": "denmark",
+  "A landmark in the Dominican Republic": "the-dominican-republic",
+  "A landmark in DR Congo": "dr-congo",
+  "A landmark in Ecuador": "ecuador",
+  "A landmark in El Salvador": "el-salvador",
   "A landmark in Estonia": "estonia",
+  "A landmark in Ethiopia": "ethiopia",
   "A landmark in Finland": "finland",
   "A landmark in France": "france",
   "A landmark in Georgia": "georgia",
+  "A landmark in Ghana": "ghana",
+  "A landmark in Guatemala": "guatemala",
+  "A landmark in Honduras": "honduras",
   "A landmark in Hungary": "hungary",
   "A landmark in Iceland": "iceland",
   "A landmark in Indonesia": "indonesia",
@@ -62,247 +84,590 @@
   "A landmark in Iraq": "iraq",
   "A landmark in Ireland": "ireland",
   "A landmark in Italy": "italy",
+  "A landmark in Jordan": "jordan",
   "A landmark in Kazakhstan": "kazakhstan",
+  "A landmark in Kenya": "kenya",
+  "A landmark in Kosovo": "kosovo",
+  "A landmark in Kyrgyzstan": "kyrgyzstan",
+  "A landmark in Laos": "laos",
+  "A landmark in Latvia": "latvia",
+  "A landmark in Lebanon": "lebanon",
+  "A landmark in Libya": "libya",
+  "A landmark in Liechtenstein": "liechtenstein",
   "A landmark in Lithuania": "lithuania",
+  "A landmark in Luxembourg": "luxembourg",
+  "A landmark in Madagascar": "madagascar",
   "A landmark in Malaysia": "malaysia",
+  "A landmark in Malta": "malta",
+  "A landmark in Moldova": "moldova",
+  "A landmark in Mongolia": "mongolia",
+  "A landmark in Montenegro": "montenegro",
   "A landmark in Morocco": "morocco",
+  "A landmark in Mozambique": "mozambique",
+  "A landmark in Myanmar": "myanmar",
+  "A landmark in Namibia": "namibia",
   "A landmark in Nepal": "nepal",
   "A landmark in New Zealand": "new-zealand",
+  "A landmark in Nigeria": "nigeria",
+  "A landmark in North Korea": "north-korea",
   "A landmark in North Macedonia": "north-macedonia",
   "A landmark in Norway": "norway",
+  "A landmark in Oman": "oman",
   "A landmark in Pakistan": "pakistan",
   "A landmark in Palestine": "palestine",
+  "A landmark in Panama": "panama",
+  "A landmark in Papua New Guinea": "papua-new-guinea",
   "A landmark in Peru": "peru",
+  "A landmark in the Philippines": "the-philippines",
   "A landmark in Poland": "poland",
+  "A landmark in Qatar": "qatar",
   "A landmark in Romania": "romania",
   "A landmark in Russia": "russia",
+  "A landmark in Saudi Arabia": "saudi-arabia",
   "A landmark in Serbia": "serbia",
+  "A landmark in Singapore": "singapore",
   "A landmark in Slovakia": "slovakia",
   "A landmark in Slovenia": "slovenia",
   "A landmark in South Africa": "south-africa",
   "A landmark in South Korea": "south-korea",
+  "A landmark in Sri Lanka": "sri-lanka",
+  "A landmark in Sudan": "sudan",
   "A landmark in Sweden": "sweden",
   "A landmark in Switzerland": "switzerland",
   "A landmark in Syria": "syria",
+  "A landmark in Taiwan": "taiwan",
+  "A landmark in Tajikistan": "tajikistan",
+  "A landmark in Tanzania": "tanzania",
   "A landmark in Thailand": "thailand",
   "A landmark in Tunisia": "tunisia",
+  "A landmark in Turkmenistan": "turkmenistan",
+  "A landmark in Uganda": "uganda",
   "A landmark in Ukraine": "ukraine",
   "A landmark in the United Kingdom": "the-united-kingdom",
+  "A landmark in Uruguay": "uruguay",
   "A landmark in Uzbekistan": "uzbekistan",
-  "A landmark in Vietnam": "vietnam"
+  "A landmark in Venezuela": "venezuela",
+  "A landmark in Vietnam": "vietnam",
+  "A landmark in Yemen": "yemen",
+  "A landmark in Zambia": "zambia",
+  "A landmark in a Caribbean country": "a-caribbean-country",
+  "A landmark in a Pacific island country": "a-pacific-island-country",
+  "A landmark in West Africa": "west-africa",
+  "A landmark in Central Africa": "central-africa",
+  "A landmark in East Africa": "east-africa",
+  "A landmark in southern Africa": "southern-africa",
+  "A landmark in Central America": "central-america",
+  "A landmark in Central Asia": "central-asia",
+  "A landmark in Southeast Asia": "southeast-asia",
+  "A landmark on the Arabian Peninsula": "the-arabian-peninsula",
+  "A landmark in one of Europe’s smallest countries": "one-of-europes-smallest-countries",
+  "A landmark in Bhutan, Nepal, Sri Lanka or the Maldives": "bhutan-nepal-sri-lanka-or-the-maldives",
+  "A landmark in Guyana, Suriname, Paraguay or Uruguay": "guyana-suriname-paraguay-or-uruguay"
  },
  "fresh": [
   [
+   "A landmark in Afghanistan",
+   "far"
+  ],
+  [
    "A landmark in Albania",
-   "ALB"
+   "known"
   ],
   [
    "A landmark in Algeria",
-   "DZA"
+   "known"
+  ],
+  [
+   "A landmark in Andorra",
+   "far"
+  ],
+  [
+   "A landmark in Angola",
+   "far"
   ],
   [
    "A landmark in Argentina",
-   "ARG"
+   "known"
   ],
   [
    "A landmark in Armenia",
-   "ARM"
+   "known"
   ],
   [
    "A landmark in Austria",
-   "AUT"
+   "known"
   ],
   [
    "A landmark in Azerbaijan",
-   "AZE"
+   "known"
+  ],
+  [
+   "A landmark in Bangladesh",
+   "far"
+  ],
+  [
+   "A landmark in Belarus",
+   "known"
   ],
   [
    "A landmark in Belgium",
-   "BEL"
+   "known"
+  ],
+  [
+   "A landmark in Belize",
+   "far"
+  ],
+  [
+   "A landmark in Bolivia",
+   "known"
   ],
   [
    "A landmark in Bosnia and Herzegovina",
-   "BIH"
+   "known"
   ],
   [
    "A landmark in Bulgaria",
-   "BGR"
+   "known"
+  ],
+  [
+   "A landmark in Cambodia",
+   "far"
+  ],
+  [
+   "A landmark in Cameroon",
+   "far"
   ],
   [
    "A landmark in Canada",
-   "CAN"
+   "known"
+  ],
+  [
+   "A landmark in Cape Verde",
+   "far"
   ],
   [
    "A landmark in Chile",
-   "CHL"
+   "known"
+  ],
+  [
+   "A landmark in Colombia",
+   "known"
+  ],
+  [
+   "A landmark in Costa Rica",
+   "far"
   ],
   [
    "A landmark in Croatia",
-   "HRV"
+   "known"
+  ],
+  [
+   "A landmark in Cuba",
+   "far"
+  ],
+  [
+   "A landmark in Cyprus",
+   "far"
   ],
   [
    "A landmark in Czechia",
-   "CZE"
+   "known"
   ],
   [
    "A landmark in Denmark",
-   "DNK"
+   "known"
+  ],
+  [
+   "A landmark in the Dominican Republic",
+   "far"
+  ],
+  [
+   "A landmark in DR Congo",
+   "far"
+  ],
+  [
+   "A landmark in Ecuador",
+   "far"
+  ],
+  [
+   "A landmark in El Salvador",
+   "far"
   ],
   [
    "A landmark in Estonia",
-   "EST"
+   "known"
+  ],
+  [
+   "A landmark in Ethiopia",
+   "known"
   ],
   [
    "A landmark in Finland",
-   "FIN"
+   "known"
   ],
   [
    "A landmark in France",
-   "FRA"
+   "known"
   ],
   [
    "A landmark in Georgia",
-   "GEO"
+   "known"
+  ],
+  [
+   "A landmark in Ghana",
+   "far"
+  ],
+  [
+   "A landmark in Guatemala",
+   "known"
+  ],
+  [
+   "A landmark in Honduras",
+   "far"
   ],
   [
    "A landmark in Hungary",
-   "HUN"
+   "known"
   ],
   [
    "A landmark in Iceland",
-   "ISL"
+   "known"
   ],
   [
    "A landmark in Indonesia",
-   "IDN"
+   "known"
   ],
   [
    "A landmark in Iran",
-   "IRN"
+   "known"
   ],
   [
    "A landmark in Iraq",
-   "IRQ"
+   "known"
   ],
   [
    "A landmark in Ireland",
-   "IRL"
+   "known"
   ],
   [
    "A landmark in Italy",
-   "ITA"
+   "known"
+  ],
+  [
+   "A landmark in Jordan",
+   "far"
   ],
   [
    "A landmark in Kazakhstan",
-   "KAZ"
+   "known"
+  ],
+  [
+   "A landmark in Kenya",
+   "far"
+  ],
+  [
+   "A landmark in Kosovo",
+   "far"
+  ],
+  [
+   "A landmark in Kyrgyzstan",
+   "far"
+  ],
+  [
+   "A landmark in Laos",
+   "far"
+  ],
+  [
+   "A landmark in Latvia",
+   "known"
+  ],
+  [
+   "A landmark in Lebanon",
+   "far"
+  ],
+  [
+   "A landmark in Libya",
+   "far"
+  ],
+  [
+   "A landmark in Liechtenstein",
+   "far"
   ],
   [
    "A landmark in Lithuania",
-   "LTU"
+   "known"
+  ],
+  [
+   "A landmark in Luxembourg",
+   "far"
+  ],
+  [
+   "A landmark in Madagascar",
+   "far"
   ],
   [
    "A landmark in Malaysia",
-   "MYS"
+   "known"
+  ],
+  [
+   "A landmark in Malta",
+   "far"
+  ],
+  [
+   "A landmark in Moldova",
+   "far"
+  ],
+  [
+   "A landmark in Mongolia",
+   "far"
+  ],
+  [
+   "A landmark in Montenegro",
+   "far"
   ],
   [
    "A landmark in Morocco",
-   "MAR"
+   "known"
+  ],
+  [
+   "A landmark in Mozambique",
+   "far"
+  ],
+  [
+   "A landmark in Myanmar",
+   "far"
+  ],
+  [
+   "A landmark in Namibia",
+   "far"
   ],
   [
    "A landmark in Nepal",
-   "NPL"
+   "known"
   ],
   [
    "A landmark in New Zealand",
-   "NZL"
+   "known"
+  ],
+  [
+   "A landmark in Nigeria",
+   "far"
+  ],
+  [
+   "A landmark in North Korea",
+   "far"
   ],
   [
    "A landmark in North Macedonia",
-   "MKD"
+   "known"
   ],
   [
    "A landmark in Norway",
-   "NOR"
+   "known"
+  ],
+  [
+   "A landmark in Oman",
+   "far"
   ],
   [
    "A landmark in Pakistan",
-   "PAK"
+   "known"
   ],
   [
    "A landmark in Palestine",
-   "PSE"
+   "known"
+  ],
+  [
+   "A landmark in Panama",
+   "far"
+  ],
+  [
+   "A landmark in Papua New Guinea",
+   "far"
   ],
   [
    "A landmark in Peru",
-   "PER"
+   "known"
+  ],
+  [
+   "A landmark in the Philippines",
+   "known"
   ],
   [
    "A landmark in Poland",
-   "POL"
+   "known"
+  ],
+  [
+   "A landmark in Qatar",
+   "far"
   ],
   [
    "A landmark in Romania",
-   "ROU"
+   "known"
   ],
   [
    "A landmark in Russia",
-   "RUS"
+   "known"
+  ],
+  [
+   "A landmark in Saudi Arabia",
+   "known"
   ],
   [
    "A landmark in Serbia",
-   "SRB"
+   "known"
+  ],
+  [
+   "A landmark in Singapore",
+   "far"
   ],
   [
    "A landmark in Slovakia",
-   "SVK"
+   "known"
   ],
   [
    "A landmark in Slovenia",
-   "SVN"
+   "known"
   ],
   [
    "A landmark in South Africa",
-   "ZAF"
+   "known"
   ],
   [
    "A landmark in South Korea",
-   "KOR"
+   "known"
+  ],
+  [
+   "A landmark in Sri Lanka",
+   "known"
+  ],
+  [
+   "A landmark in Sudan",
+   "far"
   ],
   [
    "A landmark in Sweden",
-   "SWE"
+   "known"
   ],
   [
    "A landmark in Switzerland",
-   "CHE"
+   "known"
   ],
   [
    "A landmark in Syria",
-   "SYR"
+   "known"
+  ],
+  [
+   "A landmark in Taiwan",
+   "known"
+  ],
+  [
+   "A landmark in Tajikistan",
+   "far"
+  ],
+  [
+   "A landmark in Tanzania",
+   "far"
   ],
   [
    "A landmark in Thailand",
-   "THA"
+   "known"
   ],
   [
    "A landmark in Tunisia",
-   "TUN"
+   "known"
+  ],
+  [
+   "A landmark in Turkmenistan",
+   "far"
+  ],
+  [
+   "A landmark in Uganda",
+   "far"
   ],
   [
    "A landmark in Ukraine",
-   "UKR"
+   "known"
   ],
   [
    "A landmark in the United Kingdom",
-   "GBR"
+   "known"
+  ],
+  [
+   "A landmark in Uruguay",
+   "far"
   ],
   [
    "A landmark in Uzbekistan",
-   "UZB"
+   "known"
+  ],
+  [
+   "A landmark in Venezuela",
+   "known"
   ],
   [
    "A landmark in Vietnam",
-   "VNM"
+   "known"
+  ],
+  [
+   "A landmark in Yemen",
+   "far"
+  ],
+  [
+   "A landmark in Zambia",
+   "far"
+  ],
+  [
+   "A landmark in a Caribbean country",
+   "far"
+  ],
+  [
+   "A landmark in a Pacific island country",
+   "far"
+  ],
+  [
+   "A landmark in West Africa",
+   "far"
+  ],
+  [
+   "A landmark in Central Africa",
+   "far"
+  ],
+  [
+   "A landmark in East Africa",
+   "far"
+  ],
+  [
+   "A landmark in southern Africa",
+   "far"
+  ],
+  [
+   "A landmark in Central America",
+   "far"
+  ],
+  [
+   "A landmark in Central Asia",
+   "far"
+  ],
+  [
+   "A landmark in Southeast Asia",
+   "far"
+  ],
+  [
+   "A landmark on the Arabian Peninsula",
+   "far"
+  ],
+  [
+   "A landmark in one of Europe’s smallest countries",
+   "far"
+  ],
+  [
+   "A landmark in Bhutan, Nepal, Sri Lanka or the Maldives",
+   "far"
+  ],
+  [
+   "A landmark in Guyana, Suriname, Paraguay or Uruguay",
+   "far"
   ]
  ]
 }

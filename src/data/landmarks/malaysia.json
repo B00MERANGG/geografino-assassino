@@ -16,9 +16,9 @@
 ["Mount Tahan","Mountain in Malaysia","MYS","tahan|gunungtahan|montetahan"],
 ["Sultan Salahuddin Abdul Aziz Mosque","Mosque in Malaysia","MYS","sultansalahuddinabdulazizshahmosque|sultanselahaddinabdulazizcamii|abdulazizshahmoschee|mezquitasultansalahuddinabdulaziz|mosqueesultansalahuddinabdulaziz"],
 ["Cameron Highlands","District in Malaysia","MYS","cameronhooglanden|cameronhighlandsdistrict"],
-["Bukit Pagon","Mountain in Malaysia","MYS",""],
+["Bukit Pagon","Mountain in Malaysia and Brunei","MYS",""],
 ["Penang Bridge","Road bridge connecting Penang Island with the Malay Peninsula","MYS","e36|jambatanpulaupinang|penangbrucke|pontdepenang|pontepenang"],
-["Johor–Singapore Causeway","Border connection between Peninsula Malaysia and Singapore","SGP","calzadajohorsingapur|chausseejohorsingapour"],
+["Johor–Singapore Causeway","Border connection between Peninsula Malaysia and Singapore","MYS","calzadajohorsingapur|chausseejohorsingapour"],
 ["Independence Square","Square in Kuala Lumpur, Malaysia","MYS","plazamerdeka|merdekasquare|dataranmerdeka|unabhangigkeitsplatz|placedelindependance"],
 ["Bukit Jalil National Stadium","Stadium in Malaysia","MYS","nationalstadionbukitjalil|nationalstadiumbukitjalil|estadionacionalbukitjalil|stadenationalbukitjalil|stadionazionaledibukitjalil|nationalstadium"],
 ["Islamic Arts Museum Malaysia","Art museum in Kuala Lumpur","MYS","museedesartsislamiquesdemalaisie|museodarteislamicadellamalaysia|iamm"],
@@ -168,4 +168,5 @@
 ["Tun Abdul Aziz Mosque","Mosque in Petaling Jaya, Selangor, Malaysia","MYS",""],
 ["Tun Hussein Onn Jamek Mosque","Mosque in Malaysia","MYS","masjidjameklarkin"],
 ["Ungku Tun Aminah Jamek Mosque","Mosque in Johor Bahru, Johor, Malaysia","MYS","ungkutunaminahmosque"],
-["Zoo Taiping","Zoo in Perak, Malaysia","MYS","zoologicodetaiping|taipingzoo|zooditaiping"]]}
+["Zoo Taiping","Zoo in Perak, Malaysia","MYS","zoologicodetaiping|taipingzoo|zooditaiping"],
+["Retak Hill","Hill in Temburong District, Brunei","MYS",""]]}

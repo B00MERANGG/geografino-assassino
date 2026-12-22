@@ -98,7 +98,7 @@
 ["Grand Mosque of Oujda","Mosque in Oujda, Morocco","MAR","thegreatmosqueofoujda|greatmosqueofoujda|granmezquitadeoujda|grandemosqueedoujda"],
 ["Khenifra National Park","National park in central Morocco","MAR","parquenacionaldejenifra|parcnationaldekhenifra|parconazionaledikhenifra|parquenacionalkhenifra"],
 ["Marinid Tombs","Landmark in Morocco","MAR","merenidtombs|merinidengraber|tumbasbenimerinas|tombeauxdesmerinides|tombemerinidi"],
-["Mohammed VI Bridge","Bridge in China","CHN","puentemohamedvi|pontmohammedvi|pontemohammedvi"],
+["Mohammed VI Bridge","Bridge in China and Morocco","MAR","puentemohamedvi|pontmohammedvi|pontemohammedvi"],
 ["Moulay Slimane Mosque","Mosque in Rabat, Morocco","MAR","mezquitademoulayslimane|mosqueemoulayslimane"],
 ["Msoura","Archaeological site in Morocco","MAR","mzora|steinkreisvonmzora|msourastonecircle|enzora|cromlechdemzora"],
 ["Museum of History and Civilizations","Archaeological museum in Rabat, Morocco","MAR","rabatarchaeologicalmuseum|museearcheologiquederabat|archaologischesmuseumrabat|museumofhistoryandcivilizationsinrabat|museoarqueologicoderabat|museedelhistoireetdescivilisationsderabat|museuarqueologicoderabat"],
@@ -150,4 +150,5 @@
 ["R’cif Mosque","Mosque in Fez, Morocco","MAR","errasifmosque|mosqueercif|alraseefmosque|mezquitadeerrasif|mosqueeerrasif"],
 ["Sahrij Madrasa","Mosque in Morocco","MAR","medersaessahrij|madrasasahrij|medersasahrij|madrasaalsahrij|sihrijmadrasa"],
 ["Tamnougalt","Castle in Morocco","MAR","tamnugalt|tamnougalte"],
-["Tetouan Archaeological Museum","Museum in Morocco","MAR","archeologymuseumintetouan|mathafalathari|museedarcheologieatetouan|museeethnographiquedetetouan|archaologischesmuseumtetouan|archaeologicalmuseumoftetouan|museoarqueologicodetetuan|museearcheologiquedetetouan"]]}
+["Tetouan Archaeological Museum","Museum in Morocco","MAR","archeologymuseumintetouan|mathafalathari|museedarcheologieatetouan|museeethnographiquedetetouan|archaologischesmuseumtetouan|archaeologicalmuseumoftetouan|museoarqueologicodetetuan|museearcheologiquedetetouan"],
+["Chouara Tannery","Moroccan Tannery in Fez","MAR","chouaragerberei|tanneriechouara|conceriachouara"]]}

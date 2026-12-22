@@ -217,17 +217,23 @@ export async function fill(list: Prompt[]): Promise<void> {
   }));
 }
 
+/** The landmarks everybody has a chance with, and those of countries that few people know much about. */
+const farAway = new Set((long.fresh as string[][]).filter(([, how]) => how === 'far').map(([text]) => text));
+const landmarks = (far: boolean) => prompts.filter((p) => p.topic === 'landmarks' && farAway.has(p.kind) === far);
+
 /** Seven questions, one from every topic, in a random order. */
 export function freshPrompts(random: Random): Prompt[] {
-  return shuffle(TOPICS.map((t) => pick(prompts.filter((p) => p.topic === t), random)), random);
+  return shuffle(TOPICS.map((t) => pick(t === 'landmarks' ? landmarks(random() < 1 / 3) : prompts.filter((p) => p.topic === t), random)), random);
 }
 
 /** The same for everyone on a day. Every topic goes round in a fixed order, so a question only comes back after all the others. */
 export function dailyPrompts(day: string): Prompt[] {
   const n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5);
   return shuffle(TOPICS.map((t) => {
-    const all = prompts.filter((p) => p.topic === t);
-    return shuffle(all, seeded(t))[n % all.length];
+    // Every third day it is a country that few people know much about.
+    const far = n % 3 === 2, all = t === 'landmarks' ? landmarks(far) : prompts.filter((p) => p.topic === t);
+    const i = t !== 'landmarks' ? n : far ? Math.floor(n / 3) : n - Math.floor(n / 3);
+    return shuffle(all, seeded(t))[i % all.length];
   }), seeded(`expedition ${day}`));
 }
 

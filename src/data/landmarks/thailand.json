@@ -6,7 +6,7 @@
 ["Ban Chiang","Archaeological site in north-east Thailand","THA","sitioarqueologicodebanchiang"],
 ["Doi Inthanon","Highest mountain of Thailand","THA",""],
 ["Kaeng Krachan National Park","National park in Thailand","THA","nationalparkkaengkrachan|parquenacionalkaengkrachan|parcnationaldekaengkrachan|parconazionaledikaengkrachan|nationaalparkkaengkrachan|parquenacionaldekaengkrachan"],
-["First Thai–Lao Friendship Bridge","Bridge in Laos","LAO","pontdelamitielaothailandaise|erstethailaofreundschaftsbrucke|puentedelaamistadentretailandiaylaos|primopontedellamiciziathailao|thailaofriendshipbridge|pontedaamizadetailandialaos"],
+["First Thai–Lao Friendship Bridge","Bridge in Laos and Thailand","THA","pontdelamitielaothailandaise|erstethailaofreundschaftsbrucke|puentedelaamistadentretailandiaylaos|primopontedellamiciziathailao|thailaofriendshipbridge|pontedaamizadetailandialaos"],
 ["Emerald Buddha","Statue considered the Palladium of Thailand","THA","phrakaeo|phrakaeomorakot|phrakaew|bouddhademeraude|smaragdbuddha|budadeesmeralda|buddhadismeraldo"],
 ["Khao Sok National Park","National park in southern Thailand","THA","khaosok|nationalparkkhaosok|parquenacionaldekhaosok|parcnationaldekhaosok"],
 ["Wat Pho","Buddhist temple in central Bangkok, Thailand","THA","watphotharam|watpo|watpoh|templeoftherecliningbuddha|bouddhacoucheduwatpho|watphrachetuphan|watphrachettuphon|watphrachetuphon"],
@@ -34,7 +34,7 @@
 ["Dusit Palace","Thai royal residence compound","THA","dusitpalast|palaciodedusit|domaineroyaldedusit|palazzodusit"],
 ["Erawan Shrine","Shrine Dedicated to Brahma in Bangkok","THA","thaomahaphromshrine|erawanschrein|santuariodeerawan|sanctuairederawan|santuariodierawan"],
 ["Mu Ko Ang Thong National Park","National park of Thailand","THA","angthong|mukohangthongmarinenationalpark|nationalparkangthong|mukoangthongnationaalpark|parquenacionaldemukoangthong|parcnationaldemukoangthong|angthongnationalmarinepark|parquenacionalmarinhodemukoangthong|nationalparkmukoangthong"],
-["Second Thai–Lao Friendship Bridge","Bridge in Laos","LAO","zweitethailaofreundschaftsbrucke|segundopuentedelaamistadentretailandiaylaos|deuxiemepontdelamitielaothailandaise|secondopontedellamiciziathailao"],
+["Second Thai–Lao Friendship Bridge","Bridge in Laos and Thailand","THA","zweitethailaofreundschaftsbrucke|segundopuentedelaamistadentretailandiaylaos|deuxiemepontdelamitielaothailandaise|secondopontedellamiciziathailao"],
 ["Wat Chedi Luang","Buddhist temple in Chiang Mai, Thailand","THA",""],
 ["Wat Phra Mahathat","Buddhist temple in Nakhon Si Thammarat, Thailand","THA","watphramahathatworamahawihan|watphramahathatworamahawihannakhonsithammarat"],
 ["Phuket Big Buddha","Buddha statue in Phuket province, Thailand","THA","grosserbuddhavonphuket|phuketgiantbuddha|grandbouddhadephuket|groteboeddhavanphuket|grandebuddhadiphuket"],
@@ -158,4 +158,9 @@
 ["Taksin Maharat National Park","National park in Tak Province, Thailand","THA","nationalparktaksinmaharat|parquenacionaldetaksinmaharat"],
 ["Tat Mok National Park","National park in Thailand","THA","parquenacionaldetatmok|parcnationaldetatmok"],
 ["Ton Son Mosque","Mosque in Bangkok, Thailand","THA",""],
-["Wat Lokayasutharam","Temple ruins in Ayutthaya province, Thailand","THA","watlokayasutaram|watlokayasutha"]]}
+["Wat Lokayasutharam","Temple ruins in Ayutthaya province, Thailand","THA","watlokayasutaram|watlokayasutha"],
+["Phou Khe","Mountain in Laos and Thailand","THA",""],
+["Phu Soi Dao","Mountain in Laos and Thailand","THA",""],
+["Doi Phi Pan Nam","Mountain in Laos and Thailand","THA",""],
+["Fifth Thai–Lao Friendship Bridge","Bridge in Laos and Thailand","THA","5ththailaofriendshipbridge|funftethailandischlaotischefreundschaftsbrucke"],
+["Phu Makhuea","Mountain located on the Cambodia-Thailand border","THA",""]]}

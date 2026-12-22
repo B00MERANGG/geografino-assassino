@@ -5,7 +5,7 @@ import { geoContains } from 'd3-geo';
 import { feature } from 'topojson-client';
 import { createServer } from 'vite';
 
-const { ids, info, kinds, at } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const { ids, info, kinds, at, small } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const INDEX = new URL('../src/data/landmarks.json', import.meta.url);
 writeFileSync(INDEX, '{ "files": {}, "fresh": [] }\n'); // so that only the lists written by hand are read
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
@@ -15,10 +15,10 @@ const { countries, byId } = await vite.ssrLoadModule('/src/world.ts');
 await vite.close();
 
 const NOUN = { castle: 'Castle', palace: 'Palace', museum: 'Museum', church: 'Church', mosque: 'Mosque', temple: 'Temple', bridge: 'Bridge', tower: 'Tower', ruin: 'Archaeological site', stadium: 'Stadium', monument: 'Landmark', place: 'Place to visit', volcano: 'Volcano', waterfall: 'Waterfall', cave: 'Cave', park: 'National park', beach: 'Beach', lake: 'Lake', mountain: 'Mountain', rock: 'Rock formation', gorge: 'Gorge', glacier: 'Glacier' };
-const THE = new Set(['USA', 'GBR', 'NLD', 'ARE', 'PHL', 'BHS', 'DOM', 'MDV']);
+const THE = new Set(['USA', 'GBR', 'NLD', 'ARE', 'PHL', 'BHS', 'DOM', 'MDV', 'CAF', 'GMB', 'COM', 'SLB', 'MHL', 'COG']);
 const inThe = (id) => (THE.has(id) ? 'the ' : '') + byId.get(id).name;
 /** Not something to see today, or not a sight at all. */
-const SHIP = /\b(ship|liner|cruiser|destroyer|submarine|battleship|frigate|shipwreck|steamship)\b/i;
+const SHIP = /\b(ship|liner|cruiser|destroyer|submarine(?! \w)|battleship|frigate|shipwreck|steamship)\b/i;
 const GONE = /\b(demolished|destroyed|defunct|ruined stadium|planned|proposed|under construction|cancelled|unbuilt|was an?|lost|closed)\b/i;
 const TOWN = /\b(municipality|human settlement|commune|town|village|city|capital|neighbou?rhood|district|suburb|comune|prefecture|province|metropolis|quarter|parish|company|organi[sz]ation|club|university|school|college|battle|event|regulator|project|camp|prison|cemetery for|list of|wikimedia|human)\b(?! (hall|gate|wall|walls|palace|park|museum|castle|center|centre|square|church|ruins?|of the dead)\b)/i;
 const SIGHT = /\b(in|near|on|of|at|from)\b/i; // a place "in a city" is fine, a city is not
@@ -39,7 +39,7 @@ for (const [k, list] of Object.entries(kinds)) for (const q of list) for (const 
 const OVERRATED = /^(Wikipedia Monument|Château de Montsoreau|Ain-Diab Circuit)/;
 const HERITAGE = new Set(ids.heritage.map(([q]) => q)), ICONS = new Set([...ids.icons.map(([q]) => q), ...Object.keys(info).filter((i) => ['Ctesiphon', 'Casbah of Algiers', 'Dead Sea', 'Jericho'].includes(info[i]?.t))]);
 /** Places of mourning have no business in a game that jokes. */
-const GRIEF = /concentration camp|extermination|massacre|genocide|killing field|holocaust|execution|nazi|war crime|victims|persecuted|train bombing|mass grave|slave market/i;
+const GRIEF = /kurapaty|bab[iy]n? yar|concentration camp|extermination|massacre|genocide|killing field|holocaust|execution|nazi|war crime|victims|persecuted|train bombing|mass grave|slave market/i;
 /** Names people really type that Wikidata doesn't list as such. */
 const ALSO = { 'Kutubiyya Mosque': 'Koutoubia|Koutoubia Mosque', 'Cité de Carcassonne': 'Carcassonne', 'Hobbiton Movie Set': 'Hobbiton', 'Obelisco de Buenos Aires': 'Obelisco|Obelisk', 'The Little Mermaid': 'Little Mermaid', 'Wawel Castle': 'Wawel', 'Ha Long Bay': 'Halong Bay|Ha Long' };
 const upper = (t) => t && t[0].toUpperCase() + t.slice(1);
@@ -48,7 +48,7 @@ for (const [i, x] of Object.entries(info)) {
   if (!x || !kindsOf.has(i)) continue;
   let lands = x.c.split(' '), note = x.d.replace(/\s*\(.*?\)/g, '').trim();
   const kind = [...kindsOf.get(i)];
-  if (SHIP.test(x.d) && !kind.includes('museum')) continue;
+  if (SHIP.test(x.d) && !ICONS.has(i) && !kind.includes('museum')) continue;
   if (GRIEF.test(`${x.t} ${x.d}`)) continue;
   // Ruins ended long ago and are still there to see; a stadium that was pulled down is not. A living city is not a sight.
   const old = kind.includes('ruin') || HERITAGE.has(i);
@@ -65,11 +65,12 @@ for (const [i, x] of Object.entries(info)) {
   }
   if (/israel|tel aviv|settlement/i.test(x.t)) continue;
   if (/israel|tel aviv/i.test(note)) note = '';
+  if (/^(Visoki Dečani|Gračanica Monastery|Prizren Fortress|Newborn monument|National Library of Kosovo|Our Lady of Ljeviš|Patriarch.* of Pe)/.test(x.t)) lands = ['UNK'];
   if (lands.includes('UKR')) lands = lands.filter((l) => l !== 'RUS');
   lands = lands.filter((l) => byId.has(l));
   if (!lands.length) continue;
   if (lands[0] === 'SYR' && /palestin/i.test(note)) note = '';
-  if (!note || VAGUE.test(note) || note.length > 95 || note.length < 9) note = `${NOUN[kind.find((k) => x.t.toLowerCase().includes(NOUN[k].toLowerCase())) ?? kind[0]]} in ${inThe(lands[0])}`;
+  if (!note || VAGUE.test(note) || note.length > 95 || note.length < 9) note = `${NOUN[kind.find((k) => x.t.toLowerCase().includes(NOUN[k].toLowerCase())) ?? kind[0]]} ${lands.length > 3 ? `shared by ${lands.length} countries` : `in ${lands.map(inThe).join(', ').replace(/, ([^,]*)$/, ' and $1')}`}`;
   const full = x.t.replace(/'/g, '’').replace(/\s*\((?!.*(?:19|20)\d\d).*?\)$/, '').replace(/\s*\(.*?\)$/, '');
   const short = full.includes(', ') ? full.split(', ')[0] : full;
   places.push({ i, full, short, lands, note: upper(note).replace(/\.$/, ''), kind: new Set(kind), exact: exact.get(i) ?? new Set(), cls: classes.get(i), n: fame.get(i) * (OVERRATED.test(x.t) ? 0.3 : kind.every((k) => k === 'stadium') ? 0.7 : 1), raw: x.d, also: `${ALSO[x.t] ?? ''}|${x.x}`.split('|').filter((a) => a && !/israel/.test(normalize(a))) });
@@ -81,7 +82,7 @@ const NYC = /New York City|Manhattan|Brooklyn|\bQueens\b|the Bronx|Staten Island
 const every = (...ks) => (p) => ks.some((k) => p.exact.has(k));
 const inLand = (id) => (p) => p.lands.includes(id);
 /** Small football grounds would crowd out the rest. */
-const land = (id) => (p) => p.lands.includes(id) && !(p.n < 20 && [...p.kind].every((k) => k === 'stadium'));
+const land = (id) => (p) => p.lands.includes(id) && !(p.n < (small[id] ? 6 : 20) && [...p.kind].every((k) => k === 'stadium'));
 const both = (a, b) => (p) => a(p) && b(p);
 const cls = (...qs) => (p) => qs.some((q) => p.cls.has(q));
 const HIMALAYA = new Set(['NPL', 'BTN', 'IND', 'PAK', 'CHN']);
@@ -116,11 +117,34 @@ RULES['A landmark in the United States, but not in New York'] = [both(land('USA'
 const covered = new Set([...Object.values(SEEN), 'USA']);
 const fresh = [];
 for (const c of countries) {
-  if (covered.has(c.id) || places.filter(inLand(c.id)).length < 90) continue;
+  if (covered.has(c.id) || places.filter(land(c.id)).length < 45) continue;
   const text = `A landmark in ${inThe(c.id)}`;
-  fresh.push([text, c.id]);
-  RULES[text] = [land(c.id), 8, 400];
+  fresh.push([text, places.filter((p) => p.n >= 8 && land(c.id)(p)).length < 90 ? 'far' : 'known']);
+  RULES[text] = [land(c.id), 3, 400, c.id];
 }
+/** So that every country has a place in the game: the smaller ones share a question with their region. */
+const REGIONS = {
+  'A landmark in a Caribbean country': 'ATG BHS BRB CUB DMA DOM GRD HTI JAM KNA LCA VCT TTO',
+  'A landmark in a Pacific island country': 'FJI PNG SLB VUT KIR MHL FSM NRU PLW WSM TON TUV',
+  'A landmark in West Africa': 'BEN BFA CPV GMB GHA GIN GNB CIV LBR MLI MRT NER NGA SEN SLE TGO',
+  'A landmark in Central Africa': 'AGO CMR CAF TCD COD GNQ GAB COG STP',
+  'A landmark in East Africa': 'BDI COM DJI ERI ETH KEN MDG MUS RWA SYC SOM SSD TZA UGA',
+  'A landmark in southern Africa': 'BWA SWZ LSO NAM ZAF ZMB ZWE MOZ MWI',
+  'A landmark in Central America': 'BLZ CRI SLV GTM HND NIC PAN',
+  'A landmark in Central Asia': 'KAZ KGZ TJK TKM UZB',
+  'A landmark in Southeast Asia': 'BRN KHM IDN LAO MYS MMR PHL SGP THA TLS VNM',
+  'A landmark on the Arabian Peninsula': 'BHR KWT OMN QAT SAU YEM ARE',
+  'A landmark in one of Europe’s smallest countries': 'AND LIE LUX MLT MCO SMR VAT',
+  'A landmark in Bhutan, Nepal, Sri Lanka or the Maldives': 'BTN NPL LKA MDV',
+  'A landmark in Guyana, Suriname, Paraguay or Uruguay': 'GUY SUR PRY URY',
+};
+for (const [text, list] of Object.entries(REGIONS)) {
+  const set = list.split(' ');
+  fresh.push([text, 'far']);
+  RULES[text] = [(p) => set.some((id) => land(id)(p)), 3, 400];
+}
+const homeless = countries.filter((c) => !RULES[`A landmark in ${inThe(c.id)}`] && !covered.has(c.id) && !Object.values(REGIONS).some((l) => l.includes(c.id)));
+if (homeless.length) throw new Error(`no landmark question for ${homeless.map((c) => c.name)}`);
 
 const FOLDER = new URL('../src/data/landmarks/', import.meta.url);
 rmSync(FOLDER, { recursive: true, force: true });
@@ -131,7 +155,7 @@ const bare = (t) => normalize(t.replace(GENERIC_TEXT, ''));
 /** Every spelling, the shown name first. */
 const spellings = (p) => [...new Set([p.full, p.short, ...p.also, ...p.also.filter((a) => a.includes(', ')).map((a) => a.split(', ')[0])].flatMap((a) => [normalize(a.replace(/\s*\(.*?\)/g, '')), bare(a.replace(/\s*\(.*?\)/g, ''))]))].filter((k) => k.length > 2 && !LONE.has(k));
 const cities = new Set(countries.flatMap((c) => [...c.keys, ...c.capitalKeys]));
-for (const [text, [test, least, most]] of Object.entries(RULES)) {
+for (const [text, [test, least, most, home]] of Object.entries(RULES)) {
   const also = {};
   const prompt = prompts.find((p) => p.kind === text), byHand = prompt?.answers ?? [];
   const names = new Map(byHand.map((a) => [normalize(a.name), a.id]));
@@ -153,9 +177,9 @@ for (const [text, [test, least, most]] of Object.entries(RULES)) {
     if (!name) continue;
     const free = keys.filter((k) => !owner.has(k));
     for (const k of new Set([normalize(name), ...free])) owner.set(k, p.i);
-    out.push([name, p.note, p.lands[0], free.filter((k) => k !== normalize(name)).slice(0, 40).join('|')]);
+    out.push([name, p.note, home ?? p.lands[0], free.filter((k) => k !== normalize(name)).slice(0, 40).join('|')]);
   }
-  const file = text.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/^(a|an) |something to see in |landmark in |famous /g, '').trim().replace(/ +/g, '-');
+  const file = text.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/^(a|an) |something to see in |landmark (in|on) |famous /g, '').trim().replace(/ +/g, '-');
   if (Object.values(files).includes(file)) throw new Error(`two files called ${file}`);
   const done = JSON.stringify({ also, more: out });
   if (/israel|tel aviv/i.test(done)) throw new Error(`a name that must not appear, in ${file}`);
