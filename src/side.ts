@@ -2,6 +2,7 @@
 import { TRIES } from './game';
 import type { Hit, WorldMap } from './map';
 import type { Matcher } from './match';
+import { geoPath } from 'd3-geo';
 import { expedition } from './expedition';
 import { el } from './dom';
 import { pick, shuffle } from './random';
@@ -164,9 +165,13 @@ function crossing(host: SideHost): Side {
   const need = shortest.length - 2, most = allowance(need);
   const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = [];
   let done: 'won' | 'lost' | undefined;
-  const W = 660, H = 330;
+  // About one unit per pixel, also on a phone, so that names stay readable and shapes don't shrink to dots.
+  const W = plate.clientWidth < 560 ? 350 : 660, H = W === 350 ? 290 : 310;
   // The frame leaves room for the whole trip, so that it doesn't jump about.
-  const projection = fitTo(shortest.map((id) => mainland(map, byId.get(id)!)), W, H, 26);
+  const projection = fitTo(shortest.map((id) => mainland(map, byId.get(id)!)), W, H, 30);
+  /** Both ends up close, each as large as fits, however far apart or small they are. */
+  const ends = el('div', { className: 'ends' }, ...[from, to].map((c) => el('figure', {},
+    svg('svg', { viewBox: '0 0 300 190', 'aria-hidden': 'true' }, svg('path', { d: silhouette(map, c, 300, 190, 8) })), el('figcaption', { textContent: c.name }))));
   const has = (id: string) => named.some((n) => n.c.id === id);
 
   function picture() {
@@ -180,10 +185,19 @@ function crossing(host: SideHost): Side {
     if (done === 'lost') for (const id of shortest.slice(1, -1)) if (!has(id)) add(byId.get(id)!, 'none', 'missed');
     named.forEach((n, i) => add(n.c, FITS[n.fit], i === named.length - 1 && !done ? 'new' : ''));
     for (const c of [from, to]) add(c, 'var(--ink)');
-    for (const c of [from, to]) {
-      const [x, y] = projection(c.at)!;
-      const t = svg('text', { x: Math.max(60, Math.min(W - 60, x)), y: Math.max(16, Math.min(H - 8, y + 4)) });
-      t.textContent = c.name;
+    // Names go under the shapes, or above one of them if they would touch.
+    const spots = [from, to].map((c) => {
+      const [[x0, y0], [x1, y1]] = geoPath(projection).bounds(mainland(map, c));
+      const x = (x0 + x1) / 2, y = (y0 + y1) / 2, r = Math.max(x1 - x0, y1 - y0) / 2;
+      if (r < 13) box.append(svg('circle', { cx: x, cy: y, r: 15, class: 'ring' })); // too small to notice otherwise
+      const half = c.name.length * 4.3 + 4;
+      return { c, half, x: Math.max(half, Math.min(W - half, x)), top: Math.min(y0, r < 13 ? y - 15 : y0) - 7, y: Math.max(y1, r < 13 ? y + 15 : y1) + 16 };
+    });
+    const [a, b] = spots;
+    if (Math.abs(a.x - b.x) < a.half + b.half && Math.abs(a.y - b.y) < 20) { const up = a.top < b.top ? a : b; up.y = up.top; }
+    for (const q of spots) {
+      const t = svg('text', { x: q.x, y: Math.max(16, Math.min(H - 8, q.y)) });
+      t.textContent = q.c.name;
       box.append(t);
     }
     return box;
@@ -195,6 +209,7 @@ function crossing(host: SideHost): Side {
       el('p', { textContent: done === 'won' ? (named.length === need ? 'The shortest way there is. Well travelled.' : `You got there with ${named.length}. The shortest way needs ${need}.`)
         : done ? 'You didn’t make it. This was one of the shortest ways:'
           : `Which countries would you cross by land? Name them in any order. It can be done in ${need}; you have ${plural(most - named.length, 'guess', 'guesses')} left.` }),
+      ends,
       picture(),
       done ? el('ol', { className: 'way' }, ...way.map((id) => el('li', { textContent: byId.get(id)!.name })))
         : el('ul', { className: 'trail' }, ...named.map((n) => {

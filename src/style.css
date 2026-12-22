@@ -166,6 +166,11 @@ button .fill { fill: currentColor; stroke: none; }
 
 /* Over the border: named countries on empty paper. */
 .trip { display: block; width: 100%; margin: 4px 0 16px; background: var(--faint); }
+.trip .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin: 6px 0 10px; }
+.ends figure { margin: 0; text-align: center; }
+.ends svg { display: block; width: 100%; height: clamp(84px, 17vh, 150px); fill: var(--ink); }
+.ends figcaption { margin-top: 4px; font: 700 17px/1.2 var(--water); }
 .trip path { stroke: var(--paper); stroke-width: 1; }
 .trip .missed { fill: var(--line) !important; }
 .trip .new { animation: land .6s ease-out; }
