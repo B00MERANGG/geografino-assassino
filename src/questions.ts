@@ -1,4 +1,5 @@
 // The questions of the daily expedition: countries, capitals, territories, landmarks, nature and lore.
+import long from './data/landmarks.json';
 import { batch1 } from './batch-1';
 import { typos } from './match';
 import { normalize } from './normalize';
@@ -18,9 +19,9 @@ WSM TON VUT SLB ATG DMA VCT KNA COM STP TLS PLW NRU KIR MHL FSM TUV`.split(/\s+/
 const fameRank = new Map(FAME.map((id, i) => [id, i]));
 
 /** One right answer. `flag` is the country whose flag flies over the camp. */
-export interface Reply { id: string; name: string; keys: string[]; flag?: string }
+export interface Reply { id: string; name: string; keys: string[]; flag?: string; note?: string }
 /** `answers` runs from the one everybody says to the one nobody thinks of. */
-export interface Prompt { topic: Topic; kind: string; text: string; answers: Reply[] }
+export interface Prompt { topic: Topic; kind: string; text: string; answers: Reply[]; byHand?: number }
 export const TOPICS = ['names', 'maps', 'capitals', 'territories', 'landmarks', 'nature', 'lore'] as const;
 export type Topic = (typeof TOPICS)[number];
 
@@ -196,6 +197,26 @@ ids('lore', 'club', 'A member of the Commonwealth', 'ATG AUS BHS BGD BRB BLZ BWA
 ids('lore', 'flag', 'A country whose flag is only red and white', 'AUT BHR CAN CHE DNK GEO IDN JPN LVA MCO PER POL QAT SGP TON TUN TUR');
 for (const [topic, text, answers, flag] of batch1) own(topic, text, answers, flag);
 
+// ---- Long lists of landmarks, made by scripts/landmarks.mjs. Each has a file of its own, fetched when it is asked. ----
+interface Long { also: Record<string, string>; more: [name: string, note: string, flag: string, keys: string][] }
+const longFiles = import.meta.glob<Long>('./data/landmarks/*.json', { import: 'default' });
+const longOf = new Map(Object.entries<string>(long.files));
+for (const [text] of long.fresh as string[][]) prompts.push({ topic: 'landmarks', kind: text, text: ask(text), answers: [] });
+
+/** Fetch what is missing from these questions. The answers written by hand come first; the rest follow, most famous first. */
+export async function fill(list: Prompt[]): Promise<void> {
+  await Promise.all(list.map(async (p) => {
+    const file = p.kind.includes(' ') && p.byHand === undefined ? longOf.get(p.kind) : undefined;
+    if (!file) return;
+    const { also, more } = await longFiles[`./data/landmarks/${file}.json`]();
+    if (p.byHand !== undefined) return; // asked for twice at once
+    p.byHand = p.answers.length;
+    for (const a of p.answers) if (also[a.id]) a.keys.push(...also[a.id].split('|'));
+    for (const [name, note, flag, keys] of more) p.answers.push({ id: name, name, note, flag, keys: [normalize(name), ...(keys ? keys.split('|') : [])] });
+    everything = undefined;
+  }));
+}
+
 /** Seven questions, one from every topic, in a random order. */
 export function freshPrompts(random: Random): Prompt[] {
   return shuffle(TOPICS.map((t) => pick(prompts.filter((p) => p.topic === t), random)), random);
@@ -238,10 +259,14 @@ export const STOPS = 7;
 export const STOP_MS = 25000;
 export const FAR = 1000; // km, the longest leg
 
-/** How far an answer takes you, in km: 100 for the most obvious one to 1000 for the most obscure. 0 if it is wrong. */
+/** How far an answer takes you, in km: 100 for the most obvious one to 1000 for the most obscure. 0 if it is wrong.
+ * In a long list the famous ones, written by hand, make up the first half of the scale, and one in twenty is the rarest. */
 export function reward(p: Prompt, id: string): number {
   const i = p.answers.findIndex((a) => a.id === id);
-  return i < 0 ? 0 : Math.round((100 + (900 * i) / (p.answers.length - 1)) / 10) * 10;
+  if (i < 0) return 0;
+  const n = p.answers.length, k = p.byHand ?? 0;
+  const far = !k || k === n ? i / (n - 1) : i < k ? (i / k) * 0.5 : 0.5 + 0.5 * Math.min(1, (i - k) / (n - k - 1) / 0.95);
+  return Math.round((100 + 900 * far) / 10) * 10;
 }
 
 export interface Rank { name: string; from: number; colour: string; square: string }

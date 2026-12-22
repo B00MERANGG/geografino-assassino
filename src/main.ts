@@ -9,6 +9,7 @@ import { el } from './dom';
 import { HAUNTED } from './ghosts';
 import { Matcher } from './match';
 import { today, type RoundKind } from './rounds';
+import { prepareTrip, tripReady } from './expedition';
 import { STOPS } from './questions';
 import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
@@ -431,6 +432,21 @@ function openSide(kind: RoundKind) {
     if (menu.open) board.record(kind, 'Loading…'); else toast('Loading the map…', 60000);
     return;
   }
+  if (kind === 'soundings' && !tripReady()) {
+    waiting = kind;
+    if (menu.open) board.record(kind, 'Loading…');
+    void prepareTrip().then(() => {
+      if (waiting !== kind) return;
+      openSide(kind);
+      refreshMenu();
+      menu.close();
+    }, () => {
+      if (waiting === kind) waiting = undefined;
+      refreshMenu();
+      toast('The questions could not be loaded. Check your connection and try again.', 8000);
+    });
+    return;
+  }
   remember(kind);
   side?.close();
   if (game?.status === 'playing') { game.pause(); save(); }
@@ -700,7 +716,8 @@ new ResizeObserver(layout).observe($('bar'));
       if (n === 3) paintBoard();
     }
     shapesReady = true;
-    if (waiting) { const kind = waiting; toast('', 0); openSide(kind); refreshMenu(); menu.close(); }
+    void prepareTrip().catch(() => {}); // so that the trip starts at once
+    if (waiting && waiting !== 'soundings') { const kind = waiting; toast('', 0); openSide(kind); refreshMenu(); menu.close(); }
   } catch (e) {
     console.error(e);
     toast('The map could not be loaded. Check your connection and reload.', 60000);

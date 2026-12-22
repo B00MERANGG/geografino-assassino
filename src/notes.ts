@@ -32,7 +32,7 @@ function aboutCountry(p: Prompt, c: Country): string {
 
 export function about(p: Prompt, a: Reply): string {
   const c = p.kind.includes(' ') ? undefined : byId.get(a.id);
-  const line = c ? aboutCountry(p, c) : lines[p.kind]?.[a.id] ?? '';
+  const line = c ? aboutCountry(p, c) : lines[p.kind]?.[a.id] ?? a.note ?? '';
   return line && !/[.!?]$/.test(line) ? `${line}.` : line;
 }
 export function factOn(p: Prompt, a: Reply): string | undefined {

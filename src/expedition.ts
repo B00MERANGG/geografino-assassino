@@ -2,7 +2,7 @@
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
 import { rarest, scraps } from './rare';
-import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
+import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, fill, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
 import { seeded } from './random';
 import { today } from './rounds';
 import { svg } from './shapes';
@@ -54,6 +54,15 @@ const CAR = `<g class="body"><path class="b" d="M36-49H58V-41H36ZM60-55H80V-41H6
   <g class="wheel" transform="translate(92 -9)"><g><circle class="k" r="11"/><circle class="w" r="5"/><path class="l" d="M-5 0H5M0-5V5"/></g></g>`;
 
 const nameOf = (p: Prompt, id: string) => p.answers.find((a) => a.id === id)?.name ?? id;
+
+let ready = '';
+/** Today's questions have long lists of answers, which have to be fetched before the trip starts. */
+export const tripReady = () => ready === today();
+export async function prepareTrip(): Promise<void> {
+  const day = today();
+  await fill(dailyPrompts(day));
+  ready = day;
+}
 
 export function expedition(host: SideHost): Side {
   const { plate } = host;
@@ -321,9 +330,14 @@ export function expedition(host: SideHost): Side {
       el('ol', { className: 'log' }, ...results.map((r, i) =>
         el('li', {}, dot(r.km), el('span', {}, el('b', { textContent: r.id ? nameOf(list[i], r.id) : 'No answer' }), el('small', { textContent: list[i].text })), el('em', {}, far(r.km), el('small', { textContent: rank(r.km).name }))))),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'Practice trip', onclick() {
-        daily = false; results = []; carried = undefined; list = freshPrompts(Math.random);
-        drive(0, ask);
-        camps.replaceChildren();
+        const next = freshPrompts(Math.random), b = this as HTMLButtonElement;
+        b.disabled = true;
+        void fill(next).then(() => {
+          if (!b.isConnected) return; // left for another game meanwhile
+          daily = false; results = []; carried = undefined; list = next;
+          drive(0, ask);
+          camps.replaceChildren();
+        }, () => { b.disabled = false; host.toast('The questions could not be loaded. Check your connection.', 6000); });
       } }), ...(daily ? [el('button', { type: 'button', className: 'text', textContent: 'Copy result', onclick(e: Event) {
         const b = e.currentTarget as HTMLElement;
         const done = (t: string) => { b.textContent = t; };

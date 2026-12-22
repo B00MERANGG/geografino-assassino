@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { Game } from '../src/game';
 import { allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair } from '../src/rounds';
-import { FAME, STOPS, TOPICS, dailyPrompts, forgive, freshPrompts, prompts, rank, read, reward } from '../src/questions';
+import { FAME, STOPS, TOPICS, dailyPrompts, fill, forgive, freshPrompts, prompts, rank, read, reward } from '../src/questions';
 import { seeded } from '../src/random';
 import { SPECIAL, ask } from '../src/wording';
 import { byId, countries } from '../src/world';
 import { existsSync } from 'node:fs';
 
 const c = (id: string) => byId.get(id)!;
+
+beforeAll(() => fill(prompts)); // the long lists too
 
 describe('expedition', () => {
   it('ranks every country once', () => expect([...FAME].sort()).toEqual(countries.map((x) => x.id).sort()));
