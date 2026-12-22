@@ -1,0 +1,657 @@
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/libre-caslon-text/400-italic.css';
+import '@fontsource/libre-caslon-text/700.css';
+import './style.css';
+import { Game, TRIES, clock, type Limit, type Mode, type Region } from './game';
+import { WorldMap, type Hit } from './map';
+import { el } from './dom';
+import { Matcher } from './match';
+import type { RoundKind } from './rounds';
+import { Board, GAMES, type GameId } from './menu';
+import { onMap, startSide, type Side } from './side';
+import { store, type Settings } from './storage';
+import { themes } from './themes';
+import { Typer } from './typer';
+import { CONTINENTS, byId, countries, loadLevel, type Continent, type Country } from './world';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const app = $('app');
+const input = $<HTMLInputElement>('answer');
+const menu = $<HTMLDialogElement>('menu');
+const confirmBox = $<HTMLDialogElement>('confirm');
+const touchFirst = matchMedia('(pointer: coarse)');
+const narrow = matchMedia('(max-width: 700px)');
+
+const settings: Settings = {
+  mode: 'type', region: 'World', limit: 15, projection: 'globe', ...store.settings(),
+};
+const themeName = () => settings.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+const map = new WorldMap($<HTMLCanvasElement>('map'), themes[themeName()]);
+const matcher = new Matcher(countries);
+let game: Game | undefined;
+/** One of the smaller games. The big round, if any, waits underneath. */
+let side: Side | undefined;
+const isBig = (m: Mode | RoundKind): m is Mode => m === 'type' || m === 'find';
+const bigMode = (): Mode => (isBig(settings.mode) ? settings.mode : 'type');
+/** Letters and capitals already revealed in this session, per country. */
+const hints = new Map<string, Set<'letter' | 'capital'>>();
+
+// ---- Small helpers -----------------------------------------------------------
+
+function closeButton(onclick: () => void) {
+  const b = el('button', { className: 'close', onclick, title: 'Close', innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>' });
+  b.setAttribute('aria-label', 'Close');
+  return b;
+}
+
+let toastTimer: ReturnType<typeof setTimeout>;
+function toast(text: string, ms = 1800) {
+  $('toast').textContent = text;
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
+}
+
+/** `colour` inks the rule under the answer. */
+function flash(cls: 'good' | 'bad', colour = '') {
+  if (colour) input.style.setProperty('--flash', colour);
+  input.classList.remove('good', 'bad');
+  void input.offsetWidth; // restart the animation
+  input.classList.add(cls);
+}
+
+/** Put the cursor back in the box, but never pop up a phone keyboard uninvited. */
+function focusInput() {
+  if (side) { if (!touchFirst.matches && !input.hidden) input.focus({ preventScroll: true }); return; }
+  if (!touchFirst.matches && game?.mode === 'type' && game.status === 'playing') input.focus({ preventScroll: true });
+}
+
+function layout() {
+  const vv = window.visualViewport;
+  const height = Math.round(vv ? vv.height * vv.scale : window.innerHeight);
+  app.style.setProperty('--vh', `${height}px`);
+  window.scrollTo(0, 0);
+  app.classList.toggle('cramped', narrow.matches && height < window.innerHeight * 0.75);
+  const panel = !$('results').hidden;
+  const beside = side && onMap(side.kind) ? $('plate') : undefined;
+  const wide = !narrow.matches;
+  map.resize(app.clientWidth, height, {
+    top: $('bar').offsetHeight,
+    bottom: $('progress').offsetHeight + (panel && !wide ? $('results').offsetHeight : 0) + (beside && !wide ? beside.offsetHeight : 0),
+    left: wide ? beside?.offsetWidth ?? 0 : 0,
+    right: panel && wide ? $('results').offsetWidth : 0,
+  });
+}
+
+// ---- Typing --------------------------------------------------------------------
+
+const typer = new Typer(matcher, {
+  open: (id) => !!game?.open(id),
+  accept(id, viaTypo) {
+    if (viaTypo) toast(`${byId.get(id)!.name}, close enough`);
+    flash('good', themes[themeName()].continents[byId.get(id)!.continent]);
+    foundCountry(id);
+  },
+  repeat(id) {
+    const c = byId.get(id)!;
+    flash('bad');
+    toast(game && !game.has(c) ? `${c.name} is not in this round` : `${c.name} is already found`);
+  },
+  reject(text) { flash('bad'); input.select(); toast(`No match for “${text.trim()}”`); },
+  setValue(text) { if (input.value !== text) input.value = text; },
+});
+input.addEventListener('input', () => {
+  if (side) sideInput(side); else if (game?.status === 'playing') typer.input(input.value);
+});
+let sideTimer: ReturnType<typeof setTimeout>;
+/** The name that was just accepted, to drop the rest of a longer spelling ("egypt" + "e"). */
+let justTaken = { text: '', until: 0 };
+function sideInput(s: Side) {
+  clearTimeout(sideTimer);
+  if (performance.now() < justTaken.until && matcher.progress(justTaken.text + input.value) !== 'no') { input.value = ''; return; }
+  if (!s.view().auto) return;
+  const text = input.value;
+  const m = matcher.match(text, () => true);
+  if (m.type !== 'hit') return;
+  const take = () => {
+    if (side !== s || menu.open || input.value !== text || !s.view().auto) return;
+    justTaken = { text, until: performance.now() + 700 };
+    s.enter(text);
+  };
+  // "Niger" may still become "Nigeria".
+  if (m.wait) sideTimer = setTimeout(take, 1100); else take();
+}
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); clearTimeout(sideTimer); if (side) side.enter(input.value); else typer.enter(); }
+});
+// Start typing anywhere.
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || menu.open || confirmBox.open) return;
+  if (e.key === 'Escape') { closeCard(); return; }
+  if (side && e.key.length === 1 && e.key !== ' ' && !input.hidden && document.activeElement !== input) { input.focus({ preventScroll: true }); return; }
+  if (side) return;
+  if (e.key.length === 1 && e.key !== ' ' && document.activeElement !== input && game?.mode === 'type' && game.status === 'playing') {
+    input.focus({ preventScroll: true });
+  }
+});
+
+// ---- Playing ---------------------------------------------------------------------
+
+function foundCountry(id: string) {
+  if (!game) return;
+  const c = byId.get(id)!;
+  game.add(id);
+  map.mark(id, 'found', true);
+  if (map.selected === id) closeCard();
+  map.showFound(c);
+  save();
+  refresh();
+  if (game.complete || (game.mode === 'find' && !game.left)) finish();
+}
+
+map.onClick = (hit: Hit | undefined, touch) => {
+  if (side) { side.click?.(hit); if (!touch) focusInput(); return; }
+  if (!game || game.status === 'paused') return;
+  const c = hit?.country && game.has(hit.country) ? hit.country : undefined;
+  if (game.status === 'playing' && game.mode === 'find') return void answerClick(c, hit);
+  if (!touch) focusInput();
+  if (!hit) return closeCard();
+  if (!c) {
+    closeCard();
+    toast(hit.country ? `${hit.name} is not in this round` : `${hit.name.replace(/\bIs\.$/, 'Islands')} is not in the quiz`);
+    return;
+  }
+  openCard(c);
+};
+
+function answerClick(c: Country | undefined, hit: Hit | undefined) {
+  const asked = game!.asked;
+  if (!c || !asked) { if (hit) toast(`${hit.name} is not in this quiz`); return; }
+  if (c === asked) { toast(`Yes, ${c.name}`, 1100); return foundCountry(c.id); }
+  if (game!.found.has(c.id) || game!.failed.has(c.id)) return toast(`That's ${c.name}, already done`);
+  map.mark(c.id, 'wrong');
+  setTimeout(() => {
+    if (!game || game.found.has(c.id) || game.failed.has(c.id) || game.status === 'over') return;
+    map.mark(c.id, undefined);
+  }, 900);
+  if (game!.miss()) {
+    toast(`That's ${c.name}. Here is ${asked.name}`, 2600);
+    map.mark(asked.id, 'missed');
+    map.flyToCountry(asked);
+    save();
+    refresh();
+    if (!game!.left) finish();
+  } else {
+    toast(`That's ${c.name}, try again`);
+    save();
+    refresh();
+  }
+}
+
+function openCard(c: Country) {
+  if (!game) return;
+  const card = $('card');
+  map.selected = c.id;
+  map.redraw();
+  card.replaceChildren(closeButton(closeCard));
+  if (game.found.has(c.id) || game.status === 'over') {
+    card.append(el('h2', { textContent: c.name }), el('p', { textContent: `Capital: ${c.capital}` }), el('p', { textContent: c.continent }));
+  } else {
+    const given = hints.get(c.id) ?? new Set();
+    hints.set(c.id, given);
+    card.append(el('h2', { textContent: 'Need a hint?' }));
+    for (const [kind, label, value] of [['letter', 'First letter', c.name[0]], ['capital', 'Capital', c.capital]] as const) {
+      const row = el('div', { className: 'hint' }, label);
+      if (given.has(kind)) row.append(el('b', { textContent: value }));
+      else row.append(el('button', {
+        className: 'plain', textContent: 'Show',
+        onclick() { given.add(kind); game!.hinted.add(c.id); save(); openCard(c); focusInput(); },
+      }));
+      card.append(row);
+    }
+  }
+  card.hidden = false;
+}
+
+function closeCard() {
+  $('card').hidden = true;
+  map.selected = undefined;
+  map.redraw();
+}
+
+function setPaused(paused: boolean) {
+  if (side || !game || game.status === 'over') return;
+  if (paused) game.pause(); else { store.claim(); game.play(); }
+  if (paused) { input.blur(); closeCard(); }
+  save();
+  refresh();
+  if (!paused) focusInput();
+}
+
+function finish() {
+  if (!game || game.status === 'over') return;
+  game.end();
+  typer.reset();
+  input.blur();
+  closeCard();
+  if (confirmBox.open) confirmBox.close();
+  const record = !game.practice && store.offerBest(game.mode, game.region, game.limit, { found: game.found.size, total: game.total, ms: game.elapsed });
+  save();
+  for (const c of game.missed()) map.mark(c.id, 'missed');
+  refresh();
+  showResults(record);
+  if (game.region === 'World') map.reset(); else map.flyToRegion(game.region);
+}
+
+function showResults(record = false) {
+  if (!game) return;
+  const box = $('results');
+  const missed = game.missed();
+  const head = el('header', {},
+    closeButton(() => { box.hidden = true; layout(); }),
+    el('h2', { textContent: missed.length ? (record ? 'New best score' : 'Your score') : 'You got them all!' }),
+    el('div', { className: 'big' }, String(game.found.size), el('small', { textContent: ` / ${game.total}` })),
+    el('p', { textContent: [
+      `Time ${clock(game.elapsed)}`,
+      game.mode === 'find' ? `${game.wrong} wrong ${game.wrong === 1 ? 'click' : 'clicks'}` : '',
+      game.hinted.size ? `hints on ${game.hinted.size}` : '',
+    ].filter(Boolean).join(', ') }));
+  const best = game.practice ? undefined : store.best(game.mode, game.region, game.limit);
+  if (best && !record) head.append(el('p', { textContent: `Best: ${best.found} in ${clock(best.ms)}` }));
+  const list = el('div', { className: 'list' });
+  if (missed.length > 1 || (missed.length && game.practice)) {
+    head.append(el('button', { className: 'solid', textContent: missed.length === 1 ? 'Practise it' : `Practise these ${missed.length}`, onclick: () => practise(missed) }));
+  }
+  if (missed.length) list.append(el('p', { textContent: `Missed ${missed.length}. Pick one to see it.` }));
+  for (const k of CONTINENTS) {
+    const some = missed.filter((c) => c.continent === k);
+    if (!some.length) continue;
+    const h = el('h3', { textContent: k });
+    h.style.setProperty('--c', themes[themeName()].continents[k]);
+    list.append(h, el('ul', {}, ...some.map((c) => el('li', {}, el('button', {
+      onclick() { map.selected = c.id; map.flyToCountry(c); },
+    }, el('span', { textContent: c.name }), el('i', { textContent: c.capital }))))));
+  }
+  box.replaceChildren(head, list);
+  box.hidden = false;
+  layout();
+}
+
+// ---- Bars and timer ----------------------------------------------------------------
+
+const SHORT: Record<Continent, string> = {
+  Africa: 'Africa', Europe: 'Europe', Asia: 'Asia', 'North America': 'N. Am.', 'South America': 'S. Am.', Oceania: 'Ocean.',
+};
+
+function buildProgress() {
+  if (!game) return;
+  const shown = CONTINENTS.filter((k) => game!.pool.some((c) => c.continent === k));
+  $('progress').classList.toggle('single', shown.length === 1);
+  $('progress').replaceChildren(...shown.map((k) => {
+    const b = el('button', { title: `Go to ${k}`, onclick() { map.flyToRegion(k); focusInput(); } },
+      el('span', { className: 'name' }, el('span', { className: 'long', textContent: k }), el('span', { className: 'short', textContent: SHORT[k] })),
+      el('span', { className: 'count' }), el('span', { className: 'cells' }, el('i')));
+    b.dataset.k = k;
+    b.style.setProperty('--n', String(game!.pool.filter((c) => c.continent === k).length));
+    return b;
+  }));
+}
+
+function refresh() {
+  if (side) return refreshSide(side);
+  input.placeholder = 'Name a country';
+  input.setAttribute('aria-label', input.placeholder);
+  $('timer').hidden = false;
+  $('showResults').hidden = false;
+  if (!game) return;
+  const { status, mode } = game;
+  $('scoreNow').textContent = String(game.found.size);
+  $('scoreTotal').textContent = `of ${game.total}`;
+  input.hidden = mode !== 'type' || status === 'over';
+  input.disabled = status !== 'playing';
+  $('prompt').hidden = mode !== 'find' || status === 'over';
+  $('after').hidden = status !== 'over';
+  $('asked').textContent = status === 'playing' ? (game.asked?.name ?? '') : '…';
+  $('tries').textContent = '●'.repeat(game.tries) + '○'.repeat(TRIES - game.tries);
+  $<HTMLButtonElement>('skip').disabled = status !== 'playing';
+  $('skip').hidden = game.left < 2;
+  $('pause').hidden = $('giveUp').hidden = status === 'over';
+  $('paused').hidden = status !== 'paused' || menu.open;
+  $('pausedTime').textContent = clock(game.limit ? game.remaining : game.elapsed, !!game.limit);
+  for (const b of $('progress').querySelectorAll<HTMLElement>('button')) {
+    const k = b.dataset.k as Continent;
+    const all = game.pool.filter((c) => c.continent === k);
+    const got = all.filter((c) => game!.found.has(c.id)).length;
+    b.style.setProperty('--c', themes[themeName()].continents[k]);
+    b.querySelector('.count')!.textContent = `${got} of ${all.length}`;
+    b.classList.toggle('full', got === all.length);
+    b.querySelector<HTMLElement>('.cells i')!.style.width = `${(100 * got) / all.length}%`;
+  }
+  showTime();
+}
+
+function refreshSide(s: Side) {
+  const v = s.view();
+  $('scoreNow').textContent = v.score;
+  $('scoreTotal').textContent = v.of;
+  input.hidden = v.ask === undefined;
+  input.disabled = false;
+  if (v.ask) { input.placeholder = v.ask; input.setAttribute('aria-label', v.ask); }
+  $('prompt').hidden = $('pause').hidden = $('paused').hidden = $('showResults').hidden = true;
+  $('after').hidden = !v.over;
+  $('giveUp').hidden = !v.canGiveUp;
+  $('timer').hidden = v.clock === undefined;
+  showTime();
+  layout();
+}
+
+function showTime() {
+  if (side) {
+    const left = side.view().clock;
+    if (left !== undefined) $('timer').textContent = clock(left, true);
+    $('timer').classList.toggle('low', left !== undefined && left <= 5000);
+    return;
+  }
+  if (!game) return;
+  const timer = $('timer');
+  timer.textContent = game.limit && game.status !== 'over' ? clock(game.remaining, true) : clock(game.elapsed);
+  timer.classList.toggle('low', !!game.limit && game.status !== 'over' && game.remaining <= 60000);
+}
+
+/** Rounds that never started are not worth coming back to. */
+function save() { if (game && game.elapsed > 0) store.saveGame(game.save()); }
+
+let ticks = 0;
+setInterval(() => {
+  if (side) { showTime(); if (!menu.open) side.tick?.(); return; }
+  if (game?.status !== 'playing') return;
+  showTime();
+  if (game.remaining <= 0) { toast('Time is up'); finish(); } else if (++ticks % 20 === 0) save();
+}, 250);
+window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+store.onTaken(() => {
+  if (game?.status !== 'playing') return;
+  game.pause();
+  refresh();
+  toast('Paused, because you are playing in another window', 5000);
+});
+
+// ---- Starting ------------------------------------------------------------------------
+
+function load(g: Game) {
+  game = g;
+  typer.reset();
+  hints.clear();
+  closeCard();
+  $('results').hidden = true;
+  map.clearMarks();
+  map.setGame((c) => g.has(c));
+  for (const id of g.found) map.mark(id, 'found');
+  for (const id of g.failed) map.mark(id, 'missed');
+  if (g.status === 'over') for (const c of g.missed()) map.mark(c.id, 'missed');
+  buildProgress();
+  refresh();
+  layout();
+}
+
+/** Some games draw country shapes, which take a moment to arrive on a slow connection. */
+let shapesReady = false;
+let waiting: RoundKind | undefined;
+const needsShapes = (kind: RoundKind) => onMap(kind) || kind === 'route' || kind === 'outline';
+
+function openSide(kind: RoundKind) {
+  waiting = undefined;
+  if (!shapesReady && needsShapes(kind)) {
+    waiting = kind;
+    if (menu.open) board.record(kind, 'Loading…'); else toast('Loading the map…', 60000);
+    return;
+  }
+  remember(kind);
+  side?.close();
+  if (game?.status === 'playing') { game.pause(); save(); }
+  typer.reset();
+  closeCard();
+  $('results').hidden = true;
+  $('plate').hidden = false;
+  app.classList.add('side');
+  app.classList.toggle('page', !onMap(kind));
+  app.classList.toggle('trekking', kind === 'soundings');
+  $('plate').dataset.kind = kind;
+  const host = {
+    map, matcher, plate: $('plate'), region: settings.region, toast, refresh, colour: (c: Country) => themes[themeName()].continents[c.continent],
+    flash: (good: boolean, colour?: string) => flash(good ? 'good' : 'bad', colour),
+    clearInput() { input.value = ''; },
+    menu: () => openMenu(),
+  };
+  side = undefined;
+  input.value = '';
+  // A game draws itself while it starts, before there is anything to refresh.
+  let ready = false;
+  const s = startSide(kind, { ...host, refresh() { if (ready) refresh(); } });
+  ready = true;
+  side = s;
+  refresh();
+  focusInput();
+}
+
+/** So that reloading the page comes back to the same game. */
+function remember(kind?: RoundKind) {
+  try { if (kind) sessionStorage.setItem('geografino.open', kind); else sessionStorage.removeItem('geografino.open'); } catch { /* blocked storage */ }
+}
+function remembered(): RoundKind | undefined {
+  try {
+    const kind = sessionStorage.getItem('geografino.open');
+    return GAMES.find((g) => g.id === kind && !isBig(g.id))?.id as RoundKind | undefined;
+  } catch { return undefined; }
+}
+
+function closeSide() {
+  remember();
+  side?.close();
+  side = undefined;
+  input.value = '';
+  $('plate').hidden = true;
+  $('plate').replaceChildren();
+  app.classList.remove('side', 'page', 'trekking');
+  if (game) load(game);
+}
+
+/** A round of just these countries. */
+function practise(some: Country[]) {
+  const g = Game.fresh(game?.mode ?? 'type', 'World', 0, some.map((c) => c.id));
+  load(g);
+  store.claim();
+  g.play();
+  save();
+  refresh();
+  const one = some.every((c) => c.continent === some[0].continent);
+  if (one) map.flyToRegion(some[0].continent); else map.reset();
+  focusInput();
+}
+
+const regionSize = (r: string | number) => countries.filter((c) => r === 'World' || c.continent === r).length;
+
+function choices<T extends string | number>(id: string, name: 'region' | 'limit', options: [T, string][]) {
+  for (const [value, label] of options) {
+    const radio = el('input', { type: 'radio', name, value: String(value), checked: settings[name] === value });
+    radio.addEventListener('change', () => { (settings[name] as T) = value; store.saveSettings(settings); refreshMenu(); });
+    const item = el('label', {}, radio, el('span', { textContent: label }));
+    if (name === 'region') {
+      item.append(el('em', { textContent: String(regionSize(value)) }));
+      if (value !== 'World') item.style.setProperty('--c', themes.light.continents[value as Continent]);
+    }
+    $(id).append(item);
+  }
+}
+choices<Region>('regionChoice', 'region', [['World', 'The whole world'], ...CONTINENTS.map((k) => [k, k] as [Region, string])]);
+choices<Limit>('limitChoice', 'limit', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [0, 'No limit']]);
+
+const needsSetup = (id: GameId) => isBig(id) || id === 'capitals' || id === 'flags' || id === 'outline';
+const board = new Board($('board'), themes[themeName()], (id) => {
+  settings.mode = id;
+  store.saveSettings(settings);
+  if (!needsSetup(id)) return startChosen();
+  refreshMenu();
+  $('setup').hidden = false;
+  $('start').focus({ preventScroll: true });
+});
+const closeSetup = () => { if ($('setup').hidden) return false; $('setup').hidden = true; board.focus(); return true; };
+$('closeSetup').onclick = closeSetup;
+
+/** What the menu and the setup panel say about your best result. */
+function bestText(id: GameId): string {
+  if (isBig(id)) {
+    const best = store.best(id, settings.region, settings.limit);
+    return best ? `Best: ${best.found} of ${best.total} in ${clock(best.ms)}` : '';
+  }
+  const record = store.record(needsSetup(id) ? `${id}|${settings.region}` : id);
+  return record === undefined ? '' : `Best: ${record.toLocaleString('en')}${id === 'soundings' ? ' km' : id === 'heat' ? (record === 1 ? ' guess' : ' guesses') : ''}`;
+}
+
+function refreshMenu() {
+  const { mode } = settings;
+  const chosen = GAMES.find((g) => g.id === mode)!;
+  $('chosenName').textContent = chosen.name;
+  $('chosenText').textContent = chosen.text;
+  $('best').textContent = bestText(mode);
+  for (const g of GAMES) board.record(g.id, bestText(g.id));
+  $('limitChoice').hidden = !isBig(mode);
+  const running = underway() && isBig(mode);
+  $('resumeSaved').hidden = !running;
+  $('cancelMenu').hidden = !underway() && !side;
+  $('warning').hidden = !running || !game!.found.size;
+  $('warning').textContent = running ? `Starting a new game drops the saved one (${game!.found.size} of ${game!.total}).` : '';
+}
+
+const underway = () => !!game && game.status !== 'over' && game.elapsed > 0;
+
+function openMenu() {
+  if (!side && game && game.status === 'playing') { game.pause(); save(); }
+  side?.pause?.(true);
+  $('setup').hidden = true;
+  refreshMenu();
+  menu.showModal();
+  board.run(true, settings.mode);
+  board.focus();
+  layout();
+  refresh();
+}
+// Closing the menu, also with Escape, goes back to the game that was running.
+menu.addEventListener('close', () => {
+  board.run(false);
+  layout();
+  refresh();
+  if (side) { side.pause?.(false); focusInput(); return; }
+  if (game && game.status === 'paused' && game.elapsed > 0) setPaused(false);
+});
+menu.addEventListener('cancel', (e) => { if (closeSetup() || (!side && (!game || (game.status !== 'over' && !underway())))) e.preventDefault(); });
+
+function startChosen() {
+  if (!isBig(settings.mode)) {
+    openSide(settings.mode);
+    if (!waiting) menu.close();
+    return;
+  }
+  if (side) closeSide();
+  waiting = undefined;
+  const g = Game.fresh(settings.mode, settings.region, settings.limit);
+  load(g);
+  store.claim();
+  g.play();
+  menu.close();
+  layout();
+  save();
+  refresh();
+  if (g.region === 'World') map.reset(); else map.flyToRegion(g.region);
+  if (g.mode === 'type') input.focus({ preventScroll: true });
+}
+$('start').onclick = startChosen;
+$('cancelMenu').onclick = () => menu.close();
+$('resumeSaved').onclick = () => { if (side) closeSide(); menu.close(); };
+$('menuButton').onclick = openMenu;
+$('again').onclick = () => { if (side) openSide(side.kind); else openMenu(); };
+$('showResults').onclick = () => showResults();
+$('pause').onclick = () => setPaused(game?.status === 'playing');
+$('resume').onclick = () => setPaused(false);
+$('skip').onclick = () => { game?.skip(); save(); refresh(); };
+$('giveUp').onclick = () => {
+  if (side) return side.giveUp?.();
+  if (!game) return;
+  $('confirmText').textContent = `You have ${game.found.size} of ${game.total}. The ones you missed will be shown on the map.`;
+  confirmBox.showModal();
+};
+$('keepPlaying').onclick = () => { confirmBox.close(); focusInput(); };
+$('confirmGiveUp').onclick = () => finish();
+
+$('zoomIn').onclick = () => { map.zoomBy(1.8); focusInput(); };
+$('zoomOut').onclick = () => { map.zoomBy(1 / 1.8); focusInput(); };
+$('reset').onclick = () => { map.reset(); focusInput(); };
+function showProjection() {
+  const globe = settings.projection === 'globe';
+  app.classList.toggle('globe', globe);
+  $('projection').title = globe ? 'Show flat map' : 'Show globe';
+  $('projection').setAttribute('aria-label', $('projection').title);
+  map.setMode(settings.projection);
+}
+$('projection').onclick = () => {
+  settings.projection = settings.projection === 'flat' ? 'globe' : 'flat';
+  store.saveSettings(settings);
+  showProjection();
+  focusInput();
+};
+const paintBoard = () => board.build(map, themes[themeName()]);
+function applyTheme() {
+  document.documentElement.dataset.theme = themeName();
+  document.querySelector('meta[name=theme-color]')!.setAttribute('content', themes[themeName()].space);
+  map.setPalette(themes[themeName()]);
+  if (map.polysOf('FRA').length) paintBoard();
+  refresh();
+}
+$('theme').onclick = () => {
+  settings.theme = themeName() === 'dark' ? 'light' : 'dark';
+  store.saveSettings(settings);
+  applyTheme();
+  if (!$('results').hidden) showResults();
+  focusInput();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+applyTheme();
+const saved = store.game();
+load(saved ? new Game(saved) : Game.fresh(bigMode(), settings.region, settings.limit));
+showProjection();
+layout();
+map.reset();
+const reopen = remembered();
+if (reopen) openSide(reopen);
+else if (!saved || (game!.status !== 'over' && !game!.found.size)) openMenu();
+else if (game!.status === 'over') showResults();
+
+window.addEventListener('resize', layout);
+window.visualViewport?.addEventListener('resize', layout);
+new ResizeObserver(layout).observe($('bar'));
+
+(async () => {
+  try {
+    // The coarse map first, so something shows quickly; then the detail.
+    for (const n of [0, 3, 1, 2] as const) {
+      const level = await loadLevel(n);
+      map.setLevel(n, level);
+      if (n !== 2) board.setLevel(n, level); // the menu never zooms in that far
+      if (n === 3) paintBoard();
+    }
+    shapesReady = true;
+    if (waiting) { const kind = waiting; toast('', 0); openSide(kind); refreshMenu(); menu.close(); }
+  } catch (e) {
+    console.error(e);
+    toast('The map could not be loaded. Check your connection and reload.', 60000);
+  }
+})();
+
+if (import.meta.env.DEV) {
+  const { makeBench } = await import('./bench');
+  Object.assign(window, { map, board, getGame: () => game, bench: makeBench(map) });
+}

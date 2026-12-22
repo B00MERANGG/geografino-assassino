@@ -1,0 +1,417 @@
+// The smaller games: what their panel or page shows and what an answer does.
+import { TRIES } from './game';
+import type { Hit, WorldMap } from './map';
+import type { Matcher } from './match';
+import { expedition } from './expedition';
+import { el } from './dom';
+import { pick, shuffle } from './random';
+import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
+import {
+  allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair, type RoundKind,
+} from './rounds';
+import { store } from './storage';
+import { byId, countries, type Continent, type Country } from './world';
+
+export interface SideHost {
+  map: WorldMap;
+  matcher: Matcher;
+  plate: HTMLElement;
+  region: Continent | 'World';
+  colour(c: Country): string;
+  toast(text: string, ms?: number): void;
+  flash(good: boolean, colour?: string): void;
+  clearInput(): void;
+  /** Open the front page. */
+  menu(): void;
+  /** Something on the top bar changed. */
+  refresh(): void;
+}
+export interface SideView {
+  score: string; of: string;
+  /** What to type; undefined when there is nothing to type. */
+  ask?: string;
+  /** The answer is a country: take it as soon as the name is complete, as in the big game. */
+  auto?: boolean;
+  clock?: number;
+  over: boolean;
+  canGiveUp?: boolean;
+}
+export interface Side {
+  readonly kind: RoundKind;
+  view(): SideView;
+  /** Enter was pressed. */
+  enter(text: string): void;
+  click?(hit: Hit | undefined): void;
+  tick?(): void;
+  pause?(on: boolean): void;
+  giveUp?(): void;
+  close(): void;
+}
+
+/** Games that need the map. The others get the whole page to themselves. */
+export const onMap = (kind: RoundKind) => kind === 'heat' || kind === 'explore';
+
+export const flagUrl = (c: Country) => `${import.meta.env.BASE_URL}flags/${c.id}.svg`;
+const flagImage = (c: Country, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
+const button = (text: string, onclick: () => void, className = 'solid') => el('button', { type: 'button', textContent: text, onclick, className });
+const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function startSide(kind: RoundKind, host: SideHost): Side {
+  if (onMap(kind)) {
+    host.map.clearMarks();
+    host.map.selected = undefined;
+    host.map.setGame(() => true);
+  }
+  host.plate.setAttribute('aria-live', kind === 'soundings' ? 'off' : 'polite'); // a ticking clock is not worth reading out
+  switch (kind) {
+    case 'soundings': return expedition(host);
+    case 'heat': return heat(host);
+    case 'route': return crossing(host);
+    case 'size': return bigger(host);
+    case 'explore': return explore(host);
+    default: return quiz(kind, host);
+  }
+}
+
+/** The country a typed answer means, or undefined after telling the player it is not one. */
+function readCountry(text: string, host: SideHost): Country | undefined {
+  const m = host.matcher.match(text, () => false);
+  const id = m.type === 'hit' ? m.id : host.matcher.fuzzy(text);
+  if (id) return byId.get(id);
+  if (text.trim()) { host.flash(false); host.toast(`No country called “${text.trim()}”`); }
+  return undefined;
+}
+
+// ---- Hot and cold ------------------------------------------------------------------
+
+function pointsOf(map: WorldMap, c: Country): ArrayLike<number> {
+  const rings = map.polysOf(c.id).flatMap((p) => p.rings[0] ? [p.rings[0]] : []);
+  const count = rings.reduce((n, r) => n + r.length / 3, 0);
+  const every = Math.max(1, Math.ceil(count / 700));
+  const out: number[] = [];
+  let i = 0;
+  for (const r of rings) for (let j = 0; j < r.length; j += 3) if (i++ % every === 0) out.push(r[j], r[j + 1], r[j + 2]);
+  return out.length ? out : c.vec;
+}
+
+function heat(host: SideHost): Side {
+  const { map, plate } = host;
+  const goal = pick(countries, Math.random);
+  const tried: { c: Country; km: number }[] = [];
+  let done: 'won' | 'lost' | undefined;
+  map.reset();
+  function draw() {
+    const latest = tried[tried.length - 1];
+    const sorted = [...tried].sort((a, b) => a.km - b.km);
+    plate.replaceChildren(
+      el('p', { className: 'step', textContent: 'Hot and cold' }),
+      el('h2', { textContent: done === 'won' ? `${goal.name}!` : done ? `It was ${goal.name}` : 'Find the hidden country' }),
+      el('p', { textContent: done ? `${plural(tried.length, 'guess', 'guesses')}. Best: ${store.record('heat') ?? 'none yet'}`
+        : !latest ? 'Name any country. The map shows how close you are, border to border.'
+          : latest.km === 0 ? `${latest.c.name} touches it. Go ${heading(latest.c, goal)}.`
+            : `${km(latest.km)} from ${latest.c.name}. Go ${heading(latest.c, goal)}.` }),
+      el('ul', { className: 'guesses' }, ...sorted.map((t) => {
+        const swatch = el('i');
+        swatch.style.background = t.c === goal ? 'var(--ink)' : heatColour(t.km);
+        return el('li', { className: t === latest ? 'latest' : '' },
+          el('button', { type: 'button', onclick: () => map.flyToCountry(t.c) }, swatch, el('span', { textContent: t.c.name }),
+            el('em', { textContent: t.c === goal ? 'found' : t.km ? km(t.km) : 'next door' })));
+      })));
+    host.refresh();
+  }
+  function end(how: 'won' | 'lost') {
+    done = how;
+    map.paint(goal.id, host.colour(goal), { animate: true });
+    map.selected = goal.id;
+    map.flyToCountry(goal);
+    if (how === 'won') store.bump('heat', tried.length, true);
+  }
+  draw();
+  return {
+    kind: 'heat',
+    view: () => ({ score: String(tried.length), of: tried.length === 1 ? 'guess' : 'guesses', ask: done ? undefined : 'Guess a country', auto: !done, over: !!done, canGiveUp: !done }),
+    enter(text) {
+      if (done) return;
+      const c = readCountry(text, host);
+      if (!c) return;
+      host.clearInput();
+      if (tried.some((t) => t.c === c)) { host.flash(false); host.toast(`You tried ${c.name}`); return; }
+      const gap = c === goal || c.borders.includes(goal.id) ? 0 : Math.max(1, gapKm(pointsOf(map, c), pointsOf(map, goal)));
+      tried.push({ c, km: gap });
+      if (c === goal) { host.flash(true, host.colour(c)); end('won'); } else {
+        const colour = heatColour(gap);
+        host.flash(true, colour);
+        map.paint(c.id, colour, { animate: true });
+        map.showFound(c);
+      }
+      draw();
+    },
+    giveUp() { if (!done) { end('lost'); draw(); } },
+    close() {},
+  };
+}
+
+// ---- Neighbours ----------------------------------------------------------------------
+
+const FITS = { on: '#5f9a5b', near: '#dda945', off: '#b9493a' };
+
+/** From one country to another by memory. Only countries that were named appear; nothing shows what lies between. */
+function crossing(host: SideHost): Side {
+  const { map, plate } = host;
+  const [from, to] = routePair();
+  const shortest = route(from.id, to.id)!;
+  const need = shortest.length - 2, most = allowance(need);
+  const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = [];
+  let done: 'won' | 'lost' | undefined;
+  const W = 660, H = 330;
+  // The frame leaves room for the whole trip, so that it doesn't jump about.
+  const projection = fitTo(shortest.map((id) => mainland(map, byId.get(id)!)), W, H, 26);
+  const has = (id: string) => named.some((n) => n.c.id === id);
+
+  function picture() {
+    const box = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'trip', role: 'img', 'aria-label': `${from.name}, ${to.name} and the countries you named` });
+    const add = (c: Country, fill: string, cls = '') => {
+      box.append(svg('path', { d: pathOf(projection, mainland(map, c)), style: `fill:${fill}`, class: cls }));
+      if (!c.tiny) return;
+      const [x, y] = projection(c.at)!;
+      box.append(svg('circle', { cx: x, cy: y, r: 5, style: `fill:${fill}` }));
+    };
+    if (done === 'lost') for (const id of shortest.slice(1, -1)) if (!has(id)) add(byId.get(id)!, 'none', 'missed');
+    named.forEach((n, i) => add(n.c, FITS[n.fit], i === named.length - 1 && !done ? 'new' : ''));
+    for (const c of [from, to]) add(c, 'var(--ink)');
+    for (const c of [from, to]) {
+      const [x, y] = projection(c.at)!;
+      const t = svg('text', { x: Math.max(60, Math.min(W - 60, x)), y: Math.max(16, Math.min(H - 8, y + 4)) });
+      t.textContent = c.name;
+      box.append(t);
+    }
+    return box;
+  }
+  function draw() {
+    const way = done === 'won' ? route(from.id, to.id, has)! : shortest;
+    plate.replaceChildren(
+      el('h2', {}, `${from.name} to ${to.name}`),
+      el('p', { textContent: done === 'won' ? (named.length === need ? 'The shortest way there is. Well travelled.' : `You got there with ${named.length}. The shortest way needs ${need}.`)
+        : done ? 'You didn’t make it. This was one of the shortest ways:'
+          : `Which countries would you cross by land? Name them in any order. It can be done in ${need}; you have ${plural(most - named.length, 'guess', 'guesses')} left.` }),
+      picture(),
+      done ? el('ol', { className: 'way' }, ...way.map((id) => el('li', { textContent: byId.get(id)!.name })))
+        : el('ul', { className: 'trail' }, ...named.map((n) => {
+          const li = el('li', { textContent: n.c.name, title: { on: 'On a shortest way', near: 'A detour', off: 'Far off the way' }[n.fit] });
+          li.style.setProperty('--c', FITS[n.fit]);
+          return li;
+        })),
+      ...(done ? [] : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })]));
+    host.refresh();
+  }
+  draw();
+  return {
+    kind: 'route',
+    view: () => ({ score: String(most - named.length), of: most - named.length === 1 ? 'guess left' : 'guesses left', ask: done ? undefined : 'Name a country on the way', auto: !done, over: !!done, canGiveUp: !done }),
+    enter(text) {
+      if (done) return;
+      const c = readCountry(text, host);
+      if (!c) return;
+      host.clearInput();
+      if (c === from || c === to || has(c.id)) { host.flash(false); host.toast(`${c.name} is already there`); return; }
+      const how = fit(from.id, to.id, c.id);
+      named.push({ c, fit: how });
+      host.flash(how !== 'off', FITS[how]);
+      if (route(from.id, to.id, has)) done = 'won'; else if (named.length >= most) done = 'lost';
+      draw();
+    },
+    giveUp() { if (!done) { done = 'lost'; draw(); } },
+    close() {},
+  };
+}
+
+// ---- Capitals, flags, outlines ----------------------------------------------------------
+
+const ROUNDS = 10;
+
+function outlineOf(map: WorldMap, c: Country) {
+  const box = el('div', { className: 'outline' });
+  box.append(svg('svg', { viewBox: '0 0 300 220', role: 'img', 'aria-label': 'Outline of a country' }, svg('path', { d: silhouette(map, c, 300, 220) })));
+  return box;
+}
+
+function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
+  const { map, plate, region } = host;
+  const pool = countries.filter((c) => (region === 'World' || c.continent === region) && (kind !== 'outline' || !c.tiny));
+  const list = shuffle(pool).slice(0, ROUNDS);
+  const key = `${kind}|${region}`;
+  const marks: boolean[] = [];
+  let tries = 0, shown = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const right = () => marks.filter(Boolean).length;
+  const over = () => marks.length >= list.length && !shown;
+  const current = () => list[marks.length - (shown ? 1 : 0)];
+
+  function steps() {
+    return el('ol', { className: 'steps' }, ...list.map((c, i) => {
+      const li = el('li', { title: i < marks.length ? c.name : '' });
+      li.className = i < marks.length ? (marks[i] ? 'yes' : 'no') : '';
+      return li;
+    }));
+  }
+  function next() {
+    clearTimeout(timer);
+    shown = false;
+    tries = 0;
+    host.clearInput();
+    if (over()) {
+      const best = store.bump(key, right());
+      plate.replaceChildren(
+        el('div', { className: 'big' }, String(right()), el('small', { textContent: ` / ${list.length}` })),
+        el('p', { textContent: `Best: ${best}` }), steps(),
+        el('ul', { className: 'guesses' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'wrong' },
+          el('span', { textContent: c.name }), el('em', { textContent: kind === 'capitals' ? c.capital : marks[i] ? 'right' : 'missed' })))));
+      host.refresh();
+      return;
+    }
+    draw();
+  }
+  function draw() {
+    const c = current();
+    const title = shown ? (kind === 'capitals' ? `${c.capital}` : c.name)
+      : kind === 'capitals' ? `What is the capital of ${c.name}?` : kind === 'flags' ? 'Whose flag is this?' : 'Which country is this?';
+    plate.replaceChildren(
+      el('p', { className: 'step', textContent: `${marks.length + (shown ? 0 : 1)} of ${list.length}` }),
+      ...(kind === 'flags' ? [flagImage(c, shown ? `Flag of ${c.name}` : 'A flag')] : kind === 'outline' ? [outlineOf(map, c)] : []),
+      el('h2', { textContent: title }),
+      el('p', { textContent: shown ? (kind === 'capitals' ? c.name : `Capital: ${c.capital}`) : `${plural(TRIES - tries, 'try', 'tries')} left` }),
+      steps(),
+      shown ? button('Next', next) : button('Show answer', () => settle(false), 'plain'));
+    host.refresh();
+  }
+  function settle(good: boolean) {
+    marks.push(good);
+    shown = true;
+    host.clearInput();
+    draw();
+    if (good) timer = setTimeout(next, 1600);
+  }
+  next();
+  return {
+    kind,
+    view: () => ({
+      score: String(right()), of: `of ${list.length}`, over: over(),
+      ask: over() ? undefined : shown ? 'Enter for the next one' : kind === 'capitals' ? 'Name the capital, then Enter' : 'Name the country', auto: kind !== 'capitals' && !over() && !shown,
+    }),
+    enter(text) {
+      if (over()) return;
+      if (shown) return next();
+      if (!text.trim()) return;
+      const c = current();
+      let good: boolean;
+      if (kind === 'capitals') good = isCapital(c, text);
+      else {
+        const guess = readCountry(text, host);
+        if (!guess) return; // a slip of the keyboard, not a guess
+        good = guess === c;
+        if (!good) host.toast(`Not ${guess.name}`);
+      }
+      host.flash(good, host.colour(c));
+      if (good) return settle(true);
+      host.clearInput();
+      if (kind === 'capitals') host.toast(`Not “${text.trim()}”`);
+      if (++tries >= TRIES) settle(false); else draw();
+    },
+    close() { clearTimeout(timer); },
+  };
+}
+
+// ---- Bigger or smaller -------------------------------------------------------------------
+
+function bigger(host: SideHost): Side {
+  const { plate } = host;
+  let streak = 0, over = false, busy = false;
+  let pair = sizePair(0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const area = (c: Country) => `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`;
+  function show() {
+    busy = false;
+    draw();
+  }
+  function draw(chosen?: Country) {
+    const large = pair[0].km2 > pair[1].km2 ? pair[0] : pair[1];
+    plate.replaceChildren(
+      el('p', { className: 'step', textContent: `Best streak: ${store.record('size') ?? 0}` }),
+      el('h2', { textContent: over ? `${large.name} is larger` : 'Which one is larger?' }),
+      el('div', { className: 'pair' }, ...pair.map((c) => {
+        const b = el('button', { type: 'button', disabled: !!chosen, onclick: () => choose(c) }, flagImage(c),
+          el('b', { textContent: c.name }), el('span', { textContent: chosen ? area(c) : ' ' }));
+        b.classList.toggle('yes', !!chosen && c === large);
+        b.classList.toggle('no', chosen === c && c !== large);
+        return b;
+      })),
+      el('p', { textContent: over ? `Your streak was ${streak}.` : 'By area, lakes included.' }));
+    host.refresh();
+  }
+  function choose(c: Country) {
+    if (busy || over) return;
+    busy = true;
+    const other = c === pair[0] ? pair[1] : pair[0];
+    if (c.km2 > other.km2) {
+      streak++;
+      store.bump('size', streak);
+      draw(c);
+      timer = setTimeout(() => { pair = sizePair(streak, pair[1]); show(); }, 1500);
+    } else { over = true; draw(c); }
+  }
+  show();
+  return {
+    kind: 'size',
+    view: () => ({ score: String(streak), of: 'in a row', over }),
+    enter() {},
+    close() { clearTimeout(timer); },
+  };
+}
+
+// ---- Atlas ---------------------------------------------------------------------------------
+
+function explore(host: SideHost): Side {
+  const { map, plate } = host;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  for (const c of countries) map.paint(c.id, host.colour(c));
+  map.reset();
+  const spin = () => {
+    const c = pick(countries, Math.random);
+    clearTimeout(timer);
+    map.selected = undefined;
+    plate.replaceChildren(el('p', { className: 'step', textContent: 'Round and round it goes' }), el('h2', { textContent: '…' }));
+    timer = setTimeout(() => show(c), map.whirl(c));
+  };
+  function show(c?: Country, fly = false) {
+    clearTimeout(timer);
+    map.selected = c?.id;
+    map.redraw();
+    if (!c) {
+      plate.replaceChildren(el('p', { className: 'step', textContent: 'The atlas' }), el('h2', { textContent: 'Pick a country' }),
+        el('p', { textContent: 'Click the map, type a name, or let the globe decide.' }), button('Spin the globe', spin));
+      return;
+    }
+    if (fly) map.flyToCountry(c);
+    const facts = el('dl');
+    for (const [k, v] of [['Capital', c.capital], ['Area', `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`],
+      [c.languages.length > 1 ? 'Languages' : 'Language', c.languages.join(', ')]]) facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+    plate.replaceChildren(
+      flagImage(c, `Flag of ${c.name}`), el('h2', { textContent: c.name }), el('p', { textContent: c.continent }), facts,
+      c.borders.length ? el('p', { className: 'next' }, 'Next door: ', ...c.borders.map((id) => button(byId.get(id)!.name, () => show(byId.get(id)!, true), 'plain')))
+        : el('p', { textContent: 'No land borders' }),
+      button('Spin the globe', spin));
+    plate.scrollTop = 0;
+  }
+  show();
+  return {
+    kind: 'explore',
+    view: () => ({ score: String(countries.length), of: 'countries', ask: 'Look up a country', over: false }),
+    enter(text) {
+      const c = readCountry(text, host);
+      if (c) { host.clearInput(); show(c, true); }
+    },
+    click(hit) { if (hit?.country) show(hit.country); else if (hit) host.toast(hit.name); else show(); },
+    close() { clearTimeout(timer); },
+  };
+}

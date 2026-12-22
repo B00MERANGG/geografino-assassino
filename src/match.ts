@@ -1,0 +1,60 @@
+import { normalize } from './normalize';
+
+export interface Answer { id: string; keys: string[] }
+
+export type Match =
+  | { type: 'none' }
+  /** The text is a full answer. `wait` means it could still grow into another unfound country. */
+  | { type: 'hit'; id: string; wait: boolean };
+
+/** True if a and b differ by at most one insertion, deletion, substitution or swap of neighbours. */
+export function withinOneTypo(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length > b.length) [a, b] = [b, a];
+  if (b.length - a.length > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1)
+    || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+const TYPO_MIN_LENGTH = 4;
+
+export class Matcher {
+  private owner = new Map<string, string>();
+  private entries: [string, string][];
+
+  constructor(answers: Answer[]) {
+    for (const a of answers) for (const k of a.keys) this.owner.set(k, a.id);
+    this.entries = [...this.owner];
+  }
+
+  /** `open(id)` says whether a country can still be found. */
+  match(text: string, open: (id: string) => boolean): Match {
+    const key = normalize(text);
+    const id = this.owner.get(key);
+    if (!id) return { type: 'none' };
+    const wait = this.entries.some(([k, other]) =>
+      other !== id && k.length > key.length && k.startsWith(key) && open(other));
+    return { type: 'hit', id, wait };
+  }
+
+  /** The only country within one typo of the text, if there is exactly one. */
+  fuzzy(text: string): string | undefined {
+    const key = normalize(text);
+    if (key.length < TYPO_MIN_LENGTH) return undefined;
+    const ids = new Set<string>();
+    for (const [k, id] of this.entries) {
+      if (k.length >= TYPO_MIN_LENGTH && withinOneTypo(key, k)) ids.add(id);
+    }
+    return ids.size === 1 ? [...ids][0] : undefined;
+  }
+
+  /** How `text` relates to the known answers: a full one, the start of one, or neither. */
+  progress(text: string): 'full' | 'prefix' | 'no' {
+    const key = normalize(text);
+    if (this.owner.has(key)) return 'full';
+    return this.entries.some(([k]) => k.startsWith(key)) ? 'prefix' : 'no';
+  }
+}

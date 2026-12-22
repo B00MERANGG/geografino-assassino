@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+  <meta name="theme-color" content="#0a4651">
+  <meta name="description" content="Geography games: name all 197 countries, give rare answers, hunt hidden countries and more.">
+  <title>Geografino Assassino</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%230f5b67'/><path d='M8 9l7-3 3 5-4 4 1 6-4-3-4-4zM20 14l6-1 1 6-5 6-3-5z' fill='%23f59a1b'/></svg>">
+</head>
+<body>
+<div id="app">
+  <canvas id="map" aria-label="World map"></canvas>
+
+  <header id="bar">
+    <div id="score" aria-live="polite"><b id="scoreNow">0</b><span id="scoreTotal">of 197</span></div>
+    <div id="middle">
+      <input id="answer" type="text" placeholder="Name a country" aria-label="Name a country" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <div id="prompt" hidden><i class="lead">Where is</i><b id="asked" aria-live="polite"></b><span id="tries"></span><button id="skip" class="text">Skip</button></div>
+      <div id="after" hidden><button id="showResults" class="text">Results</button><button id="again" class="solid">New game</button></div>
+    </div>
+    <div id="timer" role="timer">0:00</div>
+    <div id="actions">
+      <button id="pause" class="text" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg><span>Pause</span></button>
+      <button id="giveUp" class="text" aria-label="Give up"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg><span>Give up</span></button>
+      <button id="menuButton" class="text" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+      <button id="theme" class="text" aria-label="Switch light or dark theme" title="Light or dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path class="fill" d="M12 4a8 8 0 0 1 0 16z"/></svg></button>
+    </div>
+  </header>
+
+  <div id="toast" role="status"></div>
+
+  <div id="controls">
+    <button id="zoomIn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="zoomOut" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="projection" aria-label="Show globe" title="Show globe">
+      <svg class="toGlobe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>
+      <svg class="toFlat" viewBox="0 0 24 24"><path d="M3 7l6-2 6 2 6-2v12l-6 2-6-2-6 2zM9 5v12M15 7v12"/></svg>
+    </button>
+  </div>
+
+  <nav id="progress" aria-label="Progress by continent"></nav>
+
+  <aside id="plate" aria-live="polite" hidden></aside>
+  <aside id="card" hidden></aside>
+  <aside id="results" hidden></aside>
+
+  <div id="paused" hidden><div><p>Paused at</p><h2 id="pausedTime"></h2><button id="resume" class="solid">Resume</button></div></div>
+</div>
+
+<dialog id="menu" aria-label="Choose a game">
+  <div id="board">
+    <h1 class="sr">Geografino Assassino</h1>
+    <button id="cancelMenu" type="button">Back to game</button>
+  </div>
+  <section id="setup" aria-labelledby="chosenName" hidden>
+    <button id="closeSetup" type="button" class="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="chosenName"></h2>
+    <p id="chosenText"></p>
+    <fieldset id="regionChoice"><legend class="sr">Region</legend></fieldset>
+    <fieldset id="limitChoice"><legend>Minutes</legend></fieldset>
+    <p id="warning" hidden></p>
+    <div class="actions">
+      <button id="start" type="button" class="solid">Start</button>
+      <button id="resumeSaved" type="button" class="text">Resume saved round</button>
+    </div>
+    <p id="best"></p>
+  </section>
+</dialog>
+
+<dialog id="confirm">
+  <h2>Give up?</h2>
+  <p id="confirmText"></p>
+  <div class="actions">
+    <button id="confirmGiveUp" class="solid danger">Give up</button>
+    <button id="keepPlaying" class="text">Keep playing</button>
+  </div>
+</dialog>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
