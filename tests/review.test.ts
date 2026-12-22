@@ -46,3 +46,16 @@ describe('the review', () => {
     for (const id of ['MLI', 'BFA', 'NER']) expect(byId.get(id)!.languages).not.toContain('French');
   });
 });
+
+describe('Palestine', () => {
+  it('is one country, with its real neighbours', () => {
+    expect(byId.has('ISR')).toBe(false);
+    expect([...byId.get('PSE')!.borders].sort()).toEqual(['EGY', 'JOR', 'LBN', 'SYR']);
+    for (const id of byId.get('PSE')!.borders) expect(byId.get(id)!.borders).toContain('PSE');
+  });
+  it('is the only name used anywhere in the games', () => {
+    const files = import.meta.glob(['../src/**/*.ts', '../src/data/notes.json', '../src/data/countries.json', '../src/data/world-*.json', '../index.html'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(files).length).toBeGreaterThan(20);
+    for (const [file, text] of Object.entries(files)) expect(/israel|\bISR\b|tel aviv/i.test(text), file).toBe(false);
+  });
+});

@@ -40,7 +40,6 @@ interface Pattern {
 export const PATTERNS: Pattern[] = [
   { id: 'JPN', also: ['BGD', 'PLW'], colours: 2, spot: [450, 300, 135, 1], draw: (a, b) => field(a) + disc(450, 300, 200, b) },
   { id: 'SWE', also: ['DNK', 'FIN', 'GB-ZET'], colours: 2, spot: [645, 121, 100, 0], draw: (a, b) => field(a) + nordic(118, b) },
-  { id: 'ISR', also: ['CY-N'], colours: 2, spot: [450, 300, 135, 0], draw: (a, b) => field(a) + rect(0, 60, 900, 90, b) + rect(0, 450, 900, 90, b) },
   { id: 'CAN', also: ['NFK'], colours: 2, spot: [450, 300, 190, 0], draw: (a, b) => field(b) + rect(225, 0, 450, 600, a) },
   { id: 'QAT', also: ['BHR'], colours: 2, spot: [625, 300, 190, 0], draw: (a, b) => field(a) + shape(`0,0 260,0 ${Array.from({ length: 9 }, (_, i) => `360,${((i + 0.5) * 600 / 9).toFixed(1)} 260,${((i + 1) * 600 / 9).toFixed(1)}`).join(' ')} 0,600`, b) },
   { id: 'PAK', colours: 2, spot: [562, 300, 200, 0], draw: (a, b) => field(a) + rect(0, 0, 225, 600, b) },
@@ -86,7 +85,7 @@ export const PALETTES: Palette[] = [
   { ids: ['CHN', 'VNM', 'ESP', 'MKD', 'KGZ', 'MNE', 'ES-CT'], colours: ['#de2910', '#ffde00'] },
   { ids: ['NGA', 'PAK', 'SAU', 'NFK'], colours: ['#008751', '#fff'] },
   { ids: ['ARG', 'SOM', 'FSM', 'GTM', 'HND'], colours: ['#74acdf', '#fff'] },
-  { ids: ['GRC', 'FIN', 'ISR', 'SLV', 'NIC', 'HND', 'GB-SCT', 'GB-ZET'], colours: ['#0d5eaf', '#fff'] },
+  { ids: ['GRC', 'FIN', 'SLV', 'NIC', 'HND', 'GB-SCT', 'GB-ZET'], colours: ['#0d5eaf', '#fff'] },
   { ids: ['JPN', 'CAN', 'TUR', 'CHE', 'DNK', 'POL', 'AUT', 'PER', 'IDN', 'SGP', 'MCO', 'BHR', 'TUN', 'GEO', 'TON', 'GRL', 'HKG', 'GB-ENG', 'CY-N'], colours: ['#d80f22', '#fff'] },
   { ids: ['BGD', 'MAR'], colours: ['#006a4e', '#f42a41'] },
 

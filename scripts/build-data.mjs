@@ -23,8 +23,9 @@ const fail = (msg) => { throw new Error(msg); };
 
 // ---- Countries -------------------------------------------------------------
 const EXTRA = new Set(['VAT', 'PSE', 'UNK', 'TWN']);
-const quiz = source.filter((c) => c.unMember || EXTRA.has(c.cca3));
-if (quiz.length !== 197) fail(`expected 197 countries, got ${quiz.length}`);
+// Palestine is one country on this map, from the river to the sea (see below).
+const quiz = source.filter((c) => (c.unMember || EXTRA.has(c.cca3)) && c.cca3 !== 'ISR');
+if (quiz.length !== 196) fail(`expected 196 countries, got ${quiz.length}`);
 
 const continentOf = (c) =>
   c.region === 'Americas' ? (c.subregion === 'South America' ? 'South America' : 'North America') : c.region;
@@ -56,7 +57,7 @@ const geoms = world.objects.countries.geometries;
 const byNumeric = new Map(quiz.filter((c) => c.ccn3).map((c) => [c.ccn3, c.cca3]));
 for (const g of geoms) {
   const name = g.properties.name;
-  const code = name === 'Kosovo' ? 'UNK' : name === 'Ashmore and Cartier Is.' ? undefined : byNumeric.get(g.id);
+  const code = name === 'Kosovo' ? 'UNK' : g.id === '376' ? 'REST' : name === 'Ashmore and Cartier Is.' ? undefined : byNumeric.get(g.id);
   g.properties = code ? { c: code } : { t: name };
   delete g.id;
 }
@@ -79,7 +80,52 @@ if (CRIMEA !== 'russia') {
   console.log(`Crimea: Ukraine polygons ${before} -> ${merged.arcs.length} (joined if unchanged)`);
   if (CRIMEA === 'ukraine-striped') objects.striped = { type: 'Polygon', arcs: crimea[0] };
 }
+joinPalestine();
 world.objects = objects;
+
+/** Palestine is drawn whole. The source file counts the Golan Heights in with it, so those go back to Syria first. */
+function joinPalestine() {
+  const { scale: [kx, ky], translate: [tx, ty] } = world.transform;
+  const steps = (points) => points.map((p, i) => (i ? [p[0] - points[i - 1][0], p[1] - points[i - 1][1]] : p));
+  const whole = (arc) => { let x = 0, y = 0; return arc.map(([dx, dy]) => [x += dx, y += dy]); };
+  const grid = ([lon, lat]) => [Math.round((lon - tx) / kx), Math.round((lat - ty) / ky)];
+  const [rest] = shapeOf('REST'), [palestine] = shapeOf('PSE'), [syria] = shapeOf('SYR');
+  const used = () => polys(rest)[0][0];
+  /** Cut the border at the point nearest to `at`, for every country that shares it. Returns that point. */
+  const cut = (at) => {
+    const q = grid(at);
+    let best = { d: Infinity };
+    for (const n of used()) {
+      const id = n < 0 ? ~n : n;
+      whole(world.arcs[id]).forEach((p, i, all) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = { d, id, i, all }; });
+    }
+    const { id, i, all } = best;
+    if (i === 0 || i === all.length - 1) return all[i];
+    world.arcs[id] = steps(all.slice(0, i + 1));
+    const next = world.arcs.push(steps(all.slice(i))) - 1;
+    for (const g of geoms) if (g.arcs) g.arcs = JSON.parse(JSON.stringify(g.arcs), (_, v) => (Array.isArray(v) && typeof v[0] === 'number' ? v.flatMap((n) => (n === id ? [id, next] : n === ~id ? [~next, ~id] : [n])) : v));
+    return all[i];
+  };
+  const north = cut([35.6278, 33.2746]), south = cut([35.6098, 32.6826]);
+  // The line of 1923: down the upper Jordan, along the east of Lake Tiberias, to the Yarmouk.
+  const line = [[35.66, 33.23], [35.64, 33.15], [35.628, 33.05], [35.625, 32.95], [35.638, 32.89], [35.652, 32.83], [35.65, 32.76]].map(grid);
+  const mid = world.arcs.push(steps([north, ...line, south])) - 1;
+  const ring = used();
+  const start = (n) => { const a = whole(world.arcs[n < 0 ? ~n : n]); return String(n < 0 ? a.at(-1) : a[0]); };
+  const i = ring.findIndex((n) => start(n) === String(north)), j = ring.findIndex((n) => start(n) === String(south));
+  if (i < 0 || j < 0) fail('the Golan Heights could not be cut out');
+  const run = (a, b) => (a < b ? ring.slice(a, b) : [...ring.slice(a), ...ring.slice(0, b)]);
+  const one = [...run(j, i), mid], two = [...run(i, j), ~mid]; // south to north and back down the line; the other side of it
+  const golan = [one, two].find((r) => geoContains(feature(world, { type: 'Polygon', arcs: [r] }), [35.8, 33]));
+  const size = golan && geoArea(feature(world, { type: 'Polygon', arcs: [golan] })) * 40589641;
+  if (!(size > 800 && size < 1600)) fail(`the Golan Heights measure ${size} km²`);
+  const main = golan === one ? two : one;
+  const join = (g, extra) => { g.arcs = mergeArcs(world, [g, { type: 'Polygon', arcs: [extra] }]).arcs; g.type = 'MultiPolygon'; };
+  join(syria, golan);
+  join(palestine, main);
+  geoms.splice(geoms.indexOf(rest), 1);
+  console.log(`Palestine: ${palestine.arcs.length} polygon(s), Syria: ${syria.arcs.length}, Golan Heights ${size.toFixed(0)} km²`);
+}
 
 const countPoints = (t) => t.arcs.reduce((n, a) => n + a.length, 0);
 /** Drop rings that simplification collapsed or turned inside out: on a sphere those would fill the whole globe. */

@@ -1156,7 +1156,6 @@
   "Namib": "Desert in Southern Africa",
   "Sonoran Desert": "Desert in Mexico and the United States",
   "Thar": "Arid region in India and Pakistan",
-  "Negev": "Desert in southern Israel",
   "Patagonian Desert": "Largest desert in Argentina",
   "Empty Quarter": "Desert in the Arabian Peninsula",
   "Sinai": "Desert on a peninsula in Egypt",
@@ -1187,7 +1186,8 @@
   "Ogaden": "Historic name of Somali Region in Ethiopia",
   "Sechura": "Desert along the coast of Peru",
   "White Desert": "National park in Egypt",
-  "Ordos": "Desert in Inner Mongolia"
+  "Ordos": "Desert in Inner Mongolia",
+  "Naqab": "Desert in southern Palestine"
  },
  "A river at least 1,000 km long": {
   "Nile": "Major river in northeast Africa",
@@ -1320,7 +1320,6 @@
   "Scotia Sea": "Sea in the Southern Ocean",
   "Flores Sea": "Indonesian sea between Celebes and the Sunda Islands of Flores and Sumbawa",
   "Molucca Sea": "Marginal sea in the Pacific Ocean near Indonesia",
-  "Sea of Galilee": "Freshwater lake in Israel",
   "Amundsen Sea": "Arm of the Southern Ocean",
   "Bellingshausen Sea": "Marginal sea along the Antarctic Peninsula",
   "Balearic Sea": "Part of the Mediterranean Sea near the Balearic Islands",
@@ -1333,7 +1332,8 @@
   "Lincoln Sea": "Body of water in the Arctic Ocean",
   "Davis Sea": "Marginal sea off East Antarctica between West and Shackleton Ice Shelves",
   "Salton Sea": "Shallow saline lake in California, United States",
-  "Savu Sea": "Small sea within Indonesia"
+  "Savu Sea": "Small sea within Indonesia",
+  "Lake Tiberias": "Freshwater lake in northern Palestine"
  },
  "A strait or a canal between seas": {
   "Suez Canal": "Artificial sea-level waterway in Egypt",
@@ -1975,7 +1975,7 @@
   "Won": "Used in South Korea and North Korea",
   "Real": "Currency of Brazil",
   "Krona": "Used in Sweden and Iceland",
-  "Shekel": "Currency of Israel",
+  "Shekel": "Money used in Palestine",
   "Rand": "Currency of South Africa",
   "Baht": "Currency of Thailand",
   "Zloty": "Currency of Poland",
@@ -3729,7 +3729,7 @@
   "Fish River Canyon": "Largest canyon in Africa",
   "Olduvai Gorge": "National Historic Site of Tanzania",
   "Danakil Depression": "Geological feature in East Africa",
-  "Jordan Valley": "Rift valley in Israel, Palestine and Jordan",
+  "Jordan Valley": "Rift valley between Palestine and Jordan",
   "Lauterbrunnen": "Village and municipality in Switzerland",
   "Douro Valley": "Wine-growing valley in Portugal",
   "Vikos Gorge": "Canyon in Greece",
@@ -4212,7 +4212,6 @@
   "Samuel Bellamy": "English pirate (1689–1717)",
   "Benjamin Hornigold": "English pirate (1680–1719)",
   "Edward Low": "English pirate (1690–1724)",
-  "Israel Hands": "18th-century pirate",
   "Piet Hein": "Dutch admiral and privateer (1577–1629)",
   "Thomas Tew": "17th-century English pirate",
   "Oruç Reis": "Ottoman corsair, later Sultan of Algiers (c. 1474–1518)",
@@ -4559,7 +4558,6 @@
   "Minoans": "Bronze Age civilization on Crete and other Aegean Islands",
   "Hittites": "Ancient Anatolian people",
   "Saxons": "Medieval cultural group from what is now Northern Germany",
-  "Israelites": "Hebrew ethnoreligious group during the Iron Age",
   "Macedonians": "Ancient Greek ethnic group",
   "Mycenaeans": "Late Bronze Age Greek civilization",
   "Nubians": "Ethnolinguistic group native to northern Sudan and southern Egypt",
@@ -4598,7 +4596,8 @@
   "Urartu": "Iron-Age kingdom of the ancient Near East",
   "Tocharians": "Historical Indo-European ethnic group in present-day China",
   "Sabaeans": "Ancient South Arabian kingdom",
-  "Norte Chico": "Pre-Columbian era society in coastal Peru"
+  "Norte Chico": "Pre-Columbian era society in coastal Peru",
+  "Hebrews": "Semitic people of the ancient Levant"
  },
  "A conqueror or ruler of an empire": {
   "Napoleon": "Emperor of the French (1804–1814; 1815)",

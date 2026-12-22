@@ -1,6 +1,6 @@
 # Geografino Assassino
 
-Geography games. On the map: name all 197 countries, find them, hot and cold, over the border, the atlas,
+Geography games. On the map: name all 196 countries, find them, hot and cold, over the border, the atlas,
 ghost countries, clock detective. Without it: The expedition (daily, rare answers get you farther), capitals, flags, outlines, bigger or smaller, flag blender.
 
     npm install

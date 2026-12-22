@@ -100,6 +100,7 @@ export const aliases = {
 export const capitals = {
   SWZ: ['Mbabane'], UKR: ['Kyiv'], MNG: ['Ulaanbaatar'],
   GNQ: ['Ciudad de la Paz', 'Malabo'], // moved by decree in January 2026; the offices are still following
+  PSE: ['Jerusalem', 'Ramallah'], // the capital, and the seat of government
   LKA: ['Sri Jayawardenepura Kotte', 'Colombo'], // parliament; government and courts
 };
 
@@ -109,11 +110,10 @@ export const languages = {
   MLI: ['Bambara', 'Fula', 'Songhai', 'Tamasheq', 'Soninke', 'Dogon', 'Bobo', 'Bozo', 'Hassaniya', 'Khassonké', 'Maninka', 'Minyanka', 'Senufo'],
   BFA: ['Mooré', 'Dioula', 'Fula', 'Bissa'],
   NER: ['Hausa'],
-  ISR: ['Hebrew'], // Arabic has a special status since 2018
 };
-export const areas = { SRB: 77612 }; // without Kosovo, which has its own entry
-/** Through French Guiana. */
-export const moreBorders = { FRA: ['BRA', 'SUR'], BRA: ['FRA'], SUR: ['FRA'] };
+export const areas = { SRB: 77612, PSE: 26990 }; // without Kosovo, which has its own entry; the whole of Palestine
+/** Through French Guiana; and round the whole of Palestine. */
+export const moreBorders = { PSE: ['LBN', 'SYR'], LBN: ['PSE'], SYR: ['PSE'], FRA: ['BRA', 'SUR'], BRA: ['FRA'], SUR: ['FRA'] };
 
 /** Other accepted spellings of capitals, mostly French. */
 export const capitalAliases = {
@@ -121,10 +121,10 @@ export const capitalAliases = {
   BGD: ['Dacca'], BOL: ['La Paz'], CHE: ['Berne'], CHN: ['Pékin', 'Peking'], CIV: ['Abidjan'], CUB: ['La Havane'], CYP: ['Nicosie'],
   CZE: ['Praha'], DNK: ['Copenhague'], DOM: ['Saint-Domingue'], DZA: ['Alger'], EGY: ['Le Caire'], ETH: ['Addis Abeba'],
   GBR: ['Londres'], GEO: ['Tbilissi'], GRC: ['Athènes'], GRD: ['Saint-Georges'], GTM: ['Guatemala'], IND: ['Delhi'],
-  IRN: ['Téhéran'], IRQ: ['Bagdad'], ISR: ['Jérusalem'], ITA: ['Roma'], KAZ: ['Nur-Sultan', 'Noursoultan', 'Astana'],
+  IRN: ['Téhéran'], IRQ: ['Bagdad'], ITA: ['Roma'], KAZ: ['Nur-Sultan', 'Noursoultan', 'Astana'],
   KGZ: ['Bichkek'], KOR: ['Séoul'], KWT: ['Koweït', 'Kuwait'], LBN: ['Beyrouth'], LKA: ['Kotte'], MDG: ['Tananarive'],
   MEX: ['Mexico'], MLT: ['La Valette'], MNG: ['Oulan-Bator', 'Ulan Bator'], NPL: ['Katmandou'], OMN: ['Mascate'],
-  PHL: ['Manille'], POL: ['Varsovie'], PRT: ['Lisbonne'], PSE: ['Ramallah', 'Jerusalem', 'Jérusalem', 'East Jerusalem'],
+  PHL: ['Manille'], POL: ['Varsovie'], PRT: ['Lisbonne'], PSE: ['Ramallah', 'Jerusalem', 'Jérusalem', 'Al-Quds', 'Al Quds', 'القدس'],
   ROU: ['Bucarest'], RUS: ['Moscou'], SAU: ['Riyad', 'Riad'], SGP: ['Singapour'], SMR: ['Saint-Marin', 'San Marino'],
   SOM: ['Mogadiscio'], SYR: ['Damas'], TJK: ['Douchanbé'], TKM: ['Achgabat'], TZA: ['Dar es Salaam'], UKR: ['Kiev'],
   USA: ['Washington', 'Washington DC'], UZB: ['Tachkent'], VAT: ['Cité du Vatican', 'Vatican'], YEM: ["Sana'a", 'Sanaa'],

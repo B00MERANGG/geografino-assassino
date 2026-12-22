@@ -12,10 +12,10 @@ const full = shapes(w2);
 const of = (id: string) => full.filter((f) => f.properties.c === id);
 
 describe('map data', () => {
-  it('has 197 countries', () => expect(countries).toHaveLength(197));
+  it('has 196 countries', () => expect(countries).toHaveLength(196));
   it('gives every country exactly one shape, and Tuvalu a dot', () => {
     for (const c of countries) expect(of(c.id), c.name).toHaveLength(c.id === 'TUV' ? 0 : 1);
-    expect(full.filter((f) => f.properties.c)).toHaveLength(196);
+    expect(full.filter((f) => f.properties.c)).toHaveLength(195);
   });
   it('keeps every other shape out of the quiz', () => {
     const names = full.filter((f) => !f.properties.c).map((f) => f.properties.t);

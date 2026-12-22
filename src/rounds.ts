@@ -71,7 +71,7 @@ export function routePair(random: Random = Math.random): [Country, Country] {
 // ---- Short quizzes -------------------------------------------------------------------
 
 /** Disputed, or without an official capital: not a question with one right answer. */
-export const NO_CAPITAL = new Set(['ISR', 'PSE', 'NRU']);
+export const NO_CAPITAL = new Set(['NRU']);
 
 export function isCapital(c: Country, text: string): boolean {
   const key = normalize(text);
