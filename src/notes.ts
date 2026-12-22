@@ -17,7 +17,12 @@ function neighbours(c: Country): string {
   return names.length > 5 ? `Borders ${names.length} countries` : `Borders ${list(names)}`;
 }
 
+const CUPS: Record<string, string> = {
+  URY: '1930', ITA: '1934 and 1990', FRA: '1938 and 1998', BRA: '1950 and 2014', CHE: '1954', SWE: '1958', CHL: '1962', GBR: '1966, in England', MEX: '1970, 1986 and 2026',
+  DEU: '1974, as West Germany, and 2006', ARG: '1978', ESP: '1982', USA: '1994 and 2026', JPN: '2002, with South Korea', KOR: '2002, with Japan', ZAF: '2010', RUS: '2018', QAT: '2022', CAN: '2026',
+};
 function aboutCountry(p: Prompt, c: Country): string {
+  if (p.kind === 'worldcup' && CUPS[c.id]) return `Hosted in ${CUPS[c.id]}.`;
   const capital = `Capital: ${c.capital}`;
   if (p.topic === 'capitals') return `${c.capital.includes(' / ') ? 'A capital' : 'Capital'} of ${c.name}. ${neighbours(c)}.`;
   if (p.kind === 'size') return `${Math.round(c.km2).toLocaleString('en')} km². ${capital}.`;

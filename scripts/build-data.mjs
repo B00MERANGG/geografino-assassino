@@ -6,7 +6,7 @@ import { feature, mergeArcs, quantize } from 'topojson-client';
 import * as simp from 'topojson-simplify';
 import { geoArea, geoContains, geoDistance } from 'd3-geo';
 import { normalize } from '../src/normalize.ts';
-import { aliases, capitals, capitalAliases } from './aliases.mjs';
+import { aliases, areas, capitals, capitalAliases, languages, moreBorders } from './aliases.mjs';
 
 /**
  * How to show Crimea, which the source map draws as part of Russia:
@@ -176,7 +176,7 @@ function anchorOf(code) {
 
 const inQuiz = new Map(quiz.map((c) => [c.cca3, c]));
 // Land neighbours, both ways round (the source lists India as a neighbour of Sri Lanka, but not the reverse).
-const bordersOf = (c) => c.borders.filter((b) => inQuiz.get(b)?.borders.includes(c.cca3));
+const bordersOf = (c) => [...c.borders.filter((b) => inQuiz.get(b)?.borders.includes(c.cca3)), ...(moreBorders[c.cca3] ?? [])];
 const capitalKeys = (c, names) => [...new Set([...names, ...(capitalAliases[c.cca3] ?? [])].map(normalize))];
 mkdirSync(new URL('../public/flags/', import.meta.url), { recursive: true });
 
@@ -191,8 +191,8 @@ const out = quiz.map((c) => {
   return {
     id: c.cca3, name: c.name.common, continent: continentOf(c),
     capital: (capitals[c.cca3] ?? c.capital).join(' / '), at, area, reach, room, keys: keysFor(c),
-    capitalKeys: capitalKeys(c, capitals[c.cca3] ?? c.capital), borders: bordersOf(c), km2: c.area, landlocked: c.landlocked,
-    languages: Object.values(c.languages), euro: !!c.currencies.EUR && c.cca3 !== 'ZWE',
+    capitalKeys: capitalKeys(c, capitals[c.cca3] ?? c.capital), borders: bordersOf(c), km2: areas[c.cca3] ?? c.area, landlocked: c.landlocked,
+    languages: languages[c.cca3] ?? [...Object.values(c.languages), ...(c.cca3 === 'ZAF' ? ['South African Sign Language'] : [])], euro: !!c.currencies.EUR && c.cca3 !== 'ZWE',
   };
 }).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 

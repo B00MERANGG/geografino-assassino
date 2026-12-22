@@ -8,7 +8,8 @@ import { BLENDED, blendRecord } from './blend';
 import { el } from './dom';
 import { HAUNTED } from './ghosts';
 import { Matcher } from './match';
-import type { RoundKind } from './rounds';
+import { today, type RoundKind } from './rounds';
+import { STOPS } from './questions';
 import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
 import { play, soundSwitch } from './sound';
@@ -110,7 +111,7 @@ input.addEventListener('input', () => {
 });
 let sideTimer: ReturnType<typeof setTimeout>;
 /** The name that was just accepted, to drop the rest of a longer spelling ("egypt" + "e"). */
-let justTaken = { text: '', until: 0 };
+let justTaken = { text: '', until: 0, enter: 0 };
 function sideInput(s: Side) {
   clearTimeout(sideTimer);
   const names = s.names ?? matcher;
@@ -121,14 +122,24 @@ function sideInput(s: Side) {
   if (m.type !== 'hit') return;
   const take = () => {
     if (side !== s || menu.open || input.value !== text || !s.view().auto) return;
-    justTaken = { text, until: performance.now() + 700 };
+    justTaken = { text, until: performance.now() + 700, enter: performance.now() + 1200 };
     s.enter(text);
   };
   // "Niger" may still become "Nigeria".
   if (m.wait) sideTimer = setTimeout(take, 1100); else take();
 }
 input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); clearTimeout(sideTimer); if (side) side.enter(input.value); else typer.enter(); }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (side) sideEnter(side); else typer.enter(); }
+});
+function sideEnter(s: Side) {
+  clearTimeout(sideTimer);
+  // The name was taken as soon as it was complete; the Enter that people press after it must not skip the answer.
+  if (!input.value && performance.now() < justTaken.enter) { justTaken.enter = 0; return; }
+  s.enter(input.value);
+}
+// A button on the panel disappears once it is pressed. Give the keyboard back to the box.
+$('plate').addEventListener('click', (e) => {
+  if (side && (e.target as Element).closest('button') && (!document.activeElement || document.activeElement === document.body)) focusInput();
 });
 // Start typing anywhere.
 document.addEventListener('keydown', (e) => {
@@ -170,11 +181,16 @@ map.onClick = (hit: Hit | undefined, touch, place) => {
   openCard(c);
 };
 
+/** Wrong countries clicked for the one that is asked; each only costs one try. */
+let missed = { of: '', ids: new Set<string>() };
 function answerClick(c: Country | undefined, hit: Hit | undefined) {
   const asked = game!.asked;
   if (!c || !asked) { if (hit) toast(`${hit.name} is not in this quiz`); return; }
   if (c === asked) { play('good'); toast(`Yes, ${c.name}`, 1100); return foundCountry(c.id); }
   if (game!.found.has(c.id) || game!.failed.has(c.id)) return toast(`That's ${c.name}, already done`);
+  if (missed.of !== asked.id) missed = { of: asked.id, ids: new Set() };
+  if (missed.ids.has(c.id)) return toast(`That's ${c.name}, you tried it`);
+  missed.ids.add(c.id);
   play('bad');
   map.mark(c.id, 'wrong');
   setTimeout(() => {
@@ -235,7 +251,7 @@ function setPaused(paused: boolean) {
   if (!paused) focusInput();
 }
 
-function finish() {
+function finish(gaveUp = false) {
   if (!game || game.status === 'over') return;
   game.end();
   typer.reset();
@@ -246,7 +262,7 @@ function finish() {
   save();
   for (const c of game.missed()) map.mark(c.id, 'missed');
   refresh();
-  showResults(record);
+  showResults(record && !gaveUp);
   if (game.region === 'World') map.reset(); else map.flyToRegion(game.region);
 }
 
@@ -545,13 +561,23 @@ function refreshMenu() {
 
 const underway = () => !!game && game.status !== 'over' && game.elapsed > 0;
 
+/** A new visit starts at the menu, on today's trip, while that is still to be made. A refresh doesn't count as a visit. */
+let greet = newVisit() && !(store.trip()?.day === today() && store.trip()!.results.length >= STOPS);
+function newVisit() {
+  try {
+    if (sessionStorage.getItem('here')) return false;
+    sessionStorage.setItem('here', '1');
+    return true;
+  } catch { return false; }
+}
 function openMenu() {
   if (!side && game && game.status === 'playing') { game.pause(); save(); }
   side?.pause?.(true);
   $('setup').hidden = true;
   refreshMenu();
   menu.showModal();
-  board.run(true, settings.mode);
+  board.run(true, greet ? 'soundings' : settings.mode);
+  greet = false;
   board.focus();
   layout();
   refresh();
@@ -594,14 +620,20 @@ $('showResults').onclick = () => showResults();
 $('pause').onclick = () => setPaused(game?.status === 'playing');
 $('resume').onclick = () => setPaused(false);
 $('skip').onclick = () => { game?.skip(); save(); refresh(); };
+let heldUp = false;
 $('giveUp').onclick = () => {
   if (side) return side.giveUp?.();
   if (!game) return;
   $('confirmText').textContent = `You have ${game.found.size} of ${game.total}. The ones you missed will be shown on the map.`;
+  heldUp = game.status === 'playing';
+  if (heldUp) game.pause();
   confirmBox.showModal();
+  $('keepPlaying').focus();
 };
-$('keepPlaying').onclick = () => { confirmBox.close(); focusInput(); };
-$('confirmGiveUp').onclick = () => finish();
+$('keepPlaying').onclick = () => confirmBox.close();
+// Also after Escape. The clock stood still while the question was open.
+confirmBox.addEventListener('close', () => { if (heldUp && game?.status === 'paused') game.play(); heldUp = false; refresh(); focusInput(); });
+$('confirmGiveUp').onclick = () => { finish(true); confirmBox.close(); };
 
 $('zoomIn').onclick = () => { map.zoomBy(1.8); focusInput(); };
 $('zoomOut').onclick = () => { map.zoomBy(1 / 1.8); focusInput(); };
@@ -644,7 +676,8 @@ showProjection();
 layout();
 map.reset();
 const reopen = remembered();
-if (reopen) openSide(reopen);
+if (greet) openMenu();
+else if (reopen) openSide(reopen);
 else if (!saved || (game!.status !== 'over' && !game!.found.size)) openMenu();
 else if (game!.status === 'over') showResults();
 

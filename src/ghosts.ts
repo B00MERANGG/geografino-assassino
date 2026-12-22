@@ -1,7 +1,7 @@
 // Ghost countries: places that are gone. Find where they were on today's map, then say when.
 import { el } from './dom';
 import { shuffle, type Random } from './random';
-import { button, plural, type Side, type SideHost } from './side';
+import { button, plural, tap, type Side, type SideHost } from './side';
 import { play } from './sound';
 import { store } from './storage';
 import { byId } from './world';
@@ -102,12 +102,14 @@ export function ghosts(host: SideHost): Side {
   let at = 0, taps = 0, total = 0;
   let stage: 'where' | 'when' | 'told' | 'over' = 'where';
   let place = false, chosen: number | undefined;
+  let since = 0;
+  let missed: string[] = [];
   let quiz = years(list[0]);
 
   const span = (q: Ghost) => `${year(q.from)} to ${year(q.to)}`;
   function start() {
     const q = list[at];
-    stage = 'where'; taps = 0; place = false; chosen = undefined;
+    stage = 'where'; missed = []; taps = 0; place = false; chosen = undefined;
     quiz = years(q);
     map.clearMarks();
     map.selected = undefined;
@@ -116,16 +118,17 @@ export function ghosts(host: SideHost): Side {
   }
   function draw() {
     const q = list[at];
-    const today = q.lands.map((id) => byId.get(id)!.name);
+    const names = (ids: string[]) => ids.map((id) => byId.get(id)!.name).join(', ');
     plate.replaceChildren(
       el('p', { className: 'step', textContent: `Ghost ${at + 1} of ${list.length}` }),
       el('h2', { textContent: q.name }),
       el('p', { textContent: q.clue }),
       ...(stage === 'where' ? [
-        el('p', { className: 'task', textContent: `Click a country where it used to be. ${plural(TAPS - taps, 'try', 'tries')} left.` }),
+        el('p', { className: 'task', textContent: `${tap()} a country where it used to be: one point. Then name the time: one more. ${plural(TAPS - taps, 'try', 'tries')} left.` }),
         button('Show me', () => found(false), 'plain'),
       ] : [
-        el('p', { className: 'task', textContent: `${place ? 'Right.' : 'It was here.'} Today: ${today.length > 7 ? `${today.slice(0, 6).join(', ')} and ${today.length - 6} more` : today.join(', ')}.` }),
+        el('p', { className: 'task', textContent: `${place ? 'Right.' : 'It was here.'} Today: ${names(q.lands)}.` }),
+        ...(q.also.length ? [el('p', { className: 'task', textContent: `It also held parts of ${names(q.also)}.` })] : []),
         el('p', { className: 'task', textContent: stage === 'when' ? 'In which of these years did it exist?' : `It lasted from ${span(q)}.` }),
         el('div', { className: 'years' }, ...quiz.options.map((y) => {
           const b = button(year(y), () => when(y), '');
@@ -143,13 +146,15 @@ export function ghosts(host: SideHost): Side {
     place = good;
     if (good) total++;
     stage = 'when';
+    since = performance.now();
+    for (const id of missed) map.mark(id, undefined);
     const lands = list[at].lands.map((id) => byId.get(id)!);
     for (const c of lands) map.paint(c.id, MIST, { animate: true });
     draw(); // first, so that the camera knows how much of the map the panel covers
     map.flyToAll(lands);
   }
   function when(y: number) {
-    if (stage !== 'when') return;
+    if (stage !== 'when' || performance.now() - since < 450) return; // the second half of a double click
     chosen = y;
     const good = y === quiz.right;
     if (good) total++;
@@ -182,6 +187,8 @@ export function ghosts(host: SideHost): Side {
       if (!hit.country) return host.toast(hit.name); // no country, so no guess
       const q = list[at], { id, name } = hit.country;
       if (q.lands.includes(id) || q.also.includes(id)) { play('good'); return found(true); }
+      if (missed.includes(id)) return host.toast(`You tried ${name}`);
+      missed.push(id);
       play('bad');
       host.toast(`Not in ${name}`);
       map.paint(id, '#b9493a', { animate: true });

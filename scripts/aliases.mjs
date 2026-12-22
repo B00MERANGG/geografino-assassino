@@ -97,7 +97,23 @@ export const aliases = {
   ZWE: ['زمبابوي'],
 };
 
-export const capitals = { SWZ: ['Mbabane'], UKR: ['Kyiv'] };
+export const capitals = {
+  SWZ: ['Mbabane'], UKR: ['Kyiv'], MNG: ['Ulaanbaatar'],
+  GNQ: ['Ciudad de la Paz', 'Malabo'], // moved by decree in January 2026; the offices are still following
+  LKA: ['Sri Jayawardenepura Kotte', 'Colombo'], // parliament; government and courts
+};
+
+/** Where the package is out of date. */
+export const languages = {
+  // French became a working language: Mali 2023, Burkina Faso 2024, Niger 2025.
+  MLI: ['Bambara', 'Fula', 'Songhai', 'Tamasheq', 'Soninke', 'Dogon', 'Bobo', 'Bozo', 'Hassaniya', 'Khassonké', 'Maninka', 'Minyanka', 'Senufo'],
+  BFA: ['Mooré', 'Dioula', 'Fula', 'Bissa'],
+  NER: ['Hausa'],
+  ISR: ['Hebrew'], // Arabic has a special status since 2018
+};
+export const areas = { SRB: 77612 }; // without Kosovo, which has its own entry
+/** Through French Guiana. */
+export const moreBorders = { FRA: ['BRA', 'SUR'], BRA: ['FRA'], SUR: ['FRA'] };
 
 /** Other accepted spellings of capitals, mostly French. */
 export const capitalAliases = {
@@ -106,8 +122,8 @@ export const capitalAliases = {
   CZE: ['Praha'], DNK: ['Copenhague'], DOM: ['Saint-Domingue'], DZA: ['Alger'], EGY: ['Le Caire'], ETH: ['Addis Abeba'],
   GBR: ['Londres'], GEO: ['Tbilissi'], GRC: ['Athènes'], GRD: ['Saint-Georges'], GTM: ['Guatemala'], IND: ['Delhi'],
   IRN: ['Téhéran'], IRQ: ['Bagdad'], ISR: ['Jérusalem'], ITA: ['Roma'], KAZ: ['Nur-Sultan', 'Noursoultan', 'Astana'],
-  KGZ: ['Bichkek'], KOR: ['Séoul'], KWT: ['Koweït', 'Kuwait'], LBN: ['Beyrouth'], LKA: ['Colombo', 'Kotte'], MDG: ['Tananarive'],
-  MEX: ['Mexico'], MLT: ['La Valette'], MNG: ['Oulan-Bator', 'Ulaanbaatar'], NPL: ['Katmandou'], OMN: ['Mascate'],
+  KGZ: ['Bichkek'], KOR: ['Séoul'], KWT: ['Koweït', 'Kuwait'], LBN: ['Beyrouth'], LKA: ['Kotte'], MDG: ['Tananarive'],
+  MEX: ['Mexico'], MLT: ['La Valette'], MNG: ['Oulan-Bator', 'Ulan Bator'], NPL: ['Katmandou'], OMN: ['Mascate'],
   PHL: ['Manille'], POL: ['Varsovie'], PRT: ['Lisbonne'], PSE: ['Ramallah', 'Jerusalem', 'Jérusalem', 'East Jerusalem'],
   ROU: ['Bucarest'], RUS: ['Moscou'], SAU: ['Riyad', 'Riad'], SGP: ['Singapour'], SMR: ['Saint-Marin', 'San Marino'],
   SOM: ['Mogadiscio'], SYR: ['Damas'], TJK: ['Douchanbé'], TKM: ['Achgabat'], TZA: ['Dar es Salaam'], UKR: ['Kiev'],

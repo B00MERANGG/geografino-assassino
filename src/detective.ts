@@ -1,7 +1,7 @@
 // Clock detective: a city somewhere, right now. Its clock, its sun and its weather say where.
 import { el } from './dom';
 import { shuffle } from './random';
-import { button, type Side, type SideHost } from './side';
+import { button, tap, type Side, type SideHost } from './side';
 import { svg } from './shapes';
 import { warm } from './sound';
 import { store } from './storage';
@@ -96,7 +96,8 @@ export function detective(host: SideHost): Side {
   const results: { km: number; got: number }[] = [];
   let reports: string[] | undefined, silent = false, closed = false;
   let at = 0, helped = false, total = 0, minute = '';
-  let guess: LonLat | undefined;
+  let guess: LonLat | undefined, since = 0;
+  const guesses: LonLat[] = [];
   let stage: 'look' | 'told' | 'over' = 'look';
 
   weather(list).then((r) => { reports = r; }, () => { silent = true; }).finally(() => { if (!closed && stage !== 'over') draw(); });
@@ -129,7 +130,7 @@ export function detective(host: SideHost): Side {
       ...(stage === 'told' ? [
         el('p', { className: 'task', textContent: `${Math.round(r.km).toLocaleString('en')} km off: ${r.got} points.` }),
         button(at + 1 < list.length ? 'Next case' : 'See the result', next),
-      ] : guess ? [button('This is the place', settle)] : [el('p', { className: 'task', textContent: 'Read the clues, then click the map.' })]),
+      ] : guess ? [button('This is the place', settle)] : [el('p', { className: 'task', textContent: `Read the clues, then ${tap().toLowerCase()} the map. Up to 1,000 points: the closer, the more.` })]),
       ...clues(),
       ...(stage === 'look' && !helped ? [button('Ask what they speak (costs 30%)', () => { helped = true; draw(); }, 'plain')] : []),
       el('p', { className: 'credit', innerHTML: 'Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' }));
@@ -141,20 +142,22 @@ export function detective(host: SideHost): Side {
     results.push({ km, got });
     total += got;
     stage = 'told';
+    since = performance.now();
+    guesses.push(guess);
     warm(km);
     map.pins = [{ at: guess, colour: '#b9493a' }, { at: q.at, colour: '#ffd166', name: q.name }];
     draw();
     map.flyToPlace(q.at);
   }
   function next() {
-    if (stage !== 'told') return;
+    if (stage !== 'told' || performance.now() - since < 450) return; // the second half of a double click
     map.pins = [];
     map.reset();
     guess = undefined; helped = false;
     if (++at < list.length) { stage = 'look'; return draw(); }
     stage = 'over';
     const best = store.bump('clock', total);
-    map.pins = list.map((q) => ({ at: q.at, colour: '#ffd166', name: q.name }));
+    map.pins = [...guesses.map((g) => ({ at: g, colour: '#b9493a' })), ...list.map((q) => ({ at: q.at, colour: '#ffd166', name: q.name }))];
     plate.replaceChildren(
       el('div', { className: 'big' }, total.toLocaleString('en')),
       el('p', { textContent: `points out of ${(CASES * 1000).toLocaleString('en')}. Best: ${best.toLocaleString('en')}` }),

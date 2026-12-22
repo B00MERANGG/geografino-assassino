@@ -28,15 +28,22 @@ const GENERIC = /^(the|mount|mt|lake|river|gulf of|bay of|strait of|sea of|isle 
 /** "Mount Etna" and "etna", "the Louvre" and "louvre museum" are the same thing. */
 const plain = (text: string) => normalize(text.trim().replace(/^the /i, '').replace(GENERIC, ''));
 
-/** The answer that `text` means, if any. No spelling correction. */
+/** The answer that `text` means, if any. No spelling correction. Plain "Congo" is the one that fits; where both do, it is the Republic. */
 export function read(answers: Reply[], text: string): Reply | undefined {
   const key = normalize(text), short = plain(text);
-  return answers.find((a) => a.keys.includes(key)) ?? (short ? answers.find((a) => a.keys.includes(short)) : undefined);
+  return answers.find((a) => a.keys.includes(key)) ?? (short ? answers.find((a) => a.keys.includes(short)) : undefined)
+    ?? (CONGO.has(key) ? answers.find((a) => a.id === 'COD' && a.keys.includes('drcongo')) : undefined);
 }
 
+const CONGO = new Set(['congo', 'الكونغو', 'كونغو']);
 const byFame = (a: Country, b: Country) => fameRank.get(a.id)! - fameRank.get(b.id)!;
 const asCountry = (c: Country): Reply => ({ id: c.id, name: c.name, keys: c.keys, flag: c.id });
-const asCapital = (c: Country): Reply => ({ id: c.id, name: c.capital.split(' / ')[0], keys: c.capitalKeys, flag: c.id });
+const capitalsOn = (c: Country, letter: string) => c.capital.split(' / ').filter((x) => normalize(x)[0] === letter.toLowerCase());
+/** With a letter, of several capitals only the ones that start with it. */
+function asCapital(c: Country, letter?: string): Reply {
+  const all = c.capital.split(' / '), some = letter && all.length > 1;
+  return { id: c.id, name: (some ? capitalsOn(c, letter) : all)[0], keys: some ? c.capitalKeys.filter((k) => k[0] === letter.toLowerCase()) : c.capitalKeys, flag: c.id };
+}
 /** "Name|other name@FLAG; ..." in order of fame. */
 function parse(text: string, flag?: string): Reply[] {
   return text.split(';').map((s) => s.trim()).filter(Boolean).map((s) => {
@@ -48,9 +55,9 @@ function parse(text: string, flag?: string): Reply[] {
 
 export const prompts: Prompt[] = [];
 const add = (topic: Topic, kind: string, text: string, answers: Reply[]) => { if (answers.length >= 5) prompts.push({ topic, kind, text: ask(text), answers }); };
-const where = (topic: Topic, kind: string, text: string, test: (c: Country) => boolean, as = asCountry) => {
+const where = (topic: Topic, kind: string, text: string, test: (c: Country) => boolean, as: (c: Country) => Reply = asCountry) => {
   const found = countries.filter(test).sort(byFame);
-  if (found.length <= 60) add(topic, kind, text, found.map(as));
+  if (found.length <= 60) add(topic, kind, text, found.map((c) => as(c)));
 };
 const ids = (topic: Topic, kind: string, text: string, list: string) => { const set = new Set(list.split(' ')); where(topic, kind, text, (c) => set.has(c.id)); };
 const own = (topic: Topic, text: string, answers: string, flag?: string) => add(topic, text, text, parse(answers, flag));
@@ -58,7 +65,7 @@ const own = (topic: Topic, text: string, answers: string, flag?: string) => add(
 // ---- Countries by name and size ----
 for (const l of 'ABCEGILMNPRSTU') {
   where('names', 'letter', `A country whose English name starts with ${l}`, (c) => c.name[0] === l);
-  where('names', 'capital', `A country whose capital starts with ${l}`, (c) => normalize(c.capital)[0] === l.toLowerCase());
+  where('names', 'capital', `A country whose capital starts with ${l}`, (c) => capitalsOn(c, l).length > 0);
 }
 where('names', 'ending', 'A country whose English name ends in “land”', (c) => /land$/.test(c.name));
 where('names', 'ending', 'A country whose English name ends in “stan”', (c) => /stan$/.test(c.name));
@@ -71,7 +78,12 @@ for (const k of ['Africa', 'Europe', 'Asia'] as Continent[]) where('maps', 'land
 for (const k of ['Africa', 'Asia', 'North America', 'Oceania'] as Continent[]) {
   where('maps', 'island', `A country in ${k} with no land border`, (c) => c.continent === k && !c.borders.length);
 }
-for (const n of countries) if (n.borders.length >= 6) where('maps', 'neighbour', `A country that borders ${n.name}`, (c) => n.borders.includes(c.id));
+for (const n of countries) if (n.borders.length >= 6) {
+  where('maps', 'neighbour', `A country that borders ${n.name}`, (c) => n.borders.includes(c.id));
+  // Nobody thinks of France next to Brazil.
+  const last = prompts[prompts.length - 1].answers, i = last.findIndex((a) => a.id === 'FRA');
+  if (n.continent === 'South America' && i >= 0) last.push(...last.splice(i, 1));
+}
 for (const l of ['Arabic', 'French', 'Spanish', 'Portuguese', 'English', 'German']) {
   where('maps', 'language', `A country where ${l} is an official or national language`, (c) => c.languages.includes(l));
 }
@@ -90,7 +102,7 @@ ids('maps', 'habit', 'A country that drives on the left', 'GBR IRL MLT CYP AUS N
 for (const k of ['Africa', 'Europe', 'Asia', 'North America', 'South America', 'Oceania'] as Continent[]) {
   where('capitals', 'continent', `A capital city in ${k}`, (c) => c.continent === k, asCapital);
 }
-for (const l of 'ABCDKLMNPRSTV') where('capitals', 'letter', `A capital city that starts with ${l}`, (c) => normalize(c.capital)[0] === l.toLowerCase(), asCapital);
+for (const l of 'ABCDKLMNPRSTV') where('capitals', 'letter', `A capital city that starts with ${l}`, (c) => capitalsOn(c, l).length > 0, (c) => asCapital(c, l));
 where('capitals', 'inland', 'The capital of a landlocked country', (c) => c.landlocked, asCapital);
 where('capitals', 'island', 'The capital of a country with no land border', (c) => !c.borders.length, asCapital);
 where('capitals', 'arabic', 'The capital of a country where Arabic is official', (c) => c.languages.includes('Arabic'), asCapital);
@@ -149,7 +161,7 @@ own('nature', 'A sea', 'Mediterranean Sea|Mediterranean; Black Sea; Red Sea; Dea
 own('nature', 'A strait or a canal between seas', 'Suez Canal|Suez@EGY; Panama Canal|Panama@PAN; Strait of Gibraltar|Gibraltar@ESP; Bosphorus|Bosporus@TUR; Strait of Hormuz|Hormuz@IRN; English Channel|Channel|La Manche@GBR; Bering Strait@USA; Strait of Dover|Dover|Pas de Calais@FRA; Dardanelles|Hellespont|Çanakkale Strait@TUR; Bab-el-Mandeb|Bab al-Mandab@YEM; Strait of Malacca|Malacca@MYS; Strait of Magellan|Magellan@CHL; Taiwan Strait|Formosa Strait@TWN; Strait of Messina|Messina@ITA; Corinth Canal|Corinth@GRC; Kiel Canal|Kiel@DEU; Mozambique Channel@MOZ; Bass Strait|Bass@AUS; Cook Strait|Cook@NZL; Øresund|Oresund|The Sound@DNK; Drake Passage; Florida Strait|Straits of Florida@USA; Korea Strait|Tsushima Strait@KOR; Kerch Strait|Kerch; Strait of Sicily|Sicily|Strait of Tunis@TUN; Sunda Strait|Sunda@IDN; Palk Strait|Palk@LKA; Denmark Strait@ISL; Torres Strait|Torres@AUS; Skagerrak@NOR; Kattegat@DNK; Strait of Otranto|Otranto@ITA; Davis Strait|Davis@CAN; Hudson Strait|Hudson@CAN; Strait of Bonifacio|Bonifacio@FRA; Luzon Strait@PHL; Tatar Strait@RUS; Singapore Strait@SGP; Makassar Strait|Makassar@IDN; Lombok Strait|Lombok@IDN; Great Belt|Storebælt@DNK; Tsugaru Strait|Tsugaru@JPN; La Pérouse Strait|Soya Strait@JPN; Yucatán Channel|Yucatan@MEX; Windward Passage@CUB; Mona Passage@DOM; Foveaux Strait|Foveaux@NZL; Menai Strait|Menai@GBR; Nares Strait|Nares@CAN; Lynn Canal@USA');
 own('nature', 'A famous waterfall', 'Niagara Falls|Niagara@CAN; Victoria Falls|Mosi-oa-Tunya@ZMB; Iguazu Falls|Iguazu|Iguaçu@BRA; Angel Falls|Salto Ángel@VEN; Yosemite Falls@USA; Rhine Falls@CHE; Gullfoss@ISL; Skógafoss@ISL; Plitvice|Plitvice Waterfalls@HRV; Seljalandsfoss@ISL; Horseshoe Falls@CAN; Dettifoss@ISL; Ban Gioc|Detian Falls@VNM; Ouzoud|Ouzoud Falls@MAR; Multnomah Falls|Multnomah@USA; Blue Nile Falls|Tis Abay@ETH; Kaieteur Falls|Kaieteur@GUY; Krimml Falls|Krimml@AUT; Murchison Falls|Murchison@UGA; Kuang Si|Kuang Si Falls@LAO; Tugela Falls|Tugela@ZAF; Reichenbach Falls|Reichenbach@CHE; Sutherland Falls|Sutherland@NZL; Jog Falls|Jog@IND; Huangguoshu@CHN; Epupa Falls|Epupa@NAM; Gocta@PER; Havasu Falls|Havasu@USA; Khone Falls|Khone Phapheng@LAO; Goðafoss|Godafoss@ISL; Dudhsagar@IND; Boyoma Falls|Stanley Falls@COD; Inga Falls@COD; Svartifoss@ISL; Kalandula Falls|Kalandula@AGO; Vøringsfossen@NOR; Baatara Gorge|Baatara@LBN; Seven Sisters@NOR; Nachi Falls|Nachi@JPN; Montmorency Falls|Montmorency@CAN; Vinnufossen@NOR');
 own('nature', 'A lake', 'Lake Victoria|Victoria@UGA; Lake Superior|Superior@USA; Lake Michigan|Michigan@USA; Lake Baikal|Baikal@RUS; Lake Titicaca|Titicaca@BOL; Lake Como|Como@ITA; Lake Geneva|Geneva|Lac Léman|Léman@CHE; Loch Ness@GBR; Lake Garda|Garda@ITA; Lake Ontario|Ontario@CAN; Lake Tanganyika|Tanganyika@TZA; Lake Erie|Erie@USA; Lake Huron|Huron@CAN; Lake Chad|Chad@TCD; Lake Malawi|Malawi|Lake Nyasa@MWI; Lake Bled|Bled@SVN; Caspian Sea|Caspian@KAZ; Dead Sea@JOR; Lake Tahoe|Tahoe@USA; Lake Van|Van@TUR; Lake Constance|Constance|Bodensee@DEU; Lake Ladoga|Ladoga@RUS; Aral Sea|Aral@KAZ; Great Salt Lake@USA; Lake Maggiore|Maggiore@ITA; Balaton|Lake Balaton@HUN; Lake Lucerne|Lucerne@CHE; Lake Ohrid|Ohrid@MKD; Lake Nasser|Nasser@EGY; Lake Volta|Volta@GHA; Lake Louise|Louise@CAN; Lake Annecy|Annecy@FRA; Lake Turkana|Turkana@KEN; Lake Onega|Onega@RUS; Windermere@GBR; Lake Zurich|Zurich@CHE; Great Bear Lake@CAN; Lake Maracaibo|Maracaibo@VEN; Lake Winnipeg|Winnipeg@CAN; Lake Nicaragua|Nicaragua@NIC; Lake Tana|Tana@ETH; Lake Natron|Natron@TZA; Lake Balkhash|Balkhash@KAZ; Lake Kariba|Kariba@ZMB; Lake Atitlán|Atitlan@GTM; Lake Urmia|Urmia@IRN; Issyk-Kul|Issyk Kul@KGZ; Lake Eyre|Eyre|Kati Thanda@AUS; Great Slave Lake@CAN; Loch Lomond@GBR; Vänern@SWE; Inle Lake|Inle@MMR; Lake Toba|Toba@IDN; Lake Sevan|Sevan@ARM; Lake Prespa|Prespa@ALB; Saimaa@FIN; Lake Kivu|Kivu@RWA; Lake Albert|Albert@UGA; Lake Assal|Assal@DJI; Tonlé Sap@KHM; Lake Hillier|Hillier@AUS; Lake Taupo|Taupo@NZL; Lake Edward|Edward@UGA; Qinghai Lake|Qinghai@CHN; Lake Poopó|Poopo@BOL; Khövsgöl|Lake Khovsgol|Khovsgol@MNG; Lake Vostok|Vostok; Crater Lake@USA; Lake Peipus|Peipus@EST; Lake Ichkeul|Ichkeul@TUN; Retba|Lake Retba|Pink Lake@SEN; Lake Iseo|Iseo@ITA; Vättern@SWE');
-own('nature', 'An island that isn’t a country', 'Greenland@DNK; Sicily@ITA; Bali@IDN; Corsica@FRA; Crete@GRC; Sardinia@ITA; Tasmania@AUS; Ibiza@ESP; Santorini@GRC; Mallorca|Majorca@ESP; Hawaii@USA; Manhattan@USA; Tenerife@ESP; Java@IDN; Sumatra@IDN; Borneo@IDN; Easter Island|Rapa Nui@CHL; Mykonos@GRC; Rhodes@GRC; Zanzibar@TZA; Puerto Rico@USA; Alcatraz@USA; Capri@ITA; Long Island@USA; Phuket@THA; Honshu@JPN; Okinawa@JPN; Corfu@GRC; Hokkaido@JPN; Lampedusa@ITA; Gran Canaria@ESP; Réunion|La Réunion@FRA; Saint Helena|St Helena@GBR; Elba@ITA; Lanzarote@ESP; New Guinea@PNG; Baffin Island|Baffin@CAN; Fuerteventura@ESP; Bora Bora@FRA; Tahiti@FRA; Vancouver Island|Vancouver@CAN; Gotland@SWE; Madeira@PRT; Lesbos@GRC; Kos@GRC; Jeju|Jeju Island@KOR; Ithaca@GRC; Menorca|Minorca@ESP; Skye|Isle of Skye@GBR; Isle of Man@GBR; Isle of Wight@GBR; Luzon@PHL; Mindanao@PHL; Kyushu@JPN; Zealand@DNK; Socotra@YEM; Lombok@IDN; Djerba|Jerba@TUN; Komodo@IDN; Sulawesi@IDN; Hainan@CHN; Newfoundland@CAN; Hvar@HRV; Gozo@MLT; Nantucket@USA; Shikoku@JPN; Sakhalin@RUS; Palawan@PHL; Boracay@PHL; Svalbard|Spitsbergen@NOR; Tortuga@HTI; Pantelleria@ITA; Euboea@GRC; Patmos@GRC; Ellesmere Island|Ellesmere@CAN; Bornholm@DNK; Tierra del Fuego@ARG; Fraser Island|K’gari@AUS; Novaya Zemlya@RUS; Rügen@DEU; Kangaroo Island@AUS; Oléron|Île d’Oléron@FRA; Tristan da Cunha@GBR; Pemba@TZA; Öland@SWE; Victoria Island@CAN; Saaremaa@EST; Bioko@GNQ; Kerguelen@FRA; Kerkennah|Kerkennah Islands@TUN; Sumba@IDN; Flores@IDN; Halmahera@IDN');
+own('nature', 'An island that isn’t a country', 'Greenland@DNK; Sicily@ITA; Bali@IDN; Corsica@FRA; Crete@GRC; Sardinia@ITA; Tasmania@AUS; Ibiza@ESP; Santorini@GRC; Mallorca|Majorca@ESP; Hawaii@USA; Manhattan@USA; Tenerife@ESP; Java@IDN; Sumatra@IDN; Borneo@IDN; Easter Island|Rapa Nui@CHL; Mykonos@GRC; Rhodes@GRC; Zanzibar@TZA; Puerto Rico@USA; Alcatraz@USA; Capri@ITA; Long Island@USA; Phuket@THA; Honshu@JPN; Okinawa@JPN; Corfu@GRC; Hokkaido@JPN; Lampedusa@ITA; Gran Canaria@ESP; Réunion|La Réunion@FRA; Martinique@FRA; Saint Helena|St Helena@GBR; Elba@ITA; Lanzarote@ESP; New Guinea@PNG; Baffin Island|Baffin@CAN; Fuerteventura@ESP; Bora Bora@FRA; Tahiti@FRA; Vancouver Island|Vancouver@CAN; Gotland@SWE; Madeira@PRT; Lesbos@GRC; Kos@GRC; Jeju|Jeju Island@KOR; Ithaca@GRC; Menorca|Minorca@ESP; Skye|Isle of Skye@GBR; Isle of Man@GBR; Isle of Wight@GBR; Luzon@PHL; Mindanao@PHL; Kyushu@JPN; Zealand@DNK; Socotra@YEM; Lombok@IDN; Djerba|Jerba@TUN; Komodo@IDN; Sulawesi@IDN; Hainan@CHN; Newfoundland@CAN; Hvar@HRV; Gozo@MLT; Nantucket@USA; Shikoku@JPN; Sakhalin@RUS; Palawan@PHL; Boracay@PHL; Svalbard|Spitsbergen@NOR; Tortuga@HTI; Pantelleria@ITA; Euboea@GRC; Patmos@GRC; Ellesmere Island|Ellesmere@CAN; Bornholm@DNK; Tierra del Fuego@ARG; Fraser Island|K’gari@AUS; Novaya Zemlya@RUS; Rügen@DEU; Kangaroo Island@AUS; Oléron|Île d’Oléron@FRA; Tristan da Cunha@GBR; Pemba@TZA; Öland@SWE; Victoria Island@CAN; Saaremaa@EST; Bioko@GNQ; Kerguelen@FRA; Kerkennah|Kerkennah Islands@TUN; Sumba@IDN; Flores@IDN; Halmahera@IDN');
 own('nature', 'A mountain range', 'Himalayas|Himalaya@NPL; Alps@CHE; Andes@PER; Rocky Mountains|Rockies@USA; Pyrenees@ESP; Atlas|Atlas Mountains@MAR; Urals|Ural Mountains|Ural@RUS; Caucasus@GEO; Appalachians|Appalachian Mountains@USA; Carpathians|Carpathian Mountains@ROU; Dolomites@ITA; Karakoram@PAK; Apennines@ITA; Hindu Kush@AFG; Sierra Nevada@USA; Taurus|Taurus Mountains@TUR; Balkan Mountains|Stara Planina@BGR; Zagros@IRN; Highlands|Scottish Highlands@GBR; Tatras|Tatra Mountains@POL; Southern Alps@NZL; Great Dividing Range@AUS; Drakensberg@ZAF; Altai@MNG; Pamirs|Pamir@TJK; Jura@FRA; Vosges@FRA; Aurès|Aures@DZA; Tian Shan@KGZ; Black Forest@DEU; Massif Central@FRA; Kunlun@CHN; Cascades|Cascade Range@USA; Ghats|Western Ghats@IND; Rif@MAR; Hoggar|Ahaggar@DZA; Cantabrian Mountains@ESP; Harz@DEU; Sierra Madre@MEX; Dinaric Alps@BIH; Rhodope|Rhodopes@BGR; Rwenzori|Mountains of the Moon@UGA; Tibesti@TCD; Simien Mountains|Simien@ETH; Alborz|Elburz@IRN; Transantarctic Mountains; Blue Mountains@AUS; Hajar Mountains|Hajar@OMN; Pontic Mountains|Pontic@TUR; Sudetes@CZE; Ellsworth Mountains|Ellsworth; Verkhoyansk Range|Verkhoyansk@RUS; Ozarks@USA; Dorsale|Tunisian Dorsale@TUN; Hijaz Mountains|Hejaz Mountains|Hijaz@SAU');
 
 // ---- History, legends and other lore ----
@@ -167,7 +179,7 @@ ids('lore', 'crescent', 'A country with a crescent moon on its flag', 'TUN TUR D
 
 // ---- Monthly batch 1 ----
 where('names', 'letter', 'A country whose English name starts with K', (c) => c.name[0] === 'K');
-for (const l of 'DKV') where('names', 'capital', `A country whose capital starts with ${l}`, (c) => normalize(c.capital)[0] === l.toLowerCase());
+for (const l of 'DKV') where('names', 'capital', `A country whose capital starts with ${l}`, (c) => capitalsOn(c, l).length > 0);
 where('names', 'ending', 'A country whose English name ends in “ia”', (c) => /ia$/.test(c.name));
 where('names', 'ending', 'A country whose English name is more than one word', (c) => /[ -]/.test(c.name));
 where('capitals', 'letter', 'A capital city that starts with H', (c) => normalize(c.capital)[0] === 'h', asCapital);

@@ -62,12 +62,16 @@ export function routePair(random: Random = Math.random): [Country, Country] {
   const land = countries.filter((c) => c.borders.length);
   for (;;) {
     const a = pick(land, random), b = pick(land, random);
-    const between = (route(a.id, b.id)?.length ?? 0) - 2;
+    const way = route(a.id, b.id) ?? [], between = way.length - 2;
+    if (way.some((id, i) => id === 'FRA' && [way[i - 1], way[i + 1]].some((n) => n === 'BRA' || n === 'SUR'))) continue; // not across the ocean
     if (between >= 2 && between <= 5) return [a, b];
   }
 }
 
 // ---- Short quizzes -------------------------------------------------------------------
+
+/** Disputed, or without an official capital: not a question with one right answer. */
+export const NO_CAPITAL = new Set(['ISR', 'PSE', 'NRU']);
 
 export function isCapital(c: Country, text: string): boolean {
   const key = normalize(text);

@@ -11,7 +11,7 @@ import { lands, type Land } from './lands';
 import { el } from './dom';
 import { pick, shuffle } from './random';
 import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
-import {
+import { NO_CAPITAL,
   allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair, type RoundKind,
 } from './rounds';
 import { play, warm } from './sound';
@@ -64,6 +64,8 @@ export const flagUrl = (c: { id: string }) => `${import.meta.env.BASE_URL}flags/
 const flagImage = (c: { id: string }, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
 export const button = (text: string, onclick: () => void, className = 'solid') => el('button', { type: 'button', textContent: text, onclick, className });
 const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
+/** What to do with the map, in the word that suits the screen. */
+export const tap = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function startSide(kind: RoundKind, host: SideHost): Side {
@@ -279,13 +281,14 @@ function outlineOf(map: WorldMap, c: Country) {
 
 function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const { map, plate, region } = host;
-  const pool = countries.filter((c) => (region === 'World' || c.continent === region) && (kind !== 'outline' || !c.tiny));
+  const pool = countries.filter((c) => (region === 'World' || c.continent === region) && (kind !== 'outline' || !c.tiny) && (kind !== 'capitals' || !NO_CAPITAL.has(c.id)));
   const extra = kind === 'flags' ? shuffle(flagged(region)[1]).slice(0, LANDS) : [];
   const list: (Country | Land)[] = shuffle([...extra, ...shuffle(pool).slice(0, ROUNDS - extra.length)]);
   const capitalOf = (c: Country | Land) => 'capital' in c ? c.capital : '';
   const key = `${kind}|${region}`;
   const marks: boolean[] = [];
   let tries = 0, shown = false;
+  let tried: string[] = []; // wrong guesses for this question; the same one only counts once
   let timer: ReturnType<typeof setTimeout> | undefined;
   const right = () => marks.filter(Boolean).length;
   const over = () => marks.length >= list.length && !shown;
@@ -302,6 +305,8 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     clearTimeout(timer);
     shown = false;
     tries = 0;
+    tried = [];
+    host.toast('', 0);
     host.clearInput();
     if (over()) {
       const best = store.bump(key, right());
@@ -349,17 +354,26 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       if (!text.trim()) return;
       const c = current();
       let good: boolean;
-      if (kind === 'capitals') good = isCapital(c as Country, text);
-      else {
+      let guessed: string, remark: string;
+      if (kind === 'capitals') {
+        good = isCapital(c as Country, text);
+        const of = good ? [] : countries.filter((x) => isCapital(x, text));
+        if (!good && !of.length) { host.flash(false); host.toast(`“${text.trim()}” isn’t a capital`); return; }
+        guessed = of.map((x) => x.id).join();
+        remark = of.length === 1 ? `${of[0].capital.split(' / ')[0]} is the capital of ${of[0].name}` : `Not “${text.trim()}”`;
+      } else {
         const guess = kind === 'flags' ? readFlag(text, host) : readCountry(text, host);
         if (!guess) return; // a slip of the keyboard, not a guess
         good = guess === c;
-        if (!good) host.toast(`Not ${guess.name}`);
+        guessed = guess.id;
+        remark = `Not ${guess.name}`;
       }
       host.flash(good, host.colour(c));
       if (good) return settle(true);
       host.clearInput();
-      if (kind === 'capitals') host.toast(`Not “${text.trim()}”`);
+      if (tried.includes(guessed)) return host.toast('You tried that one');
+      tried.push(guessed);
+      host.toast(remark);
       if (++tries >= TRIES) settle(false); else draw();
     },
     close() { clearTimeout(timer); },

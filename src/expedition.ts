@@ -310,16 +310,16 @@ export function expedition(host: SideHost): Side {
   function finish() {
     since = 0;
     const sum = total();
-    const best = store.bump('soundings', sum);
+    const best = store.bump(daily ? 'soundings' : 'practice', sum);
     const passed = PLACES.filter(([km]) => km <= sum).pop();
     root.dataset.stage = 'done';
     drawPips();
     const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)}`;
     card.replaceChildren(el('p', { className: 'step', textContent: daily ? 'That’s today’s trip. A new one tomorrow.' : 'End of the practice trip' }),
       el('div', { className: 'verdict' }, el('h2', { className: 'sum', textContent: far(sum) })),
-      el('p', { textContent: `${passed ? `You made it to “${passed[1]}”.` : 'You barely left the driveway.'} Your record: ${far(best)}.` }),
+      el('p', { textContent: `${passed ? `You made it to “${passed[1]}”.` : 'You barely left the driveway.'} Your ${daily ? 'record' : 'practice record'}: ${far(best)}.` }),
       el('ol', { className: 'log' }, ...results.map((r, i) =>
-        el('li', {}, dot(r.km), el('span', {}, el('b', { textContent: r.id ? nameOf(list[i], r.id) : 'No answer' }), el('small', { textContent: list[i].text })), el('em', { textContent: far(r.km) })))),
+        el('li', {}, dot(r.km), el('span', {}, el('b', { textContent: r.id ? nameOf(list[i], r.id) : 'No answer' }), el('small', { textContent: list[i].text })), el('em', {}, far(r.km), el('small', { textContent: rank(r.km).name }))))),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'Practice trip', onclick() {
         daily = false; results = []; carried = undefined; list = freshPrompts(Math.random);
         drive(0, ask);
@@ -345,7 +345,7 @@ export function expedition(host: SideHost): Side {
     tick() {
       if (!since) return;
       showClock();
-      if (remaining()) keepClock(); else settle();
+      if (remaining()) keepClock(); else settle(offer?.id); // the bell counts as a yes to "Did you mean"
     },
     pause(on) {
       if (!over() && !answered) {

@@ -187,6 +187,8 @@ export function blender(host: SideHost): Side {
   let rounds: Mash[] = [];
   let at = 0, wrong = 0, total = 0, settled = false, late = false, over = false, left = 0, last = 0;
   let named: Partial<Record<Part, string>> = {};
+  let tried: string[] = [];
+  let got: Partial<Record<Part, string>>[] = []; // what was found in every flag so far
   let picture: HTMLElement;
 
   function choose() {
@@ -203,11 +205,14 @@ export function blender(host: SideHost): Side {
   function start(l: Level) {
     level = l;
     rounds = blends(l);
+    got = [];
     at = 0;
     show();
   }
   function show() {
-    wrong = 0; named = {}; settled = late = false;
+    wrong = 0; named = {}; tried = [];
+    host.toast('', 0);
+    settled = late = false;
     left = LEVELS[level!].ms;
     last = performance.now();
     picture = mix(rounds[at]);
@@ -236,6 +241,7 @@ export function blender(host: SideHost): Side {
   function settle(time = false) {
     if (settled || over) return;
     settled = true;
+    got.push(named);
     late = time;
     host.clearInput();
     draw();
@@ -248,7 +254,7 @@ export function blender(host: SideHost): Side {
     plate.replaceChildren(
       el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
       el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` }),
-      ...rounds.map((m) => el('div', { className: 'recipe' }, mix(m), el('span', { textContent: PARTS.map((p) => `${LABEL[p]}: ${nameOf(m[p][0])}`).join('. ') }))));
+      ...rounds.map((m, i) => el('div', { className: 'recipe' }, mix(m), el('span', {}, ...PARTS.map((p) => el('em', { className: got[i][p] ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(got[i][p] ?? m[p][0])}${got[i][p] ? '' : ', missed'}` }))))));
     host.refresh();
   }
   choose();
@@ -269,6 +275,8 @@ export function blender(host: SideHost): Side {
       const p = PARTS.find((x) => rounds[at][x].includes(c.id));
       if (p && named[p]) { host.flash(false); host.toast(`You already have the ${p}`); return; }
       host.flash(!!p, host.colour(c));
+      if (!p && tried.includes(c.id)) return host.toast(`You tried ${c.name}`);
+      if (!p) tried.push(c.id);
       if (p) { named[p] = c.id; total++; } else { wrong++; host.toast(`Not ${c.name}`); }
       if (wrong >= TRIES || PARTS.every((x) => named[x])) settle(); else draw();
     },
