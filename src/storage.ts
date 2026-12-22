@@ -36,6 +36,8 @@ export const store = {
       if (e.key === `${PREFIX}owner` && e.newValue && e.newValue !== JSON.stringify(WINDOW)) taken();
     });
   },
+  quiet: () => read<boolean>('quiet') ?? false,
+  saveQuiet: (q: boolean) => write('quiet', q),
   trip: () => read<Trip>('trip'),
   saveTrip: (t: Trip) => write('trip', t),
   record: (key: string): number | undefined => read<Record<string, number>>('records')?.[key],

@@ -234,10 +234,10 @@ export function reward(p: Prompt, id: string): number {
 
 export interface Rank { name: string; from: number; colour: string; square: string }
 export const RANKS: Rank[] = [
-  { name: 'Geografino Assassino', from: 1000, colour: '#ff7a3d', square: '🟧' },
+  { name: 'Geografino Assassino', from: 1000, colour: '#f2c649', square: '🟨' },
   { name: 'Google Maps gave up', from: 850, colour: '#b98be0', square: '🟪' },
-  { name: 'Lost signal', from: 650, colour: '#6db4dd', square: '🟦' },
-  { name: 'Bring snacks', from: 450, colour: '#f2c649', square: '🟨' },
+  { name: 'Lost signal', from: 650, colour: '#ff7a3d', square: '🟧' },
+  { name: 'Bring snacks', from: 450, colour: '#6db4dd', square: '🟦' },
   { name: 'Bit of a drive', from: 250, colour: '#8fbf72', square: '🟩' },
   { name: 'Your mum’s been there', from: 1, colour: '#e9dcb8', square: '⬜' },
   { name: 'Got lost', from: 0, colour: '#8b8378', square: '⬛' },

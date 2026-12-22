@@ -3,6 +3,7 @@ import { el } from './dom';
 import { shuffle } from './random';
 import { button, type Side, type SideHost } from './side';
 import { svg } from './shapes';
+import { warm } from './sound';
 import { store } from './storage';
 import { RAD, byId, dot, toVec, type LonLat } from './world';
 
@@ -140,6 +141,7 @@ export function detective(host: SideHost): Side {
     results.push({ km, got });
     total += got;
     stage = 'told';
+    warm(km);
     map.pins = [{ at: guess, colour: '#b9493a' }, { at: q.at, colour: '#ffd166', name: q.name }];
     draw();
     map.flyToPlace(q.at);

@@ -2,6 +2,7 @@
 import { el } from './dom';
 import { shuffle, type Random } from './random';
 import { button, plural, type Side, type SideHost } from './side';
+import { play } from './sound';
 import { store } from './storage';
 import { byId } from './world';
 
@@ -180,7 +181,8 @@ export function ghosts(host: SideHost): Side {
       if (stage !== 'where' || !hit) return;
       if (!hit.country) return host.toast(hit.name); // no country, so no guess
       const q = list[at], { id, name } = hit.country;
-      if (q.lands.includes(id) || q.also.includes(id)) return found(true);
+      if (q.lands.includes(id) || q.also.includes(id)) { play('good'); return found(true); }
+      play('bad');
       host.toast(`Not in ${name}`);
       map.paint(id, '#b9493a', { animate: true });
       if (++taps >= TAPS) found(false); else draw();

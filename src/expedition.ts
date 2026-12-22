@@ -1,11 +1,14 @@
 // The expedition: seven questions, one long drive over a paper map that is only drawn where you have been.
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
-import { STOPS, STOP_MS, FAR, dailyPrompts, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
+import { rarest, scraps } from './rare';
+import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
 import { seeded } from './random';
 import { today } from './rounds';
 import { svg } from './shapes';
 import type { Side, SideHost } from './side';
+import { play, soundSwitch } from './sound';
+import { normalize } from './normalize';
 import { store } from './storage';
 
 const PX = 0.6; // screen pixels per km
@@ -138,12 +141,13 @@ export function expedition(host: SideHost): Side {
   const say = el('p', { className: 'say' });
   say.setAttribute('role', 'status');
   const form = el('form', { className: 'reply', onsubmit(e: Event) { e.preventDefault(); submit(); } }, say, dial, box, el('button', { type: 'submit', textContent: 'Go' }));
-  const root = el('div', { className: 'trek' }, world, el('header', {}, el('div', { className: 'gone' }, gone, el('span', { textContent: 'from home' })), pips, menu), card, form);
+  const root = el('div', { className: 'trek' }, world, el('header', {}, el('div', { className: 'gone' }, gone, el('span', { textContent: 'from home' })), pips, el('div', { className: 'side-buttons' }, soundSwitch(el('button', { type: 'button', className: 'menu' })), menu)), card, form);
   plate.replaceChildren(root);
   plate.scrollTop = 0;
 
   // ---- Driving ----
   let shown = 0, frame = 0;
+  let show: (() => void) | undefined; // takes the big moment off the screen
   let arrive: (() => void) | undefined; // what still has to happen at the end of this drive
   function place(km: number) {
     shown = km;
@@ -205,6 +209,7 @@ export function expedition(host: SideHost): Side {
     focus();
   }
   function wrong(text: string) {
+    play('bad');
     say.textContent = text;
     form.classList.remove('shake');
     void form.offsetWidth; // restart the animation
@@ -231,6 +236,42 @@ export function expedition(host: SideHost): Side {
     const known = m.type === 'hit' || isName(text);
     wrong(known ? `“${text}” doesn’t fit. Try another` : `“${text}” isn’t on the list. Check the spelling or try another`);
   }
+  /** Every answer, the rarest colour first and by name within a colour, with a box to look one up. */
+  function answerList(p: Prompt, id?: string) {
+    const groups = RANKS.map((r) => ({ r, all: p.answers.filter((a) => rank(reward(p, a.id)) === r).sort((a, b) => a.name.localeCompare(b.name, 'en')) })).filter((g) => g.all.length);
+    const rows = new Map<string, HTMLElement>();
+    const parts = groups.map(({ r, all }) => {
+      const head = el('h3', {}, dot(r.from), r.name);
+      return { head, all, list: el('ul', { className: 'others' }, ...all.map((a) => {
+        const li = el('li', { className: a.id === id ? 'mine' : '' }, el('span', {}, a.name, el('small', { textContent: about(p, a) })), el('em', { textContent: String(reward(p, a.id)) }));
+        rows.set(a.id, li);
+        return li;
+      })) };
+    });
+    const note = el('p', { className: 'found' });
+    note.setAttribute('role', 'status');
+    const look = el('input', { type: 'search', className: 'look', placeholder: 'Would yours have counted?', autocomplete: 'off', spellcheck: false, dir: 'auto' });
+    look.setAttribute('aria-label', 'Search the answers');
+    look.setAttribute('autocorrect', 'off');
+    look.oninput = () => {
+      const text = look.value.trim(), part = normalize(text);
+      // Another name for it, or a small slip, finds it too.
+      const meant = text ? read(p.answers, text) ?? forgive(p.answers, text) : undefined;
+      let n = 0;
+      for (const { head, all, list } of parts) {
+        let here = 0;
+        for (const a of all) {
+          const on = !part || a.id === meant?.id || normalize(a.name).includes(part);
+          rows.get(a.id)!.hidden = !on;
+          if (on) here++;
+        }
+        head.hidden = list.hidden = !here;
+        n += here;
+      }
+      note.textContent = n ? '' : `No, “${text}” isn’t an answer to this one.`;
+    };
+    return [look, note, ...parts.flatMap((x) => [x.head, x.list])];
+  }
   function settle(id?: string) {
     const p = list[results.length];
     left = remaining();
@@ -245,8 +286,6 @@ export function expedition(host: SideHost): Side {
     const r = rank(got), best = p.answers[p.answers.length - 1];
     const stamp = el('strong', { className: 'stamp', textContent: r.name });
     stamp.style.setProperty('--c', r.colour);
-    const others = el('ul', { className: 'others' }, ...[...p.answers].reverse().map((a) =>
-      el('li', { className: a.id === id ? 'mine' : '' }, dot(reward(p, a.id)), el('span', {}, a.name, el('small', { textContent: about(p, a) })), el('em', { textContent: String(reward(p, a.id)) }))));
     const mine = p.answers.find((a) => a.id === id), fact = mine && factOn(p, mine);
     card.replaceChildren(el('p', { className: 'step', textContent: p.text }),
       el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), stamp, el('b', { className: 'plus', textContent: id ? `+${far(got)}` : '0 km' })),
@@ -254,12 +293,19 @@ export function expedition(host: SideHost): Side {
       ...(fact ? [el('p', { className: 'trivia', textContent: fact })] : []),
       el('p', { textContent: id === best.id ? 'Nobody gets farther than that.' : `Would have got you farthest: ${best.name}` }),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: results.length < STOPS ? 'Next question' : 'See your trip', onclick: ask }),
-        el('details', {}, el('summary', { textContent: `All ${p.answers.length} answers` }), others)));
+        el('details', {}, el('summary', { textContent: `All ${p.answers.length} answers` }), ...answerList(p, id))));
     drawPips();
     host.refresh();
-    const at = total();
-    drive(at, () => { if (id) camp(at, p, id, true); });
-    focus();
+    const at = total(), go = () => { drive(at, () => { if (id) camp(at, p, id, true); }); focus(); };
+    if (id && id === best.id) {
+      play(6);
+      show = rarest(root, nameOf(p, id), `+${far(got)}`, () => { show = undefined; scraps(root, stamp, r.colour, 90); go(); });
+      return;
+    }
+    const level = RANKS.length - 1 - RANKS.indexOf(r);
+    play(id ? Math.min(5, level) : 'late');
+    if (id) scraps(root, stamp, r.colour, [0, 0, 8, 18, 36, 64][Math.min(5, level)]);
+    go();
   }
   function finish() {
     since = 0;
@@ -305,8 +351,8 @@ export function expedition(host: SideHost): Side {
       if (!over() && !answered) {
         if (on) { left = remaining(); since = 0; } else if (!since) since = performance.now();
       }
-      if (!on) focus();
+      if (!on && !show) focus();
     },
-    close() { keepClock(); since = 0; cancelAnimationFrame(frame); },
+    close() { show?.(); keepClock(); since = 0; cancelAnimationFrame(frame); },
   };
 }

@@ -31,3 +31,5 @@ Map outlines: Natural Earth, through [world-atlas](https://github.com/topojson/w
 [world-countries](https://github.com/mledoze/countries) (Open Database License). Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
 
 The short line under each answer of the expedition comes from Wikipedia's short descriptions (CC BY-SA 4.0), collected by `scripts/notes.mjs` and corrected in `scripts/notes-pages.ts`.
+
+Every answer has a sound, made on the spot in `src/sound.ts` (no files), with one switch for all games. The rarest answer of the expedition gets the big moment in `src/rare.ts`; both keep to the same clock (`HIT`).

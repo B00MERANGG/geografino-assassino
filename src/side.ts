@@ -14,6 +14,7 @@ import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
 import {
   allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair, type RoundKind,
 } from './rounds';
+import { play, warm } from './sound';
 import { store } from './storage';
 import { byId, countries, type Continent, type Country, type LonLat } from './world';
 
@@ -24,7 +25,8 @@ export interface SideHost {
   region: Continent | 'World';
   colour(c: Pick<Country, 'continent'>): string;
   toast(text: string, ms?: number): void;
-  flash(good: boolean, colour?: string): void;
+  /** Also makes the sound of a right or wrong answer; `mute` when the game makes its own. */
+  flash(good: boolean, colour?: string, mute?: boolean): void;
   clearInput(): void;
   /** Open the front page. */
   menu(): void;
@@ -151,7 +153,8 @@ function heat(host: SideHost): Side {
       tried.push({ c, km: gap });
       if (c === goal) { host.flash(true, host.colour(c)); end('won'); } else {
         const colour = heatColour(gap);
-        host.flash(true, colour);
+        host.flash(true, colour, true);
+        warm(gap);
         map.paint(c.id, colour, { animate: true });
         map.showFound(c);
       }
@@ -394,6 +397,7 @@ function bigger(host: SideHost): Side {
     if (busy || over) return;
     busy = true;
     const other = c === pair[0] ? pair[1] : pair[0];
+    play(c.km2 > other.km2 ? 'good' : 'bad');
     if (c.km2 > other.km2) {
       streak++;
       store.bump('size', streak);

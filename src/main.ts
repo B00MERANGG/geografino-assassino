@@ -11,6 +11,7 @@ import { Matcher } from './match';
 import type { RoundKind } from './rounds';
 import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
+import { play, soundSwitch } from './sound';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
 import { Typer } from './typer';
@@ -56,7 +57,8 @@ function toast(text: string, ms = 1800) {
 }
 
 /** `colour` inks the rule under the answer. */
-function flash(cls: 'good' | 'bad', colour = '') {
+function flash(cls: 'good' | 'bad', colour = '', mute = false) {
+  if (!mute) play(cls);
   if (colour) input.style.setProperty('--flash', colour);
   input.classList.remove('good', 'bad');
   void input.offsetWidth; // restart the animation
@@ -171,8 +173,9 @@ map.onClick = (hit: Hit | undefined, touch, place) => {
 function answerClick(c: Country | undefined, hit: Hit | undefined) {
   const asked = game!.asked;
   if (!c || !asked) { if (hit) toast(`${hit.name} is not in this quiz`); return; }
-  if (c === asked) { toast(`Yes, ${c.name}`, 1100); return foundCountry(c.id); }
+  if (c === asked) { play('good'); toast(`Yes, ${c.name}`, 1100); return foundCountry(c.id); }
   if (game!.found.has(c.id) || game!.failed.has(c.id)) return toast(`That's ${c.name}, already done`);
+  play('bad');
   map.mark(c.id, 'wrong');
   setTimeout(() => {
     if (!game || game.found.has(c.id) || game.failed.has(c.id) || game.status === 'over') return;
@@ -425,7 +428,7 @@ function openSide(kind: RoundKind) {
   $('plate').dataset.kind = kind;
   const host = {
     map, matcher, plate: $('plate'), region: settings.region, toast, refresh, colour: (c: Pick<Country, 'continent'>) => themes[themeName()].continents[c.continent],
-    flash: (good: boolean, colour?: string) => flash(good ? 'good' : 'bad', colour),
+    flash: (good: boolean, colour?: string, mute?: boolean) => flash(good ? 'good' : 'bad', colour, mute),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
   };
@@ -624,6 +627,7 @@ function applyTheme() {
   if (map.polysOf('FRA').length) paintBoard();
   refresh();
 }
+soundSwitch($('sound') as HTMLButtonElement);
 $('theme').onclick = () => {
   settings.theme = themeName() === 'dark' ? 'light' : 'dark';
   store.saveSettings(settings);
