@@ -9,6 +9,7 @@ import { RAD, countries, dot, toVec, type Continent, type Country, type Level, t
 export type Projection = 'flat' | 'globe';
 export type Mark = 'found' | 'missed' | 'wrong';
 export interface Hit { country?: Country; name: string }
+export interface Pin { at: LonLat; colour: string; name?: string }
 export interface Insets { top: number; right: number; bottom: number; left: number }
 type Point = [number, number];
 
@@ -93,7 +94,8 @@ interface Flight { start: number; ms: number; at: (t: number) => void }
 
 export class WorldMap {
   mode: Projection = 'flat';
-  onClick: (hit: Hit | undefined, touch: boolean) => void = () => {};
+  /** `place` is where on Earth the click was, undefined beside the globe. */
+  onClick: (hit: Hit | undefined, touch: boolean, place?: LonLat) => void = () => {};
   /** For the menu: radius in pixels of a globe that only spins, without names, dots or zoom. */
   orb = 0;
   /** Called after every frame drawn, to move things that are pinned to the map. */
@@ -121,6 +123,7 @@ export class WorldMap {
   /** Boxes of the labels on screen, for tests. */
   labelBoxes: [number, number, number, number][] = [];
   private flight?: Flight;
+  private stuck: Pin[] = [];
   private dragging = false;
   private trail: { t: number; x: number; y: number }[] = [];
 
@@ -267,6 +270,32 @@ export class WorldMap {
     const v = toVec(p), x = this.scale * dot(v, this.right), y = -this.scale * dot(v, this.up);
     const at = (k: number): Point => [this.ball[0] + x * k, this.ball[1] + y * k];
     return { foot: at(1), tip: at(1 + height), front: dot(v, this.eye) };
+  }
+
+  /** Pins stuck in the map. */
+  get pins() { return this.stuck; }
+  set pins(p: Pin[]) { this.stuck = p; this.redraw(); }
+
+  private placeAt(x: number, y: number): LonLat | undefined {
+    if (this.mode === 'globe') {
+      this.syncGlobe();
+      return Math.hypot(x - this.ball[0], y - this.ball[1]) > this.scale ? undefined : this.invertGlobe(x, y);
+    }
+    const z = this.scale / UNIT;
+    return this.invertFlat((x - this.cur.x) / z, (y - this.cur.y) / z);
+  }
+
+  /** Go to a spot, not too close, so that what surrounds it stays in view. */
+  flyToPlace(p: LonLat) { this.fly(p, Math.min(this.scale, this.base() * 1.6)); }
+
+  /** Show several countries at once. */
+  flyToAll(some: Country[]) {
+    if (some.length === 1) return this.fly(some[0].at, this.fitScale(some[0], clamp(70 / some[0].size, this.base() * 1.5, this.base() * 6)));
+    const sum = [0, 1, 2].map((i) => some.reduce((n, c) => n + c.vec[i], 0)), l = Math.hypot(...sum) || 1;
+    const mid: Vec = [sum[0] / l, sum[1] / l, sum[2] / l];
+    const reach = Math.max(...some.map((c) => Math.acos(Math.min(1, dot(c.vec, mid))) + Math.min(c.reach, 0.35)));
+    const { width, height } = this.safeSize();
+    this.fly([Math.atan2(mid[1], mid[0]) / RAD, Math.asin(clamp(mid[2], -1, 1)) / RAD], (0.46 * Math.min(width, height)) / reach);
   }
 
   /** Go to a country, close enough to see it well. */
@@ -576,7 +605,7 @@ export class WorldMap {
     canvas.addEventListener('click', (e) => {
       const [x, y] = pointer(e, canvas);
       const touch = (e as PointerEvent).pointerType === 'touch';
-      this.onClick(this.hit(x, y, touch), touch);
+      this.onClick(this.hit(x, y, touch), touch, this.placeAt(x, y));
     });
     let pending = false;
     canvas.addEventListener('pointermove', (e) => {
@@ -1149,8 +1178,38 @@ export class WorldMap {
       ctx.globalAlpha = 1;
     }
     if (!this.orb) busy = this.drawLabels(now, spots) || busy;
+    this.drawPins();
     this.onDraw?.();
     return busy;
+  }
+
+  private drawPins() {
+    const { ctx, palette: p } = this;
+    ctx.lineJoin = 'round';
+    for (const { at, colour, name } of this.stuck) {
+      const q = this.project(at);
+      if (!q) continue;
+      const [x, y] = q;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 8, y - 20);
+      ctx.arc(x, y - 24, 9, Math.PI * 0.85, Math.PI * 0.15);
+      ctx.closePath();
+      ctx.fillStyle = colour;
+      ctx.strokeStyle = p.border;
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+      if (!name) continue;
+      ctx.font = "700 15px 'Libre Caslon Text', serif";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = p.outHalo;
+      ctx.strokeText(name, x, y + 17);
+      ctx.fillStyle = p.outInk;
+      ctx.fillText(name, x, y + 17);
+    }
   }
 
   private dotRadius() { return clamp(2 + 0.8 * Math.log2(this.scale / 100), 2.4, 5.5); }

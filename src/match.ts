@@ -19,6 +19,22 @@ export function withinOneTypo(a: string, b: string): boolean {
     || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
+/** How many letters are missing, extra, wrong or swapped with their neighbour; 3 when that is more than `most`. */
+export function typos(a: string, b: string, most: number): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > most) return 3;
+  let before: number[] = [], last = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    before = last; last = row;
+  }
+  return last[b.length] <= most ? last[b.length] : 3;
+}
+
 const TYPO_MIN_LENGTH = 4;
 
 export class Matcher {

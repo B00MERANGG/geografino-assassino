@@ -1,6 +1,7 @@
 // The expedition: seven questions, one long drive over a paper map that is only drawn where you have been.
 import { el } from './dom';
-import { STOPS, STOP_MS, FAR, dailyPrompts, freshPrompts, prompts, rank, read, reward, type Prompt } from './questions';
+import { about, factOn, loadNotes } from './notes';
+import { STOPS, STOP_MS, FAR, dailyPrompts, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
 import { seeded } from './random';
 import { today } from './rounds';
 import { svg } from './shapes';
@@ -123,10 +124,13 @@ export function expedition(host: SideHost): Side {
   const menu = el('button', { type: 'button', className: 'menu', textContent: 'Menu', onclick: () => host.menu() });
   const card = el('section', { className: 'question' });
   card.setAttribute('aria-live', 'polite');
+  /** A misspelled answer waits here until the player says yes. */
+  let offer: { text: string; id: string } | undefined;
   const box = el('input', { type: 'text', placeholder: 'Type one answer', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', dir: 'auto' });
   box.setAttribute('aria-label', 'Your answer');
   box.setAttribute('autocorrect', 'off');
   box.setAttribute('autocapitalize', 'off');
+  box.oninput = () => { if (offer) { offer = undefined; say.textContent = ''; } };
   const ring = svg('circle', { cx: 32, cy: 32, r: 27, pathLength: 100, class: 'run' });
   const seconds = el('b');
   const dial = el('div', { className: 'dial' }, svg('svg', { viewBox: '0 0 64 64' }, svg('circle', { cx: 32, cy: 32, r: 27 }), ring), seconds);
@@ -207,21 +211,31 @@ export function expedition(host: SideHost): Side {
     form.classList.add('shake');
     box.select();
   }
+  function didYouMean(text: string, a: Reply) {
+    offer = { text, id: a.id };
+    const yes = el('button', { type: 'button', className: 'offer', textContent: `Did you mean ${a.name}?`, onclick: () => { if (offer && !answered && !over()) settle(offer.id); } });
+    say.replaceChildren(yes, el('span', { textContent: 'Enter for yes, or keep typing' }));
+    box.focus({ preventScroll: true });
+  }
   /** Nothing counts until Enter or the button. Anything that isn't accepted can be tried again while there is time. */
   function submit() {
     if (answered || over()) return;
     const text = box.value.trim();
     if (!text) return;
-    const hit = read(list[results.length].answers, text); // no autocorrect here, on purpose
+    const { answers } = list[results.length], hit = read(answers, text);
     if (hit) return settle(hit.id);
+    if (offer?.text === text) return settle(offer.id);
+    const near = forgive(answers, text);
+    if (near) return didYouMean(text, near);
     const m = host.matcher.match(text, () => false);
-    const known = m.type === 'hit' || prompts.some((p) => read(p.answers, text));
+    const known = m.type === 'hit' || isName(text);
     wrong(known ? `“${text}” doesn’t fit. Try another` : `“${text}” isn’t on the list. Check the spelling or try another`);
   }
   function settle(id?: string) {
     const p = list[results.length];
     left = remaining();
     since = 0;
+    offer = undefined;
     const got = id ? reward(p, id) : 0;
     results.push({ id, km: got });
     if (daily) store.saveTrip({ day, results });
@@ -232,9 +246,12 @@ export function expedition(host: SideHost): Side {
     const stamp = el('strong', { className: 'stamp', textContent: r.name });
     stamp.style.setProperty('--c', r.colour);
     const others = el('ul', { className: 'others' }, ...[...p.answers].reverse().map((a) =>
-      el('li', { className: a.id === id ? 'mine' : '' }, dot(reward(p, a.id)), a.name, el('em', { textContent: String(reward(p, a.id)) }))));
+      el('li', { className: a.id === id ? 'mine' : '' }, dot(reward(p, a.id)), el('span', {}, a.name, el('small', { textContent: about(p, a) })), el('em', { textContent: String(reward(p, a.id)) }))));
+    const mine = p.answers.find((a) => a.id === id), fact = mine && factOn(p, mine);
     card.replaceChildren(el('p', { className: 'step', textContent: p.text }),
       el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), stamp, el('b', { className: 'plus', textContent: id ? `+${far(got)}` : '0 km' })),
+      ...(mine && about(p, mine) ? [el('p', { className: 'about', textContent: about(p, mine) })] : []),
+      ...(fact ? [el('p', { className: 'trivia', textContent: fact })] : []),
       el('p', { textContent: id === best.id ? 'Nobody gets farther than that.' : `Would have got you farthest: ${best.name}` }),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: results.length < STOPS ? 'Next question' : 'See your trip', onclick: ask }),
         el('details', {}, el('summary', { textContent: `All ${p.answers.length} answers` }), others)));
@@ -271,6 +288,7 @@ export function expedition(host: SideHost): Side {
     focus();
   }
 
+  void loadNotes().catch(() => {}); // without them the game only says less
   place(total());
   results.reduce((km, r, i) => { if (r.id) camp(km + r.km, list[i], r.id, false); return km + r.km; }, 0);
   ask();

@@ -1,10 +1,15 @@
 // The front page: the Earth in space with a lamp for every game, and a small living scene of the one in front.
 import { geoAzimuthalEqualArea, geoNaturalEarth1, geoPath } from 'd3-geo';
+import { blends, mix } from './blend';
+import { CITIES, local } from './detective';
 import { el } from './dom';
+import { GHOSTS, year } from './ghosts';
 import type { Mode } from './game';
 import { WorldMap, type Palette } from './map';
 import { pick, shuffle } from './random';
-import { heatColour, route, routePair, type RoundKind } from './rounds';
+import { factOf } from './facts';
+import { lands } from './lands';
+import { heatColour, route, routePair, today, type RoundKind } from './rounds';
 import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
 import { RAD, byId, countries, dot, type Country, type Level } from './world';
 
@@ -25,12 +30,18 @@ export const GAMES: { id: GameId; name: string; text: string; at: [number, numbe
     at: [-98.5, 39.5], host: 'USA', colour: '#7db7ff', why: 'Pinned to the United States, which runs GPS. You have to manage without.' },
   { id: 'capitals', name: 'Capitals', text: 'Ten countries, ten capitals.',
     at: [24, -29.5], host: 'ZAF', colour: '#f4c95d', why: 'Pinned to South Africa, which has three capitals.' },
-  { id: 'flags', name: 'Flags', text: 'Ten flags. Say whose they are.',
+  { id: 'flags', name: 'Flags', text: 'Ten flags: countries, territories and islands. Say whose they are.',
     at: [84, 28.2], host: 'NPL', colour: '#ff9db8', why: 'Pinned to Nepal, the only country whose flag isn’t a rectangle.' },
   { id: 'outline', name: 'Outlines', text: 'Ten countries with only their shape to go on.',
     at: [-71, -31], host: 'CHL', colour: '#ffb86b', why: 'Pinned to Chile, which nobody mistakes for anything else.' },
   { id: 'size', name: 'Bigger or smaller', text: 'Pick the larger one, for as long as you can.',
     at: [98, 62], host: 'RUS', colour: '#79dcc0', why: 'Pinned to Russia, the biggest country there is.' },
+  { id: 'clock', name: 'Clock detective', text: 'A city somewhere, right now. Work out where from its clock, its sun and its weather.',
+    at: [-157.4, 1.9], host: 'KIR', colour: '#ffe9a8', why: 'Pinned to Kiribati, where every new day begins.' },
+  { id: 'ghosts', name: 'Ghost countries', text: 'Places that no longer exist. Find where they were, and when.',
+    at: [-75, -9.5], host: 'PER', colour: '#a8dcea', why: 'Pinned to Peru, once the heart of the Inca Empire.' },
+  { id: 'blend', name: 'Flag blender', text: 'A made-up flag with one country’s pattern, another’s colours and a third one’s emblem. Name all three in time.',
+    at: [20.9, 6.6], host: 'CAF', colour: '#e58fe0', why: 'Pinned to the Central African Republic, whose flag blends the French colours with African ones.' },
 ];
 /** The games from west to east, the order in which the arrows go round the world. */
 const TOUR = [...GAMES].sort((a, b) => a.at[0] - b.at[0]);
@@ -147,7 +158,7 @@ function capitals(): Scene {
 }
 
 function flags(): Scene {
-  const deck = shuffle(countries).slice(0, 24);
+  const deck = shuffle([...countries, ...lands]).slice(0, 24);
   const cards = [0, 1, 2].map(() => el('img', { alt: '' }));
   let i = 0;
   const step = () => {
@@ -190,6 +201,27 @@ function landings(): Scene {
   return { node: el('div', { className: 'capital' }, small, big), every: 1700, step };
 }
 
+function blendScene(): Scene {
+  const box = el('div', { className: 'mixing' });
+  const step = () => box.replaceChildren(mix(blends()[Math.floor(Math.random() * 3)]));
+  step();
+  return { node: box, every: 2400, step };
+}
+
+function ghostScene(): Scene {
+  const big = el('b'), small = el('i');
+  const step = () => { const q = pick(GHOSTS, Math.random); big.textContent = q.name; small.textContent = `${year(q.from)} – ${year(q.to)}`; };
+  step();
+  return { node: el('div', { className: 'capital ghost' }, small, big), every: 2300, step };
+}
+
+function clockScene(): Scene {
+  const big = el('b'), small = el('i', { textContent: 'Somewhere it is' });
+  const step = () => { big.textContent = local(new Date(), pick(CITIES, Math.random).zone).text; };
+  step();
+  return { node: el('div', { className: 'capital hour' }, small, big), every: 1900, step };
+}
+
 const HEIGHT = 0.09; // how far the lamps stand off the globe, in globe radii
 
 /** The front page: the Earth in space with a lamp for every game. Spin it, or pick a lamp, and the nearest game is up. */
@@ -214,6 +246,8 @@ export class Board {
   private text = el('p');
   private best = el('p', { className: 'record' });
   private why = el('p', { className: 'why' });
+  private panel: HTMLElement;
+  private fact = el('button', { type: 'button', className: 'fact', title: 'Show me where' });
   private play = el('button', { type: 'button', className: 'play', textContent: 'Play' });
 
   constructor(private root: HTMLElement, palette: Palette, private choose: (id: GameId) => void) {
@@ -240,10 +274,11 @@ export class Board {
       return b;
     };
     this.play.onclick = () => this.choose(this.now);
-    const panel = el('section', { className: 'game' }, this.scene, this.name, this.text, this.best, this.play, this.why);
+    const panel = this.panel = el('section', { className: 'game' }, this.scene, this.name, this.text, this.best, this.play, this.why);
     const nav = el('nav', {}, arrow(-1, 'Next game to the west', 'M15 5l-7 7 7 7'), steps, arrow(1, 'Next game to the east', 'M9 5l7 7-7 7'));
     nav.setAttribute('aria-label', 'Games');
-    root.prepend(this.canvas, this.ring, this.stems, lamps, panel, nav);
+    this.fact.onclick = () => this.showFact();
+    root.prepend(this.canvas, this.ring, this.stems, lamps, panel, nav, this.fact);
 
     this.globe = new WorldMap(this.canvas, palette);
     this.globe.orb = 200;
@@ -271,6 +306,7 @@ export class Board {
     this.make = {
       type: () => nameThemAll(map, colour), find: () => findThem(map), heat: () => hotAndCold(map), route: () => overTheBorder(map, colour),
       explore: landings, soundings: expedition, capitals, flags, outline: () => outlines(map), size: () => sizes(map, colour),
+      blend: blendScene, ghosts: ghostScene, clock: clockScene,
     };
     this.made.clear();
     this.showScene();
@@ -282,11 +318,19 @@ export class Board {
   /** Bring a game to the front. */
   aim(id: GameId, from?: [number, number]) {
     this.spinning = false;
+    if (this.globe.pins.length) this.globe.pins = [];
     this.show(id);
     const g = GAMES.find((q) => q.id === id)!;
     // A little south of the lamp, so that it stands up towards us.
     this.globe.turnTo([g.at[0], g.at[1] * 0.72], from);
     if (g.host) this.globe.paint(g.host, g.colour, { animate: true });
+  }
+  /** Turn the globe to the place that today's fact is about. */
+  private showFact() {
+    const q = factOf(today());
+    this.spinning = false;
+    this.globe.pins = [{ at: q.at, colour: '#ffd166', name: q.place }];
+    this.globe.turnTo([q.at[0], q.at[1] * 0.8]);
   }
   private go(by: number) {
     const i = TOUR.findIndex((g) => g.id === this.now);
@@ -319,6 +363,12 @@ export class Board {
   /** Put the lamps where the globe has turned to. */
   private pin() {
     let near = this.now, most = -2;
+    /** Where a lamp's name starts and ends. */
+    const span = (g: { name: string }, x: number) => {
+      const from = x < this.centre[0] - 4 ? x - 16 - g.name.length * 9 : x - 6;
+      return [from, from + 22 + g.name.length * 9];
+    };
+    const mine = GAMES.find((g) => g.id === this.now)!, spot = this.globe.raise(mine.at, HEIGHT).tip, [a0, a1] = span(mine, spot[0]);
     for (const g of GAMES) {
       const { button, stem } = this.lamps.get(g.id)!;
       const { foot, tip, front } = this.globe.raise(g.at, HEIGHT);
@@ -331,7 +381,9 @@ export class Board {
       button.classList.toggle('left', left);
       // Names that would run into the ring, or off the screen, wait until the globe has turned a little more.
       const end = tip[0] + (left ? -1 : 1) * (16 + g.name.length * 8.5);
-      const clear = end > 0 && end < this.root.clientWidth
+      const [b0, b1] = span(g, tip[0]);
+      const hit = Math.abs(tip[1] - spot[1]) < 20 && a0 < b1 && b0 < a1; // would cover the name of the game in front
+      const clear = !hit && end > 0 && end < this.root.clientWidth
         && (tip[1] > this.centre[1] - 0.3 * this.globe.orb || Math.hypot(end - this.centre[0], tip[1] - this.centre[1]) < 1.15 * this.globe.orb);
       (button.lastChild as HTMLElement).style.opacity = String(g.id === this.now ? 1 : clear ? Math.max(0, Math.min(1, (front - 0.4) / 0.15)) : 0);
       ['x1', 'y1', 'x2', 'y2'].forEach((k, i) => stem.setAttribute(k, String([...foot, ...tip][i])));
@@ -345,9 +397,12 @@ export class Board {
     if (!w || !h) return;
     // Beside the panel on a wide screen, above it on a phone. The name runs around the top.
     const tall = w < 760 && h > w;
-    const side = tall ? 0 : Math.min(400, w * 0.36), foot = tall ? 260 : 0;
-    const R = Math.max(70, Math.min((w - side) / 2.66, (h - foot - 24) / 2.5));
-    const x = side + (w - side) / 2, y = 12 + R * 1.38 + Math.max(0, (h - foot - 24 - R * 2.5) / 2);
+    // Today's fact has a column of its own on a wide screen; otherwise it goes above the game.
+    const wide = w >= 1100, home = wide ? this.root : this.panel;
+    if (this.fact.parentElement !== home) { if (wide) home.append(this.fact); else home.prepend(this.fact); }
+    const side = tall ? 0 : Math.min(400, w * 0.36), foot = tall ? 305 + this.fact.offsetHeight : 0, right = wide ? Math.min(250, w * 0.17) : 0;
+    const R = Math.max(70, Math.min((w - side - right) / 2.66, (h - foot - 24) / 2.5));
+    const x = side + (w - side - right) / 2, y = 12 + R * 1.38 + Math.max(0, (h - foot - 24 - R * 2.5) / 2);
     this.centre = [x, y];
     this.globe.orb = R;
     this.globe.resize(w, h, { left: 2 * x - w, right: 0, top: 2 * y - h, bottom: 0 });
@@ -370,6 +425,7 @@ export class Board {
     this.open = on;
     clearInterval(this.timer);
     if (!on) return;
+    this.fact.replaceChildren(el('i', { textContent: 'Bet you didn’t know' }), el('span', { textContent: factOf(today()).text })); // a new one every day
     this.layout();
     const g = GAMES.find((q) => q.id === (id ?? this.now))!;
     this.aim(g.id, [((g.at[0] - 130 + 540) % 360) - 180, 12]); // the globe swings round as the page opens

@@ -1,6 +1,9 @@
 // The questions of the daily expedition: countries, capitals, territories, landmarks, nature and lore.
+import { batch1 } from './batch-1';
+import { typos } from './match';
 import { normalize } from './normalize';
 import { pick, seeded, shuffle, type Random } from './random';
+import { ask } from './wording';
 import { countries, type Continent, type Country } from './world';
 
 /** Our own estimate of how readily each country comes to mind, best known first. There are no player statistics behind it.
@@ -44,7 +47,7 @@ function parse(text: string, flag?: string): Reply[] {
 }
 
 export const prompts: Prompt[] = [];
-const add = (topic: Topic, kind: string, text: string, answers: Reply[]) => { if (answers.length >= 5) prompts.push({ topic, kind, text, answers }); };
+const add = (topic: Topic, kind: string, text: string, answers: Reply[]) => { if (answers.length >= 5) prompts.push({ topic, kind, text: ask(text), answers }); };
 const where = (topic: Topic, kind: string, text: string, test: (c: Country) => boolean, as = asCountry) => {
   const found = countries.filter(test).sort(byFame);
   if (found.length <= 60) add(topic, kind, text, found.map(as));
@@ -162,18 +165,61 @@ ids('lore', 'monarchy', 'A country with a king, queen, emir or other monarch', '
 ids('lore', 'person', 'A country named after a person', 'BOL COL PHL SAU SWZ MUS SYC SMR KIR MHL LCA VCT KNA DOM STP SLB USA MOZ ISR');
 ids('lore', 'crescent', 'A country with a crescent moon on its flag', 'TUN TUR DZA PAK MYS SGP MRT LBY MDV AZE UZB TKM COM NPL BRN MNG HRV');
 
+// ---- Monthly batch 1 ----
+where('names', 'letter', 'A country whose English name starts with K', (c) => c.name[0] === 'K');
+for (const l of 'DKV') where('names', 'capital', `A country whose capital starts with ${l}`, (c) => normalize(c.capital)[0] === l.toLowerCase());
+where('names', 'ending', 'A country whose English name ends in “ia”', (c) => /ia$/.test(c.name));
+where('names', 'ending', 'A country whose English name is more than one word', (c) => /[ -]/.test(c.name));
+where('capitals', 'letter', 'A capital city that starts with H', (c) => normalize(c.capital)[0] === 'h', asCapital);
+for (const l of ['Spanish', 'French', 'English']) where('capitals', 'language', `The capital of a country where ${l} is official`, (c) => c.languages.includes(l), asCapital);
+for (const n of ['Russia', 'China']) where('capitals', 'neighbour', `The capital of a country that borders ${n}`, (c) => c.borders.some((b) => countries.find((q) => q.id === b)!.name === n), asCapital);
+where('capitals', 'size', 'The capital of a country larger than 1 million km²', (c) => c.km2 > 1e6, asCapital);
+where('capitals', 'size', 'The capital of a country smaller than 1,000 km²', (c) => c.km2 < 1000, asCapital);
+const south = new Set('AGO BWA BDI COM COG COD SWZ KEN LSO MDG MWI MUS MOZ NAM RWA SYC TZA ZMB ZWE ZAF IDN TLS AUS FJI NRU NZL PNG WSM SLB TON TUV VUT ARG BOL BRA CHL ECU PRY PER URY'.split(' '));
+where('capitals', 'south', 'A capital city south of the Equator', (c) => south.has(c.id), asCapital);
+ids('lore', 'club', 'A country that used to be part of the Soviet Union', 'RUS UKR BLR KAZ UZB TKM KGZ TJK GEO ARM AZE EST LVA LTU MDA');
+ids('lore', 'club', 'A member of the European Union', 'AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE');
+ids('lore', 'club', 'A member of NATO', 'ALB BEL BGR CAN HRV CZE DNK EST FIN FRA DEU GRC HUN ISL ITA LVA LTU LUX MNE NLD MKD NOR POL PRT ROU SVK SVN ESP SWE TUR GBR USA');
+ids('lore', 'club', 'A member of the Commonwealth', 'ATG AUS BHS BGD BRB BLZ BWA BRN CMR CAN CYP DMA SWZ FJI GAB GMB GHA GRD GUY IND JAM KEN KIR LSO MWI MYS MDV MLT MUS MOZ NAM NRU NZL NGA PAK PNG RWA KNA LCA VCT WSM SYC SLE SGP SLB ZAF LKA TZA TGO TON TTO TUV UGA GBR VUT ZMB');
+ids('lore', 'flag', 'A country whose flag is only red and white', 'AUT BHR CAN CHE DNK GEO IDN JPN LVA MCO PER POL QAT SGP TON TUN TUR');
+for (const [topic, text, answers, flag] of batch1) own(topic, text, answers, flag);
+
 /** Seven questions, one from every topic, in a random order. */
 export function freshPrompts(random: Random): Prompt[] {
   return shuffle(TOPICS.map((t) => pick(prompts.filter((p) => p.topic === t), random)), random);
 }
 
-/** The same for everyone on a day. A question only comes back once its whole topic has been through. */
+/** The same for everyone on a day. Every topic goes round in a fixed order, so a question only comes back after all the others. */
 export function dailyPrompts(day: string): Prompt[] {
   const n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5);
   return shuffle(TOPICS.map((t) => {
     const all = prompts.filter((p) => p.topic === t);
-    return shuffle(all, seeded(`${t} ${Math.floor(n / all.length)}`))[n % all.length];
+    return shuffle(all, seeded(t))[n % all.length];
   }), seeded(`expedition ${day}`));
+}
+
+let everything: Set<string> | undefined;
+/** Whether `text` is the exact name of something: an answer to any question, a country or a capital. */
+export function isName(text: string): boolean {
+  everything ??= new Set([...prompts.flatMap((p) => p.answers.flatMap((a) => a.keys)), ...countries.flatMap((c) => [...c.keys, ...c.capitalKeys])]);
+  return everything.has(normalize(text)) || everything.has(plain(text));
+}
+/** The answer that `text` misspells: one slip in five letters or more, two in nine or more. Never when it could be
+ * two answers, or when it is the right name of something else ("Niger" is not a slip for "Nigeria"). */
+export function forgive(answers: Reply[], text: string): Reply | undefined {
+  if (isName(text)) return undefined;
+  const tries = [...new Set([normalize(text), plain(text)])];
+  let best = 3, found: Reply[] = [];
+  for (const a of answers) {
+    let n = 3;
+    for (const t of tries) for (const k of a.keys) {
+      const size = Math.min(t.length, k.length);
+      const d = typos(t, k, size >= 9 ? 2 : size >= 5 ? 1 : 0);
+      if (d < n) n = d;
+    }
+    if (n < best) { best = n; found = [a]; } else if (n === best && n < 3) found.push(a);
+  }
+  return found.length === 1 ? found[0] : undefined;
 }
 
 export const STOPS = 7;

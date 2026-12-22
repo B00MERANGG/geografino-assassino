@@ -1,9 +1,13 @@
 // The smaller games: what their panel or page shows and what an answer does.
 import { TRIES } from './game';
 import type { Hit, WorldMap } from './map';
-import type { Matcher } from './match';
+import { Matcher } from './match';
 import { geoPath } from 'd3-geo';
+import { blender } from './blend';
+import { detective } from './detective';
 import { expedition } from './expedition';
+import { ghosts } from './ghosts';
+import { lands, type Land } from './lands';
 import { el } from './dom';
 import { pick, shuffle } from './random';
 import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
@@ -11,14 +15,14 @@ import {
   allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair, type RoundKind,
 } from './rounds';
 import { store } from './storage';
-import { byId, countries, type Continent, type Country } from './world';
+import { byId, countries, type Continent, type Country, type LonLat } from './world';
 
 export interface SideHost {
   map: WorldMap;
   matcher: Matcher;
   plate: HTMLElement;
   region: Continent | 'World';
-  colour(c: Country): string;
+  colour(c: Pick<Country, 'continent'>): string;
   toast(text: string, ms?: number): void;
   flash(good: boolean, colour?: string): void;
   clearInput(): void;
@@ -39,10 +43,12 @@ export interface SideView {
 }
 export interface Side {
   readonly kind: RoundKind;
+  /** The names it knows, when these are more than the countries. */
+  names?: Matcher;
   view(): SideView;
   /** Enter was pressed. */
   enter(text: string): void;
-  click?(hit: Hit | undefined): void;
+  click?(hit: Hit | undefined, place?: LonLat): void;
   tick?(): void;
   pause?(on: boolean): void;
   giveUp?(): void;
@@ -50,13 +56,13 @@ export interface Side {
 }
 
 /** Games that need the map. The others get the whole page to themselves. */
-export const onMap = (kind: RoundKind) => kind === 'heat' || kind === 'explore';
+export const onMap = (kind: RoundKind) => kind === 'heat' || kind === 'explore' || kind === 'ghosts' || kind === 'clock';
 
-export const flagUrl = (c: Country) => `${import.meta.env.BASE_URL}flags/${c.id}.svg`;
-const flagImage = (c: Country, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
-const button = (text: string, onclick: () => void, className = 'solid') => el('button', { type: 'button', textContent: text, onclick, className });
+export const flagUrl = (c: { id: string }) => `${import.meta.env.BASE_URL}flags/${c.id}.svg`;
+const flagImage = (c: { id: string }, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
+export const button = (text: string, onclick: () => void, className = 'solid') => el('button', { type: 'button', textContent: text, onclick, className });
 const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function startSide(kind: RoundKind, host: SideHost): Side {
   if (onMap(kind)) {
@@ -64,19 +70,22 @@ export function startSide(kind: RoundKind, host: SideHost): Side {
     host.map.selected = undefined;
     host.map.setGame(() => true);
   }
-  host.plate.setAttribute('aria-live', kind === 'soundings' ? 'off' : 'polite'); // a ticking clock is not worth reading out
+  host.plate.setAttribute('aria-live', kind === 'soundings' || kind === 'clock' ? 'off' : 'polite'); // a ticking clock is not worth reading out
   switch (kind) {
     case 'soundings': return expedition(host);
     case 'heat': return heat(host);
     case 'route': return crossing(host);
     case 'size': return bigger(host);
     case 'explore': return explore(host);
+    case 'blend': return blender(host);
+    case 'ghosts': return ghosts(host);
+    case 'clock': return detective(host);
     default: return quiz(kind, host);
   }
 }
 
 /** The country a typed answer means, or undefined after telling the player it is not one. */
-function readCountry(text: string, host: SideHost): Country | undefined {
+export function readCountry(text: string, host: SideHost): Country | undefined {
   const m = host.matcher.match(text, () => false);
   const id = m.type === 'hit' ? m.id : host.matcher.fuzzy(text);
   if (id) return byId.get(id);
@@ -244,6 +253,20 @@ function crossing(host: SideHost): Side {
 // ---- Capitals, flags, outlines ----------------------------------------------------------
 
 const ROUNDS = 10;
+/** How many of the ten flags are of a territory, an island or a region. */
+const LANDS = 3;
+/** Every flag there is to guess in a region. */
+export const flagged = (region: Continent | 'World') => [countries, lands].map((l) => l.filter((c) => region === 'World' || c.continent === region));
+export const allFlags = new Matcher([...countries, ...lands]);
+export const placeById = new Map<string, Country | Land>([...countries, ...lands].map((c) => [c.id, c]));
+/** The country or territory a typed answer means, or undefined after telling the player there is none. */
+export function readFlag(text: string, host: SideHost): Country | Land | undefined {
+  if (!text.trim()) return undefined;
+  const m = allFlags.match(text, () => false);
+  const id = m.type === 'hit' ? m.id : allFlags.fuzzy(text);
+  if (!id) { host.flash(false); host.toast(`No flag for “${text.trim()}” in this game`); }
+  return id ? placeById.get(id) : undefined;
+}
 
 function outlineOf(map: WorldMap, c: Country) {
   const box = el('div', { className: 'outline' });
@@ -254,7 +277,9 @@ function outlineOf(map: WorldMap, c: Country) {
 function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const { map, plate, region } = host;
   const pool = countries.filter((c) => (region === 'World' || c.continent === region) && (kind !== 'outline' || !c.tiny));
-  const list = shuffle(pool).slice(0, ROUNDS);
+  const extra = kind === 'flags' ? shuffle(flagged(region)[1]).slice(0, LANDS) : [];
+  const list: (Country | Land)[] = shuffle([...extra, ...shuffle(pool).slice(0, ROUNDS - extra.length)]);
+  const capitalOf = (c: Country | Land) => 'capital' in c ? c.capital : '';
   const key = `${kind}|${region}`;
   const marks: boolean[] = [];
   let tries = 0, shown = false;
@@ -281,7 +306,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
         el('div', { className: 'big' }, String(right()), el('small', { textContent: ` / ${list.length}` })),
         el('p', { textContent: `Best: ${best}` }), steps(),
         el('ul', { className: 'guesses' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'wrong' },
-          el('span', { textContent: c.name }), el('em', { textContent: kind === 'capitals' ? c.capital : marks[i] ? 'right' : 'missed' })))));
+          el('span', { textContent: c.name }), el('em', { textContent: kind === 'capitals' ? capitalOf(c) : marks[i] ? 'right' : 'missed' })))));
       host.refresh();
       return;
     }
@@ -289,13 +314,13 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   }
   function draw() {
     const c = current();
-    const title = shown ? (kind === 'capitals' ? `${c.capital}` : c.name)
+    const title = shown ? (kind === 'capitals' ? capitalOf(c) : c.name)
       : kind === 'capitals' ? `What is the capital of ${c.name}?` : kind === 'flags' ? 'Whose flag is this?' : 'Which country is this?';
     plate.replaceChildren(
       el('p', { className: 'step', textContent: `${marks.length + (shown ? 0 : 1)} of ${list.length}` }),
-      ...(kind === 'flags' ? [flagImage(c, shown ? `Flag of ${c.name}` : 'A flag')] : kind === 'outline' ? [outlineOf(map, c)] : []),
+      ...(kind === 'flags' ? [flagImage(c, shown ? `Flag of ${c.name}` : 'A flag')] : kind === 'outline' ? [outlineOf(map, c as Country)] : []),
       el('h2', { textContent: title }),
-      el('p', { textContent: shown ? (kind === 'capitals' ? c.name : `Capital: ${c.capital}`) : `${plural(TRIES - tries, 'try', 'tries')} left` }),
+      el('p', { textContent: shown ? (kind === 'capitals' ? c.name : 'what' in c ? c.what : `Capital: ${c.capital}`) : `${plural(TRIES - tries, 'try', 'tries')} left` }),
       steps(),
       shown ? button('Next', next) : button('Show answer', () => settle(false), 'plain'));
     host.refresh();
@@ -310,9 +335,10 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   next();
   return {
     kind,
+    names: kind === 'flags' ? allFlags : undefined,
     view: () => ({
       score: String(right()), of: `of ${list.length}`, over: over(),
-      ask: over() ? undefined : shown ? 'Enter for the next one' : kind === 'capitals' ? 'Name the capital, then Enter' : 'Name the country', auto: kind !== 'capitals' && !over() && !shown,
+      ask: over() ? undefined : shown ? 'Enter for the next one' : kind === 'capitals' ? 'Name the capital, then Enter' : kind === 'flags' ? 'Name the country or territory' : 'Name the country', auto: kind !== 'capitals' && !over() && !shown,
     }),
     enter(text) {
       if (over()) return;
@@ -320,9 +346,9 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       if (!text.trim()) return;
       const c = current();
       let good: boolean;
-      if (kind === 'capitals') good = isCapital(c, text);
+      if (kind === 'capitals') good = isCapital(c as Country, text);
       else {
-        const guess = readCountry(text, host);
+        const guess = kind === 'flags' ? readFlag(text, host) : readCountry(text, host);
         if (!guess) return; // a slip of the keyboard, not a guess
         good = guess === c;
         if (!good) host.toast(`Not ${guess.name}`);

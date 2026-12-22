@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game';
 import { allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair } from '../src/rounds';
-import { FAME, STOPS, TOPICS, dailyPrompts, freshPrompts, prompts, rank, read, reward } from '../src/questions';
+import { FAME, STOPS, TOPICS, dailyPrompts, forgive, freshPrompts, prompts, rank, read, reward } from '../src/questions';
 import { seeded } from '../src/random';
+import { SPECIAL, ask } from '../src/wording';
 import { byId, countries } from '../src/world';
 import { existsSync } from 'node:fs';
 
@@ -13,6 +14,21 @@ describe('expedition', () => {
   it('has plenty of questions on every topic', () => {
     for (const topic of TOPICS) expect(prompts.filter((p) => p.topic === topic).length, topic).toBeGreaterThanOrEqual(10);
     expect(new Set(prompts.map((p) => p.text)).size).toBe(prompts.length);
+  });
+  it('goes a whole month without repeating a question', () => {
+    for (const topic of TOPICS) expect(prompts.filter((p) => p.topic === topic).length, topic).toBeGreaterThanOrEqual(31);
+    const day = (i: number) => new Date(Date.UTC(2026, 11, 23 + i)).toISOString().slice(0, 10);
+    const all = Array.from({ length: 120 }, (_, i) => dailyPrompts(day(i)).map((p) => p.text));
+    for (let i = 0; i + 31 <= all.length; i++) expect(new Set(all.slice(i, i + 31).flat()).size, day(i)).toBe(31 * STOPS);
+  });
+  it('asks every question as a clear request', () => {
+    for (const p of prompts) expect(p.text).toMatch(/^Name (a|an|the|one|someone) /);
+    for (const text of SPECIAL) expect(prompts.some((p) => p.text === ask(text)), text).toBe(true);
+    expect(prompts.some((p) => p.text === 'Name a landmark in Paris')).toBe(true);
+  });
+  it('has every member of the clubs', () => {
+    const size = (t: string) => prompts.find((p) => p.text === t)!.answers.length;
+    expect(['Name a country in the European Union', 'Name a country in NATO', 'Name a country in the Commonwealth'].map(size)).toEqual([27, 32, 56]);
   });
   it('has usable answers', () => {
     for (const p of prompts) {
@@ -31,11 +47,23 @@ describe('expedition', () => {
     expect(twice).toEqual([]);
   });
   it('reads names with or without the generic word', () => {
-    const museums = prompts.find((p) => p.text === 'A famous museum')!.answers;
+    const museums = prompts.find((p) => p.text === 'Name a famous museum')!.answers;
     for (const t of ['louvre', 'The Louvre', 'Louvre Museum']) expect(read(museums, t)?.id, t).toBe('Louvre');
-    const lakes = prompts.find((p) => p.text === 'A lake')!.answers;
+    const lakes = prompts.find((p) => p.text === 'Name a lake')!.answers;
     expect(read(lakes, 'baikal')?.id).toBe('Lake Baikal');
     expect(read(lakes, 'baikl')).toBeUndefined();
+  });
+  it('forgives small slips, but never turns one name into another', () => {
+    const of = (text: string) => prompts.find((p) => p.text === text)!.answers;
+    const lakes = of('Name a lake'), museums = of('Name a famous museum'), africa = countries.filter((c) => c.continent === 'Africa').map((c) => ({ id: c.name, name: c.name, keys: c.keys }));
+    expect(forgive(lakes, 'baikl')?.id).toBe('Lake Baikal');
+    expect(forgive(lakes, 'Titicacca')?.id).toBe('Lake Titicaca');
+    expect(forgive(museums, 'Louvrre')?.id).toBe('Louvre');
+    expect(forgive(africa, 'Madagasscer')?.id).toBe('Madagascar');
+    expect(forgive(africa.filter((c) => c.name !== 'Niger'), 'Niger')).toBeUndefined();
+    for (const t of ['mal', 'xyzzyq', 'Paris', 'Lake']) expect(forgive(africa, t), t).toBeUndefined();
+    // The right name of any answer is never read as another answer of the same question.
+    for (const p of prompts) for (const a of p.answers) expect(forgive(p.answers.filter((b) => b !== a), a.name), `${p.text}: ${a.name}`).toBeUndefined();
   });
   it('gives everyone the same seven questions on a day, one from each topic', () => {
     const a = dailyPrompts('2026-12-22');

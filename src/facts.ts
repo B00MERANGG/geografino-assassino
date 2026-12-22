@@ -1,0 +1,80 @@
+// One surprising fact a day for the front page, each about a place that the globe can turn to.
+import { seeded, shuffle } from './random';
+import type { LonLat } from './world';
+
+export interface Fact { text: string; place: string; at: LonLat }
+const f = (place: string, lat: number, lon: number, text: string): Fact => ({ place, at: [lon, lat], text });
+
+export const FACTS: Fact[] = [
+  f('Hans Island', 80.8, -66.5, 'Canada and Denmark fought over a bare rock for decades by leaving each other bottles of liquor. In 2022 they split it in half.'),
+  f('Pheasant Island', 43.34, -1.77, 'Pheasant Island belongs to Spain for half the year and to France for the other half.'),
+  f('Baarle', 51.44, 4.93, 'In the town of Baarle the border between Belgium and the Netherlands runs through houses. Your front door decides which country you live in.'),
+  f('Point Nemo', -48.88, -123.39, 'At Point Nemo, the spot in the ocean farthest from land, the nearest people are often astronauts passing overhead.'),
+  f('Scotland', 56.8, -4.2, 'The national animal of Scotland is the unicorn.'),
+  f('Nauru', -0.53, 166.93, 'Nauru is a whole country without an official capital city.'),
+  f('Reno', 39.53, -119.81, 'Reno, in Nevada, lies farther west than Los Angeles.'),
+  f('Kiribati', 1.87, -157.4, 'The islands of Kiribati lie in all four hemispheres: north, south, east and west.'),
+  f('French Guiana', 3.9, -53.1, 'France’s longest land border is with Brazil.'),
+  f('Diomede Islands', 65.78, -169, 'Russia and the United States are under 4 km apart at the Diomede Islands, but their clocks are almost a day apart.'),
+  f('Chimborazo', -1.47, -78.82, 'The point farthest from the centre of the Earth isn’t the top of Everest. It’s Chimborazo in Ecuador, because the planet bulges at the Equator.'),
+  f('Bir Tawil', 21.87, 33.75, 'Between Egypt and Sudan lies Bir Tawil, a piece of desert that neither country claims.'),
+  f('Lesotho', -29.6, 28.2, 'Lesotho is the only country that lies entirely above 1,000 metres. Even its lowest point is higher than Ben Nevis.'),
+  f('Uzbekistan', 41.4, 64.6, 'Uzbekistan and Liechtenstein are the only countries surrounded entirely by landlocked countries.'),
+  f('Ulaanbaatar', 47.89, 106.91, 'The coldest capital in the world isn’t Moscow or Reykjavík. It’s Ulaanbaatar.'),
+  f('Australia', -25, 134, 'Australia is wider than the Moon.'),
+  f('Paraguay', -23.4, -58.4, 'The flag of Paraguay has a different emblem on each side.'),
+  f('Thimphu', 27.47, 89.64, 'Thimphu, the capital of Bhutan, has no traffic lights. A police officer in white gloves directs the cars.'),
+  f('Suriname', 4, -56, 'More than nine tenths of Suriname is covered in forest.'),
+  f('Monaco', 43.74, 7.42, 'The whole country of Monaco would fit inside New York’s Central Park.'),
+  f('Finland', 62.8, 26, 'Finland has about 188,000 lakes and ponds larger than 500 square metres. That’s roughly one for every thirty people.'),
+  f('Sweden', 59.4, 18.8, 'Sweden has counted about 267,000 islands of its own. People live on fewer than a thousand of them.'),
+  f('Saudi Arabia', 24, 45, 'Saudi Arabia doesn’t have a single river that flows all year round.'),
+  f('Papua New Guinea', -6.5, 144.5, 'More than 800 languages are spoken in Papua New Guinea, more than in any other country.'),
+  f('Lake Titicaca', -15.8, -69.4, 'Bolivia has no coast, but it does have a navy. It trains on Lake Titicaca.'),
+  f('Edinburgh', 55.94, -3.27, 'One of the highest-ranking members of Norway’s King’s Guard is a penguin in Edinburgh Zoo. He has been knighted.'),
+  f('Almaty', 43.24, 76.9, 'A wild ancestor of the apples you eat still grows in the mountains of Kazakhstan.'),
+  f('Maine', 44.82, -66.95, 'The US state closest to Africa isn’t Florida. It’s Maine.'),
+  f('Darvaza', 40.25, 58.44, 'A crater of burning gas in Turkmenistan has been on fire for decades. It’s called the Door to Hell, and it’s finally dying down.'),
+  f('Tuvalu', -8.52, 179.2, 'Tuvalu earns millions by renting out its internet ending: .tv'),
+  f('Anguilla', 18.22, -63.06, 'The boom in artificial intelligence made the tiny island of Anguilla richer, because it owns the internet ending .ai'),
+  f('Bodélé', 17, 18, 'Dust from the Sahara blows across the Atlantic and fertilises the Amazon rainforest.'),
+  f('Arica', -18.48, -70.31, 'Arica, in Chile, once went more than 14 years without a drop of rain.'),
+  f('Nepal', 28.2, 84, 'When it’s noon in London, it’s 5:45 in the afternoon in Nepal. Hardly any other place is off by quarter hours.'),
+  f('Wakhan', 37.1, 74.5, 'Step from Afghanistan into China and you must move your watch forward by three and a half hours.'),
+  f('Denmark', 56, 9.5, 'Guinness World Records lists Denmark’s flag as the oldest national flag still in use. Legend says it fell from the sky during a battle in 1219.'),
+  f('Philippines', 12.9, 122, 'In wartime, the Philippines flies its flag upside down, so that the red is on top.'),
+  f('Mozambique', -17.5, 35.5, 'There is a Kalashnikov on the flag of Mozambique.'),
+  f('Vatican City', 41.9, 12.45, 'Vatican City has its own railway, with one station and about 300 metres of track.'),
+  f('San Marino', 43.94, 12.46, 'San Marino has two heads of state at once, and swaps both of them every six months.'),
+  f('Switzerland', 46.8, 8.2, 'In Switzerland it’s against the law to keep just one guinea pig. It would be lonely.'),
+  f('Lake Baikal', 53.5, 108, 'One lake in Siberia, Baikal, holds about a fifth of the world’s unfrozen fresh water at the surface.'),
+  f('Loch Ness', 57.3, -4.45, 'Loch Ness holds more water than all the lakes of England and Wales put together.'),
+  f('Tashirojima', 38.3, 141.42, 'On the Japanese island of Tashirojima, cats outnumber people.'),
+  f('Greenland', 67, -50, 'Greenland is larger than Mexico, but almost no roads connect its towns. People fly, sail or go by dog sled.'),
+  f('Angel Falls', 5.97, -62.54, 'Angel Falls has nothing to do with angels. It’s named after Jimmie Angel, a pilot who landed on top and got stuck.'),
+  f('Taumata', -40.35, 176.54, 'A hill in New Zealand has a name of 85 letters. Locals just say Taumata.'),
+  f('Å', 67.88, 12.98, 'There is a village in Norway called Å. That’s the whole name.'),
+  f('Lake Maracaibo', 9.3, -71.7, 'Where the Catatumbo river enters Lake Maracaibo, lightning strikes for hours on well over a hundred nights a year.'),
+  f('Coober Pedy', -29.01, 134.75, 'In Coober Pedy, Australia, it’s so hot that many people live underground. There are underground churches too.'),
+  f('Mexico City', 19.43, -99.13, 'Mexico City was built on a lake. Parts of it are still sinking by tens of centimetres a year.'),
+  f('Mauna Kea', 19.82, -155.47, 'Measured from its foot on the ocean floor, Mauna Kea in Hawaii is taller than Everest.'),
+  f('Meroë', 16.94, 33.75, 'Sudan has more pyramids than Egypt.'),
+  f('The Gambia', 13.45, -15.4, 'The Gambia is little more than a river with two banks. It’s only about 50 km across at its widest.'),
+  f('Andorra', 42.55, 1.57, 'The president of France is also a prince: he or she shares the throne of Andorra with a Spanish bishop.'),
+  f('Doggerland', 54.7, 2.5, 'You could once walk from England to Denmark. The land in between, Doggerland, now lies under the North Sea.'),
+  f('Bouvet Island', -54.42, 3.36, 'Bouvet Island is one of the most remote places on Earth. It’s Norwegian, and about nine tenths of it is covered in ice.'),
+  f('Tristan da Cunha', -37.11, -12.28, 'Tristan da Cunha has fewer than 300 people and no airport. The nearest neighbours live more than 2,000 km away.'),
+  f('New Zealand', -42, 172.5, 'New Zealand is the tip of a huge sunken landmass called Zealandia. About 94% of it is under water.'),
+  f('Bou Craa', 26.32, -12.85, 'The longest conveyor belt in the world crosses the desert of Western Sahara for nearly 100 km.'),
+  f('Ethiopia', 9.1, 39.5, 'In Ethiopia the year has 13 months, and its calendar runs seven to eight years behind most of the world.'),
+  f('Mawsynram', 25.3, 91.58, 'Mawsynram, in India, gets nearly 12 metres of rain a year. Workers wear shells woven from bamboo and leaves to stay dry.'),
+  f('Hawaii', 20.6, -157, 'Hawaii moves closer to Japan every year, by about the length of your finger.'),
+  f('Svalbard', 78.24, 15.45, 'Inside a frozen mountain on Svalbard is a backup of the world’s crops: more than a million packets of seeds.'),
+  f('Dominica', 15.42, -61.36, 'Hardly any national flag has purple in it. Dominica’s does, thanks to a parrot.'),
+];
+
+const ORDER = shuffle(FACTS, seeded('facts'));
+/** The same for everyone on a day; none comes back before all the others have been. */
+export function factOf(day: string): Fact {
+  return ORDER[Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5) % ORDER.length];
+}

@@ -4,7 +4,7 @@ import { normalize } from './normalize';
 import { pick, type Random } from './random';
 import { byId, countries, dot, type Country } from './world';
 
-export type RoundKind = 'soundings' | 'heat' | 'route' | 'capitals' | 'flags' | 'outline' | 'size' | 'explore';
+export type RoundKind = 'soundings' | 'heat' | 'route' | 'capitals' | 'flags' | 'outline' | 'size' | 'explore' | 'blend' | 'ghosts' | 'clock';
 
 export function today(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

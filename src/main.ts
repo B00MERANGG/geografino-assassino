@@ -4,11 +4,13 @@ import '@fontsource/libre-caslon-text/700.css';
 import './style.css';
 import { Game, TRIES, clock, type Limit, type Mode, type Region } from './game';
 import { WorldMap, type Hit } from './map';
+import { BLENDED, blendRecord } from './blend';
 import { el } from './dom';
+import { HAUNTED } from './ghosts';
 import { Matcher } from './match';
 import type { RoundKind } from './rounds';
 import { Board, GAMES, type GameId } from './menu';
-import { onMap, startSide, type Side } from './side';
+import { flagged, onMap, startSide, type Side } from './side';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
 import { Typer } from './typer';
@@ -109,10 +111,11 @@ let sideTimer: ReturnType<typeof setTimeout>;
 let justTaken = { text: '', until: 0 };
 function sideInput(s: Side) {
   clearTimeout(sideTimer);
-  if (performance.now() < justTaken.until && matcher.progress(justTaken.text + input.value) !== 'no') { input.value = ''; return; }
+  const names = s.names ?? matcher;
+  if (performance.now() < justTaken.until && names.progress(justTaken.text + input.value) !== 'no') { input.value = ''; return; }
   if (!s.view().auto) return;
   const text = input.value;
-  const m = matcher.match(text, () => true);
+  const m = names.match(text, () => true);
   if (m.type !== 'hit') return;
   const take = () => {
     if (side !== s || menu.open || input.value !== text || !s.view().auto) return;
@@ -150,8 +153,8 @@ function foundCountry(id: string) {
   if (game.complete || (game.mode === 'find' && !game.left)) finish();
 }
 
-map.onClick = (hit: Hit | undefined, touch) => {
-  if (side) { side.click?.(hit); if (!touch) focusInput(); return; }
+map.onClick = (hit: Hit | undefined, touch, place) => {
+  if (side) { side.click?.(hit, place); if (!touch) focusInput(); return; }
   if (!game || game.status === 'paused') return;
   const c = hit?.country && game.has(hit.country) ? hit.country : undefined;
   if (game.status === 'playing' && game.mode === 'find') return void answerClick(c, hit);
@@ -421,7 +424,7 @@ function openSide(kind: RoundKind) {
   app.classList.toggle('trekking', kind === 'soundings');
   $('plate').dataset.kind = kind;
   const host = {
-    map, matcher, plate: $('plate'), region: settings.region, toast, refresh, colour: (c: Country) => themes[themeName()].continents[c.continent],
+    map, matcher, plate: $('plate'), region: settings.region, toast, refresh, colour: (c: Pick<Country, 'continent'>) => themes[themeName()].continents[c.continent],
     flash: (good: boolean, colour?: string) => flash(good ? 'good' : 'bad', colour),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
@@ -507,8 +510,14 @@ function bestText(id: GameId): string {
     const best = store.best(id, settings.region, settings.limit);
     return best ? `Best: ${best.found} of ${best.total} in ${clock(best.ms)}` : '';
   }
+  if (id === 'blend') {
+    const [normal, hard] = [store.record(blendRecord('normal')), store.record(blendRecord('hard'))];
+    const said = [normal === undefined ? '' : `normal ${normal}`, hard === undefined ? '' : `hard ${hard}`].filter(Boolean).join(', ');
+    return said && `Best of ${BLENDED}: ${said}`;
+  }
   const record = store.record(needsSetup(id) ? `${id}|${settings.region}` : id);
-  return record === undefined ? '' : `Best: ${record.toLocaleString('en')}${id === 'soundings' ? ' km' : id === 'heat' ? (record === 1 ? ' guess' : ' guesses') : ''}`;
+  const unit: Partial<Record<GameId, string>> = { soundings: ' km', heat: record === 1 ? ' guess' : ' guesses', clock: ' points', ghosts: ` of ${HAUNTED}` };
+  return record === undefined ? '' : `Best: ${record.toLocaleString('en')}${unit[id] ?? ''}`;
 }
 
 function refreshMenu() {
@@ -517,6 +526,11 @@ function refreshMenu() {
   $('chosenName').textContent = chosen.name;
   $('chosenText').textContent = chosen.text;
   $('best').textContent = bestText(mode);
+  // The Flags game has more to it than countries.
+  for (const radio of document.querySelectorAll<HTMLInputElement>('#regionChoice input')) {
+    const n = mode === 'flags' ? flagged(radio.value as Region).flat().length : regionSize(radio.value);
+    radio.parentElement!.querySelector('em')!.textContent = String(n);
+  }
   for (const g of GAMES) board.record(g.id, bestText(g.id));
   $('limitChoice').hidden = !isBig(mode);
   const running = underway() && isBig(mode);
