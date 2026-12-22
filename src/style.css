@@ -561,4 +561,65 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .cramped #plate { max-height: 52%; }
 .cramped #plate .flag { height: 72px; }
 .cramped #plate .outline svg { height: 96px; }
+/* ---- The traveller's desk: a notebook on a table, for the quizzes ---- */
+.page #plate:has(.desktop) { padding: 0; color: #24180f; --ink: #24180f; --soft: #6d5a45; --line: #24180f40; --paper: #f7ecd2; --danger: #a8392b;
+  background: #7a4b2c repeating-linear-gradient(90deg, #24180f 0 2px, transparent 2px 190px); }
+.desktop { position: relative; min-height: 100%; display: grid; place-items: center; padding: 28px 20px; overflow: hidden;
+  background: repeating-linear-gradient(91deg, #24180f12 0 1px, transparent 1px 13px, #24180f0d 13px 15px, transparent 15px 37px); }
+#app:has(.desktop) :is(#bar, #toast) { --paper: #24180f; --ink: #f7ecd2; --soft: #c9b595; --danger: #f0665b; color: var(--ink); }
+#app:has(.desktop) #bar button:not(.solid) { color: var(--ink); }
+.thing { position: absolute; pointer-events: none; }
+.thing svg { display: block; width: 100%; height: auto; }
+.thing.compass { width: 170px; left: calc(50% - 645px); top: 34px; rotate: -12deg; }
+.thing.pencil { width: 25px; left: calc(50% - 545px); bottom: 60px; rotate: 17deg; }
+.thing.cup { width: 170px; left: calc(50% + 478px); top: 30px; rotate: 24deg; }
+.thing.passport { width: 165px; left: calc(50% + 490px); bottom: 34px; rotate: 11deg; }
+.thing.glass { display: none; width: 150px; left: calc(50% - 760px); bottom: 40px; rotate: 32deg; }
+.needle { transform-origin: 100px 100px; animation: settle 2.6s ease-out both; }
+@keyframes settle { 0% { transform: rotate(-70deg); } 30% { transform: rotate(38deg); } 55% { transform: rotate(-16deg); } 78% { transform: rotate(7deg); } }
+.notebook { position: relative; width: min(100%, 920px); min-height: min(540px, 100%); display: grid; grid-template-columns: 1fr 1fr; background: #f7ecd2; border: 3px solid #24180f; outline: 9px solid #7d2e28; }
+.leaf { position: relative; min-width: 0; padding: 30px 34px 32px; display: flex; flex-direction: column; background: repeating-linear-gradient(transparent 0 31px, #2f6f7326 31px 32px); }
+.leaf.left { border-right: 2px solid #24180f; }
+.leaf.right { justify-content: center; align-items: flex-start; }
+.notebook.turn .leaf > * { animation: laid .38s ease-out both; }
+@keyframes laid { from { opacity: 0; transform: translateY(-14px) rotate(-1.2deg); } }
+#plate .leaf .step { margin: 0; font-size: 18px; }
+#plate .leaf h2 { font: 700 clamp(26px, 3vw, 38px)/1.1 var(--water); margin: 0 0 10px; overflow-wrap: anywhere; }
+#plate .leaf > p { font-size: 16px; }
+.pinned { position: relative; margin: auto; padding: 14px; background: #fffaf0; border: 2px solid #24180f; rotate: -2deg; }
+#plate .pinned .flag { width: auto; height: auto; max-width: 100%; max-height: min(32vh, 250px); min-height: 90px; margin: 0; border: 1px solid #24180f66; }
+.pinned i { position: absolute; top: -9px; left: 14px; width: 17px; height: 17px; border-radius: 50%; border: 2px solid #24180f; background: radial-gradient(circle at 35% 32%, #f3b2a4 0 3px, #b9493a 4px); }
+.pinned i + i { left: auto; right: 14px; }
+.stamp { --c: #1f5f63; position: absolute; right: 22px; bottom: 26px; max-width: 78%; padding: 8px 18px 9px; display: grid; justify-items: center; text-align: center; color: var(--c); background: #f7ecd2e8; border: 3px solid var(--c); outline: 1.5px solid var(--c); outline-offset: -8px; rotate: var(--tilt); }
+.stamp.s1 { --c: #8a2f5c; border-radius: 50%; padding: 20px 34px; } .stamp.s2 { --c: #2d4a8a; } .stamp.s3 { --c: #3d6b2c; border-radius: 50%; padding: 20px 34px; } .stamp.missed { --c: #a8392b; border-style: dashed; }
+.stamp b { font: 700 calc(27px * var(--size))/1.15 var(--water); }
+.stamp small, .stamp span { font-size: 12px; font-weight: 600; }
+.notebook .leaf > .stamp { animation: stamped .26s ease-in both; }
+@keyframes stamped { from { opacity: 0; transform: scale(1.9); } 70% { opacity: 1; transform: scale(.95); } }
+.crossed { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--danger); font-style: italic; font-family: var(--water); }
+.album { list-style: none; margin: 14px 0 24px; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+.album li { aspect-ratio: 3 / 2; display: grid; place-items: center; border: 1.5px dashed #24180f66; }
+.album li.yes, .album li.no { border: 0; }
+#plate .album .flag { width: 100%; height: 100%; max-height: none; margin: 0; object-fit: contain; border: 0; }
+.album li.no { outline: 2px solid var(--danger); outline-offset: 2px; }
+.album li.no .flag { opacity: .45; }
+.leaf .big { margin: 8px 0 6px; }
+.stamps { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 4px 10px; margin: 0 -14px; }
+.stamps .stamp { position: static; max-width: 46%; padding: 7px 14px; outline-offset: -6px; border-width: 2px; } .stamps .stamp:is(.s1, .s3) { padding: 11px 20px; }
+.stamps .stamp b { font-size: calc(18px * var(--size)); } .stamps .stamp span { display: none; } .stamps .stamp small { font-size: 11px; }
+.met { list-style: none; margin: 0; padding: 0; width: 100%; }
+.met li { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid #24180f33; }
+#plate .met .flag { width: 48px; height: 32px; max-height: none; margin: 0; object-fit: contain; border: 0; }
+.met em { color: var(--soft); } .met .no em { color: var(--danger); font-weight: 600; }
+@media (min-width: 1560px) { .thing.glass { display: block; } }
+@media (max-width: 1240px) { .thing { display: none; } }
+@media (max-width: 700px) {
+  .desktop { padding: 16px 14px; place-items: start center; }
+  .notebook { grid-template-columns: 1fr; min-height: 0; outline-width: 6px; }
+  .leaf { padding: 14px 18px 18px; }
+  .leaf.left { border-right: 0; border-bottom: 2px solid #24180f; min-height: 214px; }
+  #plate .pinned .flag { max-height: 21vh; }
+  .stamp { right: 10px; bottom: 10px; } .album { grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 6px 0 14px; }
+  #plate .leaf h2 { font-size: 25px; margin-bottom: 4px; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

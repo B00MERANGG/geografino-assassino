@@ -4,6 +4,7 @@ import type { Hit, WorldMap } from './map';
 import { Matcher } from './match';
 import { geoPath } from 'd3-geo';
 import { blender } from './blend';
+import { desk, pinned, stamp } from './desk';
 import { detective } from './detective';
 import { expedition } from './expedition';
 import { ghosts } from './ghosts';
@@ -290,6 +291,8 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   let tries = 0, shown = false;
   let tried: string[] = []; // wrong guesses for this question; the same one only counts once
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const table = kind === 'flags' ? desk(plate) : undefined;
+  let onPage = -1; // the question the notebook is open at
   const right = () => marks.filter(Boolean).length;
   const over = () => marks.length >= list.length && !shown;
   const current = () => list[marks.length - (shown ? 1 : 0)];
@@ -301,6 +304,13 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       return li;
     }));
   }
+  /** The flags met so far, stuck in the notebook, and room for the ones to come. */
+  const album = () => el('ol', { className: 'album' }, ...list.map((c, i) => {
+    const seen = i < marks.length;
+    const li = el('li', { title: seen ? `${c.name}: ${marks[i] ? 'right' : 'missed'}` : '', className: seen ? (marks[i] ? 'yes' : 'no') : '' });
+    if (seen) li.append(flagImage(c, `${c.name}, ${marks[i] ? 'right' : 'missed'}`));
+    return li;
+  }));
   function next() {
     clearTimeout(timer);
     shown = false;
@@ -310,6 +320,17 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     host.clearInput();
     if (over()) {
       const best = store.bump(key, right());
+      if (table) {
+        table.open([
+          el('p', { className: 'step', textContent: 'Flags you have seen' }),
+          el('div', { className: 'big' }, String(right()), el('small', { textContent: ` of ${list.length}` })),
+          el('p', { textContent: right() === list.length ? 'Every single one. Nothing left to learn here.' : `Your best is ${best}.` }),
+          el('div', { className: 'stamps' }, ...list.flatMap((c, i) => (marks[i] ? [stamp(i, c.name, `No. ${i + 1}`)] : []))),
+        ], [el('ul', { className: 'met' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'no' },
+          flagImage(c), el('b', { textContent: c.name }), el('em', { textContent: marks[i] ? 'right' : 'missed' }))))], true);
+        host.refresh();
+        return;
+      }
       plate.replaceChildren(
         el('div', { className: 'big' }, String(right()), el('small', { textContent: ` / ${list.length}` })),
         el('p', { textContent: `Best: ${best}` }), steps(),
@@ -324,6 +345,18 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     const c = current();
     const title = shown ? (kind === 'capitals' ? capitalOf(c) : c.name)
       : kind === 'capitals' ? `What is the capital of ${c.name}?` : kind === 'flags' ? 'Whose flag is this?' : 'Which country is this?';
+    if (table) {
+      const n = marks.length - (shown ? 1 : 0), good = marks[n];
+      const about = 'what' in c ? c.what : `Capital: ${c.capital}`;
+      const page = pinned(flagImage(c, shown ? `Flag of ${c.name}` : 'A flag'));
+      table.open([el('p', { className: 'step', textContent: `Flag ${n + 1} of ${list.length}` }), page, ...(shown ? [stamp(n, c.name, `No. ${n + 1}`, good)] : [])],
+        [el('h2', { textContent: title }), el('p', { textContent: shown ? about : `${plural(TRIES - tries, 'try', 'tries')} left` }),
+          ...(tried.length && !shown ? [el('p', { className: 'crossed' }, ...tried.map((id) => el('s', { textContent: placeById.get(id)?.name ?? '' })))] : []),
+          album(), shown ? button('Next flag', next) : button('Show answer', () => settle(false), 'plain')], n !== onPage);
+      onPage = n;
+      host.refresh();
+      return;
+    }
     plate.replaceChildren(
       el('p', { className: 'step', textContent: `${marks.length + (shown ? 0 : 1)} of ${list.length}` }),
       ...(kind === 'flags' ? [flagImage(c, shown ? `Flag of ${c.name}` : 'A flag')] : kind === 'outline' ? [outlineOf(map, c as Country)] : []),
@@ -336,6 +369,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   function settle(good: boolean) {
     marks.push(good);
     shown = true;
+    host.toast('', 0);
     host.clearInput();
     draw();
     if (good) timer = setTimeout(next, 1600);
