@@ -438,6 +438,7 @@ function openSide(kind: RoundKind) {
   closeCard();
   $('results').hidden = true;
   $('plate').hidden = false;
+  store.play(kind);
   app.classList.add('side');
   app.classList.toggle('page', !onMap(kind));
   app.classList.toggle('trekking', kind === 'soundings');
@@ -485,6 +486,7 @@ function closeSide() {
 function practise(some: Country[]) {
   const g = Game.fresh(game?.mode ?? 'type', 'World', 0, some.map((c) => c.id));
   load(g);
+  store.play(g.mode);
   store.claim();
   g.play();
   save();
@@ -550,7 +552,9 @@ function refreshMenu() {
     const n = mode === 'flags' ? flagged(radio.value as Region).flat().length : regionSize(radio.value);
     radio.parentElement!.querySelector('em')!.textContent = String(n);
   }
-  for (const g of GAMES) board.record(g.id, bestText(g.id));
+  const played = store.played();
+  board.setPlayed(played);
+  for (const g of GAMES) board.record(g.id, bestText(g.id) || (played.has(g.id) ? '' : 'Not played yet'));
   $('limitChoice').hidden = !isBig(mode);
   const running = underway() && isBig(mode);
   $('resumeSaved').hidden = !running;
@@ -602,6 +606,7 @@ function startChosen() {
   waiting = undefined;
   const g = Game.fresh(settings.mode, settings.region, settings.limit);
   load(g);
+  store.play(g.mode);
   store.claim();
   g.play();
   menu.close();

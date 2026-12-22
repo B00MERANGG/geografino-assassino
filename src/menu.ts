@@ -222,6 +222,7 @@ function clockScene(): Scene {
   return { node: el('div', { className: 'capital hour' }, small, big), every: 1900, step };
 }
 
+const UNLIT = '#8a8f94';
 const HEIGHT = 0.09; // how far the lamps stand off the globe, in globe radii
 
 /** The front page: the Earth in space with a lamp for every game. Spin it, or pick a lamp, and the nearest game is up. */
@@ -248,6 +249,8 @@ export class Board {
   private why = el('p', { className: 'why' });
   private panel: HTMLElement;
   private fact = el('button', { type: 'button', className: 'fact', title: 'Show me where' });
+  private played = new Set<string>();
+  private count = el('button', { type: 'button', className: 'tally' });
   private play = el('button', { type: 'button', className: 'play', textContent: 'Play' });
 
   constructor(private root: HTMLElement, palette: Palette, private choose: (id: GameId) => void) {
@@ -278,14 +281,15 @@ export class Board {
     const nav = el('nav', {}, arrow(-1, 'Next game to the west', 'M15 5l-7 7 7 7'), steps, arrow(1, 'Next game to the east', 'M9 5l7 7-7 7'));
     nav.setAttribute('aria-label', 'Games');
     this.fact.onclick = () => this.showFact();
-    root.prepend(this.canvas, this.ring, this.stems, lamps, panel, nav, this.fact);
+    this.count.onclick = () => this.fresh();
+    root.prepend(this.canvas, this.ring, this.stems, lamps, panel, nav, this.fact, this.count);
 
     this.globe = new WorldMap(this.canvas, palette);
     this.globe.orb = 200;
     this.globe.setMode('globe');
     this.globe.onDraw = () => this.pin();
     this.globe.onClick = (hit) => { const g = GAMES.find((q) => q.host && q.host === hit?.country?.id); if (g) this.aim(g.id); };
-    for (const g of GAMES) if (g.host) this.globe.paint(g.host, g.colour);
+    this.setPlayed(this.played);
     this.canvas.addEventListener('pointerdown', () => { this.spinning = true; });
     root.addEventListener('keydown', (e) => {
       const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
@@ -313,6 +317,29 @@ export class Board {
   }
 
   record(id: GameId, text: string) { this.notes.set(id, text); if (id === this.now) this.best.textContent = text; }
+  /** A game's country stays grey, and its lamp unlit, until it has been played. */
+  setPlayed(ids: Set<string>) {
+    this.played = ids;
+    let n = 0;
+    for (const g of GAMES) {
+      const done = ids.has(g.id), { button, stem } = this.lamps.get(g.id)!, step = this.steps.get(g.id)!;
+      if (done) n++;
+      if (g.host) this.globe.paint(g.host, this.tint(g));
+      stem.style.stroke = this.tint(g);
+      button.classList.toggle('new', !done);
+      step.classList.toggle('new', !done);
+      step.setAttribute('aria-label', done ? `${g.name}, played` : `${g.name}, not played yet`);
+    }
+    this.count.replaceChildren(el('b', { textContent: `${n} of ${GAMES.length}` }), ' played', el('span', { textContent: n < GAMES.length ? '. Show me a new one' : '. The whole globe is yours' }));
+    this.count.disabled = n === GAMES.length;
+  }
+  private tint(g: { id: string; colour: string }) { return this.played.has(g.id) ? g.colour : UNLIT; }
+  /** The next game to the east that hasn't been played. */
+  private fresh() {
+    const i = TOUR.findIndex((g) => g.id === this.now);
+    const next = [...TOUR.slice(i + 1), ...TOUR.slice(0, i + 1)].find((g) => !this.played.has(g.id));
+    if (next) this.aim(next.id);
+  }
   focus() { this.play.focus({ preventScroll: true }); }
 
   /** Bring a game to the front. */
@@ -323,7 +350,7 @@ export class Board {
     const g = GAMES.find((q) => q.id === id)!;
     // A little south of the lamp, so that it stands up towards us.
     this.globe.turnTo([g.at[0], g.at[1] * 0.72], from);
-    if (g.host) this.globe.paint(g.host, g.colour, { animate: true });
+    if (g.host) this.globe.paint(g.host, this.tint(g), { animate: true });
   }
   /** Turn the globe to the place that today's fact is about. */
   private showFact() {

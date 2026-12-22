@@ -48,6 +48,12 @@ export const store = {
     if (best !== old) write('records', { ...read<Record<string, number>>('records'), [key]: best });
     return best;
   },
+  /** Every game that was ever started. Records from before this was kept count too. */
+  played: (): Set<string> => new Set([
+    ...read<string[]>('played') ?? [], ...(read('trip') ? ['soundings'] : []),
+    ...[...Object.keys(read<object>('records') ?? {}), ...Object.keys(read<object>('best') ?? {})].map((k) => (k === 'practice' ? 'soundings' : k.split(/[|-]/)[0])),
+  ]),
+  play(id: string) { const all = read<string[]>('played') ?? []; if (!all.includes(id)) write('played', [...all, id]); },
   best: (mode: Mode, region: Region, limit: Limit) => read<Record<string, Best>>('best')?.[`${mode}|${region}|${limit}`],
   /** Keep the score if it beats the old one: more countries, or as many in less time. */
   offerBest(mode: Mode, region: Region, limit: Limit, b: Best): boolean {
