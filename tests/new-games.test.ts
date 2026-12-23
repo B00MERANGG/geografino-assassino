@@ -68,6 +68,29 @@ describe('flag blender', () => {
   });
 });
 
+describe('variety in the blender', () => {
+  const key = (m: { pattern: string[]; colours: string[]; emblem: string[] }) => [m.pattern[0], m.colours.join(), m.emblem[0]];
+  it('gets round to everything', () => {
+    const seen = { pattern: new Set<string>(), emblem: new Set<string>() };
+    for (const level of ['normal', 'hard'] as const) for (let i = 0; i < 1500; i++) for (const m of blends(level, seeded(`v${level}${i}`))) { seen.pattern.add(m.pattern[0]); seen.emblem.add(m.emblem[0]); }
+    expect(PATTERNS.filter((p) => !seen.pattern.has(p.id)).map((p) => p.id)).toEqual([]);
+    expect(EMBLEMS.filter((e) => !seen.emblem.has(e.id)).map((e) => e.id)).toEqual([]);
+  });
+  it('repeats no emblem and no pattern in two rounds of practice on end', () => {
+    for (let i = 0; i < 100; i++) {
+      const recent: string[] = [], random = seeded(`r${i}`);
+      const all = [...blends('normal', random, recent), ...blends('normal', random, recent)].map(key);
+      expect(new Set(all.map((k) => k[2])).size).toBe(16);
+      expect(new Set(all.map((k) => k[0])).size).toBeGreaterThanOrEqual(14);
+    }
+  });
+  it('puts the same colours in different places', () => {
+    const cloth = new Set<string>();
+    for (let i = 0; i < 400; i++) for (const m of blends('normal', seeded(`c${i}`))) if (m.pattern[0] === 'JAM' && m.colours.includes('FRA')) cloth.add(m.svg.split('<mask')[0]);
+    expect(cloth.size).toBeGreaterThan(1);
+  });
+});
+
 describe('ghost countries', () => {
   it('points at real countries, each once', () => {
     expect(new Set(GHOSTS.map((g) => g.name)).size).toBe(GHOSTS.length);
