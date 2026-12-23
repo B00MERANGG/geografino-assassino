@@ -301,6 +301,10 @@ summary { height: 46px; line-height: 46px; cursor: pointer; font-weight: 560; te
 .others small { display: block; color: var(--soft); font-size: 12.5px; font-weight: 450; }
 .others .mine { font-weight: 760; }
 #plate .log { margin: 12px 0 0; }
+.log details { flex: 1; min-width: 0; }
+.log summary { display: flex; align-items: center; gap: 12px; height: auto; line-height: inherit; font-weight: inherit; text-decoration: none; } .log summary::-webkit-details-marker { display: none; }
+.log small.more { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } .log [open] .more { color: var(--soft); }
+.log details .look { margin-top: 10px; }
 .log li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid #24180f33; }
 .log b, .log small { display: block; line-height: 1.25; } .log small { color: var(--soft); font-size: 13px; } .log em { white-space: nowrap; font-weight: 640; text-align: right; } .log em small { font-weight: 450; }
 /* The answer. */

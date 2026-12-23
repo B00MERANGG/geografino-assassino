@@ -303,8 +303,7 @@ export function expedition(host: SideHost): Side {
       ...(mine && about(p, mine) ? [el('p', { className: 'about', textContent: about(p, mine) })] : []),
       ...(fact ? [el('p', { className: 'trivia', textContent: fact })] : []),
       el('p', { textContent: id === best.id ? 'Nobody gets farther than that.' : `Would have got you farthest: ${best.name}` }),
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: results.length < STOPS ? 'Next question' : 'See your trip', onclick: ask }),
-        el('details', {}, el('summary', { textContent: `All ${p.answers.length} answers` }), ...answerList(p, id))));
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: results.length < STOPS ? 'Next question' : 'See your trip', onclick: ask })));
     drawPips();
     host.refresh();
     const at = total(), go = () => { drive(at, () => { if (id) camp(at, p, id, true); }); focus(); };
@@ -318,6 +317,15 @@ export function expedition(host: SideHost): Side {
     if (id) scraps(root, stamp, r.colour, [0, 0, 8, 18, 36, 64][Math.min(5, level)]);
     go();
   }
+  /** One question of the finished trip. All its answers unfold below it; until the trip is over they stay secret. */
+  function stopOf(p: Prompt, r: { id?: string; km: number }) {
+    const box = el('details', { name: 'stops' }, el('summary', {}, dot(r.km),
+      el('span', {}, el('b', { textContent: r.id ? nameOf(p, r.id) : 'No answer' }), el('small', { textContent: p.text }), el('small', { className: 'more', textContent: `All ${p.answers.length} answers` })),
+      el('em', {}, far(r.km), el('small', { textContent: rank(r.km).name }))));
+    // Some lists are hundreds of lines long, so they are only made when asked for.
+    box.addEventListener('toggle', () => { if (box.open && box.childElementCount === 1) box.append(...answerList(p, r.id)); });
+    return box;
+  }
   function finish() {
     since = 0;
     const sum = total(), took = results.reduce((n, r) => n + (r.ms ?? 0), 0);
@@ -330,7 +338,7 @@ export function expedition(host: SideHost): Side {
       el('div', { className: 'verdict' }, el('h2', { className: 'sum', textContent: far(sum) })),
       el('p', { textContent: `${passed ? `You made it to “${passed[1]}”.` : 'You barely left the driveway.'} Your ${daily ? 'record' : 'practice record'}: ${far(best)}.${took ? ` Your answers took ${clock(took)}.` : ''}` }),
       el('ol', { className: 'log' }, ...results.map((r, i) =>
-        el('li', {}, dot(r.km), el('span', {}, el('b', { textContent: r.id ? nameOf(list[i], r.id) : 'No answer' }), el('small', { textContent: list[i].text })), el('em', {}, far(r.km), el('small', { textContent: rank(r.km).name }))))),
+        el('li', {}, stopOf(list[i], r)))),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'Practice trip', onclick() {
         const next = freshPrompts(Math.random), b = this as HTMLButtonElement;
         b.disabled = true;
