@@ -20,6 +20,7 @@ import { fillStats } from './stats';
 import { play, soundSwitch } from './sound';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
+import { countVisit } from './visits';
 import { Typer } from './typer';
 import { verdict, watch } from './watch';
 import { CONTINENTS, byId, countries, loadLevel, type Continent, type Country } from './world';
@@ -813,6 +814,8 @@ new ResizeObserver(layout).observe($('bar'));
     toast('The map could not be loaded. Check your connection and reload.', 60000);
   }
 })();
+
+countVisit();
 
 if (import.meta.env.DEV) {
   const { makeBench } = await import('./bench');
