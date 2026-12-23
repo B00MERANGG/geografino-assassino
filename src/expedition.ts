@@ -303,7 +303,7 @@ export function expedition(host: SideHost): Side {
       el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), label, el('b', { className: 'plus', textContent: id ? `+${far(got)}` : '0 km' })),
       ...(mine && about(p, mine) ? [el('p', { className: 'about', textContent: about(p, mine) })] : []),
       ...(fact ? [el('p', { className: 'trivia', textContent: fact })] : []),
-      el('p', { textContent: id === best.id ? 'Nobody gets farther than that.' : `Would have got you farthest: ${best.name}` }),
+      ...(id === best.id ? [el('p', { textContent: 'Nobody gets farther than that.' })] : []),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: results.length < STOPS ? 'Next question' : 'See your trip', onclick: ask })));
     drawPips();
     host.refresh();
