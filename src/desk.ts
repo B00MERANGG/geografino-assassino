@@ -19,10 +19,11 @@ export interface Desk {
   /** Turn to a new spread. `turn` when it is another question, so that the paper moves. */
   open(left: Node[], right: Node[], turn: boolean): void;
 }
-export function desk(plate: HTMLElement): Desk {
+/** `sheet` is one wide page instead of two; only the left one is used then. */
+export function desk(plate: HTMLElement, sheet = false): Desk {
   const things = Object.entries(THINGS).map(([name, drawing]) => el('div', { className: `thing ${name}`, innerHTML: drawing }));
   const left = el('section', { className: 'leaf left' }), right = el('section', { className: 'leaf right' });
-  const book = el('div', { className: 'notebook' }, left, right);
+  const book = el('div', { className: sheet ? 'notebook sheet' : 'notebook' }, left, ...(sheet ? [] : [right]));
   const top = el('div', { className: 'desktop' }, ...things, book);
   things.forEach((t) => t.setAttribute('aria-hidden', 'true'));
   plate.replaceChildren(top);
@@ -38,6 +39,18 @@ export function desk(plate: HTMLElement): Desk {
     },
   };
 }
+
+/** A train ticket with the destination left open. */
+export function ticket(from: string, to: string, no: string): HTMLElement {
+  const row = (k: string, v: string, cls = '') => el('p', { className: cls }, el('small', { textContent: k }), el('b', { textContent: v }));
+  return el('div', { className: 'ticket' }, el('div', { className: 'main' }, row('Country', from), row('To its capital', to || '. . . . . . .', to ? 'known' : '')),
+    el('div', { className: 'stub' }, el('small', { textContent: 'One way' }), el('b', { textContent: no })));
+}
+
+/** The beam of an old scale; `tip` is the side that goes down. */
+export const beam = (tip: 'left' | 'right' | '') => el('div', { className: `beam ${tip}`, ariaHidden: 'true', innerHTML: `<svg viewBox="0 0 600 150"><path d="M286 40h28v92h50v14H236v-14h50z" fill="#c89b4a" ${FILL}/>
+  <g class="arm"><path d="M60 44Q300 14 540 44L540 54Q300 34 60 54Z" fill="#c89b4a" ${FILL}/><path d="M70 50L26 140M70 50L114 140M530 50L486 140M530 50L574 140" ${LINE}/><circle cx="70" cy="49" r="8" fill="#f7ecd2" ${FILL}/><circle cx="530" cy="49" r="8" fill="#f7ecd2" ${FILL}/></g>
+  <circle cx="300" cy="34" r="15" fill="#b9493a" ${FILL}/></svg>` });
 
 /** Something pinned to the page. */
 export const pinned = (what: Node, className = '') => el('div', { className: `pinned ${className}` }, what, el('i'), el('i'));

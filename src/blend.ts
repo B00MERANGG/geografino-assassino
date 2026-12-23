@@ -5,6 +5,7 @@ import { shuffle, type Random } from './random';
 import { allFlags, button, flagUrl, placeById, plural, readCountry, readFlag, type Side, type SideHost } from './side';
 import { store } from './storage';
 import { finishRound, watch } from './watch';
+import { desk } from './desk';
 import { byId } from './world';
 
 export type Level = 'normal' | 'hard';
@@ -179,6 +180,8 @@ export function mix(m: Mash): HTMLElement {
 
 const nameOf = (id: string) => placeById.get(id)!.name;
 const LABEL: Record<Part, string> = { pattern: 'Pattern', colours: 'Colours', emblem: 'Emblem' };
+/** A flag of cloth, with its seam. */
+const sewn = (flag: HTMLElement) => el('div', { className: 'cloth' }, flag);
 export const blendRecord = (level: Level) => `blend-${level}`;
 
 export function blender(host: SideHost): Side {
@@ -190,16 +193,17 @@ export function blender(host: SideHost): Side {
   let tried: string[] = [];
   let got: Partial<Record<Part, string>>[] = []; // what was found in every flag so far
   let picture: HTMLElement;
+  const table = desk(plate);
 
   function choose() {
-    plate.replaceChildren(
+    table.open([el('p', { className: 'step', textContent: 'The sewing table' }), sewn(mix(blends()[0]))], [
       el('h2', { textContent: 'Three flags in one' }),
       el('p', { textContent: 'One gave the pattern, one the colours and one the emblem. Name all three before the time runs out.' }),
       el('div', { className: 'levels' }, ...(Object.keys(LEVELS) as Level[]).map((l) => {
         const best = store.record(blendRecord(l)), b = button('', () => start(l), 'level');
         b.append(el('b', { textContent: LEVELS[l].name }), el('span', { textContent: LEVELS[l].text }), el('small', { textContent: best === undefined ? 'Not played yet' : `Best: ${best} of ${BLENDED}` }));
         return b;
-      })));
+      }))], true);
     host.refresh();
   }
   function start(l: Level) {
@@ -216,8 +220,8 @@ export function blender(host: SideHost): Side {
     settled = late = false;
     left = LEVELS[level!].ms;
     last = performance.now();
-    picture = mix(rounds[at]);
-    draw();
+    picture = sewn(mix(rounds[at]));
+    draw(true);
   }
   function part(p: Part): HTMLElement {
     const answers = rounds[at][p], hit = named[p];
@@ -228,15 +232,13 @@ export function blender(host: SideHost): Side {
     return el('li', { className: hit ? '' : 'wrong' }, title, el('img', { src: flagUrl({ id }), alt: '' }), el('span', { textContent: nameOf(id) }),
       ...(rest.length ? [el('small', { textContent: `Also right: ${rest.join(', ')}` })] : []));
   }
-  function draw() {
+  function draw(turn = false) {
     const n = PARTS.filter((p) => named[p]).length;
-    plate.replaceChildren(
-      el('p', { className: 'step', textContent: `${LEVELS[level!].name}, flag ${at + 1} of ${rounds.length}` }),
+    table.open([el('p', { className: 'step', textContent: `${LEVELS[level!].name}, flag ${at + 1} of ${rounds.length}` }), picture], [
       el('h2', { textContent: !settled ? 'Which three flags are in it?' : n === PARTS.length ? 'You got all three' : late ? 'Out of time' : 'It was made of these' }),
-      picture,
       el('ul', { className: 'parts' }, ...PARTS.map(part)),
       ...(settled ? [button(at + 1 < rounds.length ? 'Next flag' : 'See the result', next)]
-        : [el('p', { textContent: `In any order. ${plural(TRIES - wrong, 'wrong guess', 'wrong guesses')} left.` }), button('Show answer', () => settle(), 'plain')]));
+        : [el('p', { textContent: `In any order. ${plural(TRIES - wrong, 'wrong guess', 'wrong guesses')} left.` }), button('Show answer', () => settle(), 'plain')])], turn);
     host.refresh();
   }
   function settle(time = false) {
@@ -252,10 +254,10 @@ export function blender(host: SideHost): Side {
     if (at + 1 < rounds.length) { at++; return show(); }
     over = true;
     const best = finishRound(blendRecord(level!), total);
-    plate.replaceChildren(
-      el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
-      el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` }),
-      ...rounds.map((m, i) => el('div', { className: 'recipe' }, mix(m), el('span', {}, ...PARTS.map((p) => el('em', { className: got[i][p] ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(got[i][p] ?? m[p][0])}${got[i][p] ? '' : ', missed'}` }))))));
+    table.open([
+      el('p', { className: 'step', textContent: 'Flags you took apart' }), el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
+      el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` })],
+      rounds.map((m, i) => el('div', { className: 'recipe' }, mix(m), el('span', {}, ...PARTS.map((p) => el('em', { className: got[i][p] ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(got[i][p] ?? m[p][0])}${got[i][p] ? '' : ', missed'}` }))))), true);
     host.refresh();
   }
   choose();

@@ -136,28 +136,13 @@ button .fill { fill: currentColor; stroke: none; }
 #plate .row { display: flex; gap: 4px; margin-top: 18px; }
 #plate ol, #plate ul { list-style: none; margin: 0 0 18px; padding: 0; }
 #plate .flag { display: block; max-width: 100%; height: 150px; margin: 6px 0 16px; border: 1px solid var(--line); }
-#plate .outline { margin: 4px 0 14px; border-block: 1px solid var(--line); }
-#plate .outline svg { display: block; width: 100%; height: 220px; }
-#plate .outline path { fill: var(--ink); }
-.steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 12px; border: 1.5px solid var(--ink); }
-.steps li + li { border-left: 1px solid var(--ink); }
-.steps .yes { background: #43b86c; }
-.steps .no { background: var(--danger); }
 #plate .guesses button { width: 100%; height: auto; min-height: 36px; padding: 5px 0; display: flex; align-items: center; gap: 10px; text-align: left; border-bottom: 1px solid var(--line); }
 .guesses i { width: 14px; height: 22px; flex: none; }
 .guesses em { margin-left: auto; font-style: normal; font-weight: 420; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
 .guesses .latest span { font-weight: 760; }
 .guesses .wrong span { color: var(--danger); }
 .way li { padding: 7px 0 7px 18px; border-left: 3px solid var(--danger); font-weight: 600; font-size: 17px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--ink); margin: 0 0 14px; }
-.pair button { height: auto; padding: 14px 12px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--ink); }
-.pair button + button { border-left: 1.5px solid var(--ink); }
-#plate .pair .flag { height: auto; max-height: 72px; margin: 0 0 12px; }
-.pair b { font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
-.pair span { margin-top: auto; padding-top: 6px; font-weight: 420; font-size: 13px; }
-.pair .yes { background: #43b86c; color: #0b2b33; }
-.pair .no { background: var(--danger); color: var(--paper); }
-@media (hover: hover) { .pair button:enabled:hover, #plate .guesses button:hover { background: var(--mark); color: #0b2b33; } #plate .guesses button:hover em { color: inherit; } }
+@media (hover: hover) { #plate .guesses button:hover { background: var(--mark); color: #0b2b33; } #plate .guesses button:hover em { color: inherit; } }
 #plate dl { display: grid; grid-template-columns: auto 1fr; margin: 0 0 14px; }
 #plate dt, #plate dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
 #plate dt { color: var(--soft); padding-right: 18px; }
@@ -187,15 +172,9 @@ button .fill { fill: currentColor; stroke: none; }
 .page #plate h2 { font-size: clamp(27px, 4.4vw, 46px); line-height: 1.02; margin-bottom: 12px; }
 .page #plate .step { font-size: 19px; }
 .page #plate .flag { height: auto; max-height: min(34vh, 300px); }
-.page #plate .outline svg { height: min(40vh, 340px); }
-.page #plate .pair .flag { max-height: 170px; }
-.page #plate .pair button { padding: 22px; }
-.page .pair b { font-size: 24px; }
-.page .pair span { font-size: 16px; }
 /* Flag blender */
 .blend { position: relative; overflow: hidden; background: #fff; }
 .blend svg { display: block; width: 100%; height: 100%; }
-#plate > .blend { width: min(100%, 480px, 51vh); aspect-ratio: 3 / 2; margin: 8px 0 18px; border: 1.5px solid var(--ink); }
 #plate .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 480px; }
 .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 18px; }
 #plate .level { display: block; height: auto; white-space: normal; font-weight: 450; padding: 16px 18px; border: 1.5px solid var(--ink); background: none; color: var(--ink); text-align: left; }
@@ -526,12 +505,9 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
   .day { margin-bottom: 6px; }
   .years button { height: 44px; }
   #plate .parts { gap: 10px; }
-  .page #plate > .blend { width: min(100%, 34vh); }
   #plate p { margin-bottom: 10px; }
   #plate .flag { height: 104px; margin: 2px 0 10px; }
-  #plate .outline svg { height: 132px; }
   #plate .big { font-size: 56px; }
-  #plate .pair .flag { max-height: 44px; margin-bottom: 8px; }
   .side #controls { bottom: auto; top: calc(var(--bar) + 12px); }
   #regionChoice label { height: 40px; }
 }
@@ -553,7 +529,6 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .cramped.side #controls, .cramped #plate .step { display: none; }
 .cramped #plate { max-height: 52%; }
 .cramped #plate .flag { height: 72px; }
-.cramped #plate .outline svg { height: 96px; }
 #slips { margin-left: 10px; color: var(--danger); }
 #verdict { font: italic 17px var(--water); white-space: nowrap; } #verdict:empty { display: none; }
 /* ---- The passport ---- */
@@ -644,6 +619,40 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .met li { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid #24180f33; }
 #plate .met .flag { width: 48px; height: 32px; max-height: none; margin: 0; object-fit: contain; border: 0; }
 .met em { color: var(--soft); } .met .no em { color: var(--danger); font-weight: 600; }
+/* The other games' objects */
+#plate .cutout { display: block; width: 100%; height: auto; max-height: min(42vh, 330px); overflow: visible; } .cutout path { stroke: #24180f; stroke-width: 2; stroke-linejoin: round; } .cutout .under { fill: #24180f55; stroke: none; }
+.pinned.bare { padding: 0; width: 100%; border: 0; background: none; rotate: 1.5deg; } .pinned.bare i { display: none; }
+#plate .album .cutout, #plate .met .cutout { width: 100%; height: 100%; max-height: 32px; } .album .cutout path, .met .cutout path { stroke-width: 4; } .album .cutout .under, .met .cutout .under { display: none; }
+.met b small { display: block; font-weight: 450; font-size: 14px; color: var(--soft); }
+.ticket { margin: auto; width: 100%; display: grid; grid-template-columns: 1fr 84px; rotate: -2deg; color: #24180f; background: #e9b96a; border: 2px solid #24180f;
+  -webkit-mask: radial-gradient(circle 9px at calc(100% - 84px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 84px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 9px at calc(100% - 84px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 84px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+.ticket .main { padding: 18px 18px 8px; min-width: 0; } .ticket .stub { display: grid; align-content: center; justify-items: center; border-left: 2px dashed #24180f; }
+#plate .ticket p { margin: 0 0 12px; color: inherit; } .ticket small { display: block; font-size: 13px; } .ticket b { display: block; font: 700 25px/1.15 var(--water); overflow-wrap: anywhere; } .ticket .stub b { font-size: 40px; }
+.ticket .known b { color: #7d2e28; }
+.notebook.sheet { grid-template-columns: 1fr; width: min(100%, 780px); } .sheet .leaf.left { border: 0; }
+.sheet .leaf { padding-inline: clamp(18px, 6vw, 64px); }
+.beam { margin: 6px 0 -2px; } .beam svg { display: block; width: 100%; height: auto; overflow: visible; } .beam .arm { transform-origin: 300px 34px; transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+.pans { display: grid; grid-template-columns: 1fr 1fr; gap: 28%; margin: 0 0 18px; }
+.pans button { height: auto; min-width: 0; padding: 12px; display: flex; flex-direction: column; align-items: center; text-align: center; white-space: normal; color: #24180f; background: #fffaf0; border: 2px solid #24180f; border-bottom-width: 9px; transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+#plate .pans .flag { width: auto; height: auto; max-width: 100%; max-height: min(17vh, 120px); margin: 0 0 10px; } #plate .pans .cutout { max-height: min(17vh, 120px); margin: 0 0 10px; }
+.pans b { font: 700 20px/1.15 var(--water); overflow-wrap: anywhere; } .pans span { margin-top: 4px; font-size: 14.5px; font-weight: 500; }
+.pans .yes { background: #cfe3b4; border-color: #3d6b2c; } .pans .no { background: #f0c3b6; border-color: #a8392b; }
+.beam.left .arm { animation: tipL .7s cubic-bezier(.3, 1.4, .5, 1) both; } .beam.right .arm { animation: tipR .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes tipL { from { transform: rotate(0); } to { transform: rotate(-4deg); } } @keyframes tipR { from { transform: rotate(0); } to { transform: rotate(4deg); } }
+.pans.left button:first-child, .pans.right button:last-child { animation: down .7s cubic-bezier(.3, 1.4, .5, 1) both; } .pans.left button:last-child, .pans.right button:first-child { animation: rise .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes down { from { transform: none; } to { transform: translateY(14px); } } @keyframes rise { from { transform: none; } to { transform: translateY(-14px); } }
+@media (hover: hover) { .pans button:enabled:hover { background: #f3d98a; } }
+.cloth { margin: auto; width: 100%; max-width: 420px; padding: 9px; background: #e8d6ae; border: 2px solid #24180f; outline: 2px dashed #b9493a; outline-offset: -7px; rotate: -1.5deg; } .cloth .blend { width: 100%; aspect-ratio: 3 / 2; border: 1px solid #24180f; }
+.leaf .levels { grid-template-columns: 1fr; width: 100%; } .leaf .parts { width: 100%; } .leaf .recipe { width: 100%; }
+#plate .leaf .level { background: #fffaf0; --card: #f7ecd2; }
+#plate .leaf .trail li { padding: 3px 12px; border: 2px solid var(--c); color: var(--c); background: #f7ecd2; font: 700 17px var(--water); } #plate .leaf .trail li:nth-child(odd) { rotate: -2deg; } #plate .leaf .trail li:nth-child(even) { rotate: 1.5deg; }
+.leaf .trip { background: none; border: 2px dashed #24180f59; } .leaf .trip { margin: auto 0; } .leaf .ends { width: 100%; } .leaf .ends svg { height: clamp(60px, 12vh, 96px); }
+/* The games on the map: their panel is a page from the same notebook, and the bar the same leather. */
+#app.side:not(.page) #bar, #app.side:not(.page) #toast { --paper: #24180f; --ink: #f7ecd2; --soft: #c9b595; --danger: #f0665b; color: var(--ink); background: #24180f; }
+#app#app:not(.page) :is(#plate, #results) { --paper: #f7ecd2; --ink: #24180f; --soft: #6d5a45; --line: #24180f33; --faint: #24180f14; --danger: #a8392b; color: #24180f; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  background: repeating-linear-gradient(transparent 0 31px, #2f6f7326 31px 32px) #f7ecd2; border-color: #24180f; }
+#app:not(.page) #plate h2 { font-family: var(--water); font-weight: 700; }
+@media (min-width: 701px) { #app#app:not(.page) #plate { border-right: 9px solid #7d2e28; } #app#app:not(.page) #results { border-left: 9px solid #7d2e28; } }
 @media (min-width: 1560px) { .thing.glass { display: block; } }
 @media (max-width: 1240px) { .thing { display: none; } }
 @media (max-width: 700px) {
@@ -652,6 +661,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
   .leaf { padding: 14px 18px 18px; }
   .leaf.left { border-right: 0; border-bottom: 2px solid #24180f; min-height: 214px; }
   #plate .pinned .flag { max-height: 21vh; }
+  .notebook.sheet .leaf { border: 0; min-height: 0; } .cloth { max-width: 250px; } .pans { gap: 12%; } .pans b { font-size: 17px; } .ticket b { font-size: 21px; } .ticket .main { padding: 12px 14px 2px; }
   .stamp { right: 10px; bottom: 10px; } .album { grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 6px 0 14px; }
   #plate .leaf h2 { font-size: 25px; margin-bottom: 4px; }
 }

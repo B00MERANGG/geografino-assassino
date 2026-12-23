@@ -54,6 +54,7 @@ function closeButton(onclick: () => void) {
 
 let toastTimer: ReturnType<typeof setTimeout>;
 function toast(text: string, ms = 1800) {
+  if (!text) { clearTimeout(toastTimer); $('toast').classList.remove('on'); return; }
   $('toast').textContent = text;
   $('toast').classList.add('on');
   clearTimeout(toastTimer);

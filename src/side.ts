@@ -4,7 +4,7 @@ import type { Hit, WorldMap } from './map';
 import { Matcher } from './match';
 import { geoPath } from 'd3-geo';
 import { blender } from './blend';
-import { desk, pinned, stamp } from './desk';
+import { beam, desk, pinned, stamp, ticket } from './desk';
 import { detective } from './detective';
 import { expedition } from './expedition';
 import { ghosts } from './ghosts';
@@ -179,10 +179,11 @@ function crossing(host: SideHost): Side {
   const [from, to] = routePair();
   const shortest = route(from.id, to.id)!;
   const need = shortest.length - 2, most = allowance(need);
+  const table = desk(plate);
   const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = [];
   let done: 'won' | 'lost' | undefined;
-  // About one unit per pixel, also on a phone, so that names stay readable and shapes don't shrink to dots.
-  const W = plate.clientWidth < 560 ? 350 : 660, H = W === 350 ? 290 : 310;
+  // About one unit per pixel, so that names stay readable and shapes don't shrink to dots.
+  const W = 350, H = plate.clientWidth < 700 ? 270 : 370;
   // The frame leaves room for the whole trip, so that it doesn't jump about.
   const projection = fitTo(shortest.map((id) => mainland(map, byId.get(id)!)), W, H, 30);
   /** Both ends up close, each as large as fits, however far apart or small they are. */
@@ -225,20 +226,19 @@ function crossing(host: SideHost): Side {
   }
   function draw() {
     const way = done === 'won' ? route(from.id, to.id, has)! : shortest;
-    plate.replaceChildren(
+    table.open([el('p', { className: 'step', textContent: 'The trail' }), picture()], [
       el('h2', {}, `${from.name} to ${to.name}`),
       el('p', { textContent: done === 'won' ? (named.length === need ? 'The shortest way there is. Well travelled.' : `You got there with ${named.length}. The shortest way needs ${need}.`)
         : done ? 'You didn’t make it. This was one of the shortest ways:'
           : `Which countries would you cross by land? Name them in any order. It can be done in ${need}; you have ${plural(most - named.length, 'guess', 'guesses')} left.` }),
       ends,
-      picture(),
       done ? el('ol', { className: 'way' }, ...way.map((id) => el('li', { textContent: byId.get(id)!.name })))
         : el('ul', { className: 'trail' }, ...named.map((n) => {
           const li = el('li', { textContent: n.c.name, title: { on: 'On a shortest way', near: 'A detour', off: 'Far off the way' }[n.fit] });
           li.style.setProperty('--c', FITS[n.fit]);
           return li;
         })),
-      ...(done ? [] : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })]));
+      ...(done ? [] : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })])], false);
     host.refresh();
   }
   draw();
@@ -280,11 +280,13 @@ export function readFlag(text: string, host: SideHost): Country | Land | undefin
   return id ? placeById.get(id) : undefined;
 }
 
-function outlineOf(map: WorldMap, c: Country) {
-  const box = el('div', { className: 'outline' });
-  box.append(svg('svg', { viewBox: '0 0 300 220', role: 'img', 'aria-label': 'Outline of a country' }, svg('path', { d: silhouette(map, c, 300, 220) })));
-  return box;
+/** A country cut out of coloured paper. */
+function cutout(map: WorldMap, c: Country, colour: string) {
+  const d = silhouette(map, c, 300, 220, 12);
+  return svg('svg', { viewBox: '0 0 306 226', class: 'cutout', role: 'img', 'aria-label': 'Outline of a country' },
+    svg('path', { d, class: 'under', transform: 'translate(5 6)' }), svg('path', { d, style: `fill:${colour}` }));
 }
+const PAPERS = ['#c9685a', '#2f6f73', '#c89b4a', '#5d7d4a', '#8a5a86'];
 
 function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const { map, plate, region } = host;
@@ -296,25 +298,20 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const marks: boolean[] = [];
   let tries = 0, shown = false;
   let tried: string[] = []; // wrong guesses for this question; the same one only counts once
+  let wrong: string[] = []; // and how they are written on the page
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const table = kind === 'flags' ? desk(plate) : undefined;
+  const table = desk(plate);
   let onPage = -1; // the question the notebook is open at
   const right = () => marks.filter(Boolean).length;
   const over = () => marks.length >= list.length && !shown;
   const current = () => list[marks.length - (shown ? 1 : 0)];
 
-  function steps() {
-    return el('ol', { className: 'steps' }, ...list.map((c, i) => {
-      const li = el('li', { title: i < marks.length ? c.name : '' });
-      li.className = i < marks.length ? (marks[i] ? 'yes' : 'no') : '';
-      return li;
-    }));
-  }
-  /** The flags met so far, stuck in the notebook, and room for the ones to come. */
+  const thumb = (c: Country | Land, i: number) => (kind === 'outline' ? cutout(map, c as Country, PAPERS[i % PAPERS.length]) : flagImage(c));
+  /** What was met so far, stuck in the notebook, and room for the ones to come. */
   const album = () => el('ol', { className: 'album' }, ...list.map((c, i) => {
     const seen = i < marks.length;
     const li = el('li', { title: seen ? `${c.name}: ${marks[i] ? 'right' : 'missed'}` : '', className: seen ? (marks[i] ? 'yes' : 'no') : '' });
-    if (seen) li.append(flagImage(c, `${c.name}, ${marks[i] ? 'right' : 'missed'}`));
+    if (seen) li.append(thumb(c, i), el('span', { className: 'sr', textContent: li.title }));
     return li;
   }));
   function next() {
@@ -322,26 +319,18 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     shown = false;
     tries = 0;
     tried = [];
+    wrong = [];
     host.toast('', 0);
     host.clearInput();
     if (over()) {
       const best = finishRound(key, right());
-      if (table) {
-        table.open([
-          el('p', { className: 'step', textContent: 'Flags you have seen' }),
+      table.open([
+          el('p', { className: 'step', textContent: { flags: 'Flags you have seen', capitals: 'Capitals you have been to', outline: 'Shapes you know' }[kind] }),
           el('div', { className: 'big' }, String(right()), el('small', { textContent: ` of ${list.length}` })),
           el('p', { textContent: right() === list.length ? 'Every single one. Nothing left to learn here.' : `Your best is ${best}.` }),
-          el('div', { className: 'stamps' }, ...list.flatMap((c, i) => (marks[i] ? [stamp(i, c.name, `No. ${i + 1}`)] : []))),
+          el('div', { className: 'stamps' }, ...list.flatMap((c, i) => (marks[i] ? [stamp(i, kind === 'capitals' ? capitalOf(c).split(' / ')[0] : c.name, `No. ${i + 1}`)] : []))),
         ], [el('ul', { className: 'met' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'no' },
-          flagImage(c), el('b', { textContent: c.name }), el('em', { textContent: marks[i] ? 'right' : 'missed' }))))], true);
-        host.refresh();
-        return;
-      }
-      plate.replaceChildren(
-        el('div', { className: 'big' }, String(right()), el('small', { textContent: ` / ${list.length}` })),
-        el('p', { textContent: `Best: ${best}` }), steps(),
-        el('ul', { className: 'guesses' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'wrong' },
-          el('span', { textContent: c.name }), el('em', { textContent: kind === 'capitals' ? capitalOf(c) : marks[i] ? 'right' : 'missed' })))));
+          thumb(c, i), el('b', {}, c.name, ...(kind === 'capitals' ? [el('small', { textContent: capitalOf(c) })] : [])), el('em', { textContent: marks[i] ? 'right' : 'missed' }))))], true);
       host.refresh();
       return;
     }
@@ -351,25 +340,16 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     const c = current();
     const title = shown ? (kind === 'capitals' ? capitalOf(c) : c.name)
       : kind === 'capitals' ? `What is the capital of ${c.name}?` : kind === 'flags' ? 'Whose flag is this?' : 'Which country is this?';
-    if (table) {
-      const n = marks.length - (shown ? 1 : 0), good = marks[n];
-      const about = 'what' in c ? c.what : `Capital: ${c.capital}`;
-      const page = pinned(flagImage(c, shown ? `Flag of ${c.name}` : 'A flag'));
-      table.open([el('p', { className: 'step', textContent: `Flag ${n + 1} of ${list.length}` }), page, ...(shown ? [stamp(n, c.name, `No. ${n + 1}`, good)] : [])],
-        [el('h2', { textContent: title }), el('p', { textContent: shown ? about : `${plural(TRIES - tries, 'try', 'tries')} left` }),
-          ...(tried.length && !shown ? [el('p', { className: 'crossed' }, ...tried.map((id) => el('s', { textContent: placeById.get(id)?.name ?? '' })))] : []),
-          album(), shown ? button('Next flag', next) : button('Show answer', () => settle(false), 'plain')], n !== onPage);
-      onPage = n;
-      host.refresh();
-      return;
-    }
-    plate.replaceChildren(
-      el('p', { className: 'step', textContent: `${marks.length + (shown ? 0 : 1)} of ${list.length}` }),
-      ...(kind === 'flags' ? [flagImage(c, shown ? `Flag of ${c.name}` : 'A flag')] : kind === 'outline' ? [outlineOf(map, c as Country)] : []),
-      el('h2', { textContent: title }),
-      el('p', { textContent: shown ? (kind === 'capitals' ? c.name : 'what' in c ? c.what : `Capital: ${c.capital}`) : `${plural(TRIES - tries, 'try', 'tries')} left` }),
-      steps(),
-      shown ? button('Next', next) : button('Show answer', () => settle(false), 'plain'));
+    const n = marks.length - (shown ? 1 : 0), good = marks[n];
+    const about = kind === 'capitals' ? `Capital of ${c.name}` : 'what' in c ? c.what : `Capital: ${c.capital}`;
+    const object = kind === 'capitals' ? ticket(c.name, shown ? capitalOf(c) : '', `${n + 1}`)
+      : pinned(kind === 'flags' ? flagImage(c, shown ? `Flag of ${c.name}` : 'A flag') : cutout(map, c as Country, PAPERS[n % PAPERS.length]), kind === 'outline' ? 'bare' : '');
+    table.open([el('p', { className: 'step', textContent: `${{ flags: 'Flag', capitals: 'Ticket', outline: 'Shape' }[kind]} ${n + 1} of ${list.length}` }), object,
+      ...(shown ? [stamp(n, kind === 'capitals' ? capitalOf(c).split(' / ')[0] : c.name, `No. ${n + 1}`, good)] : [])],
+    [el('h2', { textContent: title }), el('p', { textContent: shown ? about : `${plural(TRIES - tries, 'try', 'tries')} left` }),
+      ...(wrong.length && !shown ? [el('p', { className: 'crossed' }, ...wrong.map((t) => el('s', { textContent: t })))] : []),
+      album(), shown ? button({ flags: 'Next flag', capitals: 'Next ticket', outline: 'Next shape' }[kind], next) : button('Show answer', () => settle(false), 'plain')], n !== onPage);
+    onPage = n;
     host.refresh();
   }
   function settle(good: boolean) {
@@ -413,6 +393,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       host.clearInput();
       if (tried.includes(guessed)) return host.toast('You tried that one');
       tried.push(guessed);
+      wrong.push(kind === 'capitals' ? text.trim() : placeById.get(guessed)?.name ?? byId.get(guessed)!.name);
       host.toast(remark);
       if (++tries >= TRIES) settle(false); else draw();
     },
@@ -423,28 +404,37 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
 // ---- Bigger or smaller -------------------------------------------------------------------
 
 function bigger(host: SideHost): Side {
-  const { plate } = host;
+  const { map, plate } = host;
+  const table = desk(plate, true);
   let streak = 0, over = false, busy = false;
   let pair = sizePair(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const area = (c: Country) => `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`;
+  /** Both countries at one scale: the larger one fills its box. */
+  function toScale(c: Country) {
+    const shapes = pair.map((q) => mainland(map, q)), k = Math.min(...shapes.map((q) => fitTo([q], 220, 150, 6).scale()));
+    const i = pair.indexOf(c), p = fitTo([shapes[i]], 220, 150, 6).scale(k).translate([0, 0]), [[x0, y0], [x1, y1]] = geoPath(p).bounds(shapes[i]);
+    return svg('svg', { viewBox: '0 0 220 150', class: 'cutout', 'aria-hidden': 'true' }, svg('path', { d: pathOf(p.translate([110 - (x0 + x1) / 2, 75 - (y0 + y1) / 2]), shapes[i]), style: `fill:${i ? '#2f6f73' : '#c9685a'}` }));
+  }
   function show() {
     busy = false;
     draw();
   }
   function draw(chosen?: Country) {
     const large = pair[0].km2 > pair[1].km2 ? pair[0] : pair[1];
-    plate.replaceChildren(
+    const ready = pair.every((c) => map.polysOf(c.id).length);
+    table.open([
       el('p', { className: 'step', textContent: `Best streak: ${store.record('size') ?? 0}` }),
-      el('h2', { textContent: over ? `${large.name} is larger` : 'Which one is larger?' }),
-      el('div', { className: 'pair' }, ...pair.map((c) => {
-        const b = el('button', { type: 'button', disabled: !!chosen, onclick: () => choose(c) }, flagImage(c),
+      el('h2', { textContent: over || chosen ? `${large.name} is larger` : 'Which one is larger?' }),
+      beam(!chosen ? '' : large === pair[0] ? 'left' : 'right'),
+      el('div', { className: `pans ${!chosen ? '' : large === pair[0] ? 'left' : 'right'}` }, ...pair.map((c) => {
+        const b = el('button', { type: 'button', disabled: !!chosen, onclick: () => choose(c) }, chosen && ready ? toScale(c) : flagImage(c),
           el('b', { textContent: c.name }), el('span', { textContent: chosen ? area(c) : ' ' }));
         b.classList.toggle('yes', !!chosen && c === large);
         b.classList.toggle('no', chosen === c && c !== large);
         return b;
       })),
-      el('p', { textContent: over ? `Your streak was ${streak}.` : 'By area, lakes included.' }));
+      el('p', { textContent: over ? `Your streak was ${streak}.` : chosen ? 'Both drawn at the same scale.' : 'By area, lakes included.' })], [], !chosen);
     host.refresh();
   }
   function choose(c: Country) {
