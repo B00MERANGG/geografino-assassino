@@ -2,6 +2,7 @@
 import long from './data/landmarks.json';
 import { batch1 } from './batch-1';
 import { typos } from './match';
+import { soundsLike } from './alike';
 import { normalize } from './normalize';
 import { pick, seeded, shuffle, type Random } from './random';
 import { ask } from './wording';
@@ -243,7 +244,7 @@ export function isName(text: string): boolean {
   everything ??= new Set([...prompts.flatMap((p) => p.answers.flatMap((a) => a.keys)), ...countries.flatMap((c) => [...c.keys, ...c.capitalKeys])]);
   return everything.has(normalize(text)) || everything.has(plain(text));
 }
-/** The answer that `text` misspells: one slip in five letters or more, two in nine or more. Never when it could be
+/** The answer that `text` misspells: one slip in five letters or more, two in nine or more, or spelled by ear. Never when it could be
  * two answers, or when it is the right name of something else ("Niger" is not a slip for "Nigeria"). */
 export function forgive(answers: Reply[], text: string): Reply | undefined {
   if (isName(text)) return undefined;
@@ -258,7 +259,10 @@ export function forgive(answers: Reply[], text: string): Reply | undefined {
     }
     if (n < best) { best = n; found = [a]; } else if (n === best && n < 3) found.push(a);
   }
-  return found.length === 1 ? found[0] : undefined;
+  if (found.length) return found.length === 1 ? found[0] : undefined;
+  const names = answers.flatMap((a) => a.keys.map((k) => [k, a.id] as const));
+  const heard = tries.map((t) => soundsLike(t, names)).find(Boolean);
+  return answers.find((a) => a.id === heard);
 }
 
 export const STOPS = 7;

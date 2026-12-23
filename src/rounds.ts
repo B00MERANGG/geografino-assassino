@@ -1,4 +1,5 @@
 // Rules of the smaller games. No DOM, no map.
+import { soundsLike } from './alike';
 import { withinOneTypo } from './match';
 import { normalize } from './normalize';
 import { pick, type Random } from './random';
@@ -73,9 +74,18 @@ export function routePair(random: Random = Math.random): [Country, Country] {
 /** Disputed, or without an official capital: not a question with one right answer. */
 export const NO_CAPITAL = new Set(['NRU']);
 
+const allCapitals = countries.flatMap((c) => c.capitalKeys.map((k) => [k, c.id] as const));
+const capitalNames = new Set(allCapitals.map(([k]) => k));
+let lastHeard = { key: '', id: undefined as string | undefined };
+/** Exactly, with one slip, or spelled by ear when no other capital sounds like that. */
 export function isCapital(c: Country, text: string): boolean {
   const key = normalize(text);
-  return !!key && c.capitalKeys.some((k) => k === key || (k.length >= 4 && key.length >= 4 && withinOneTypo(k, key)));
+  if (!key) return false;
+  if (c.capitalKeys.includes(key)) return true;
+  if (capitalNames.has(key)) return false; // Rome is no slip for Lomé
+  if (c.capitalKeys.some((k) => k.length >= 4 && key.length >= 4 && withinOneTypo(k, key))) return true;
+  if (lastHeard.key !== key) lastHeard = { key, id: allCapitals.some(([k]) => k.length >= 4 && key.length >= 4 && withinOneTypo(k, key)) ? undefined : soundsLike(key, allCapitals) };
+  return lastHeard.id === c.id;
 }
 
 /** Two countries whose sizes differ enough to be a fair question, closer together as the streak grows. */

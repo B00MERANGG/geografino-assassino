@@ -1,3 +1,4 @@
+import { soundsLike } from './alike';
 import { normalize } from './normalize';
 
 export interface Answer { id: string; keys: string[] }
@@ -56,7 +57,7 @@ export class Matcher {
     return { type: 'hit', id, wait };
   }
 
-  /** The only country within one typo of the text, if there is exactly one. */
+  /** The only country within one typo of the text, or else the only one that sounds like it. */
   fuzzy(text: string): string | undefined {
     const key = normalize(text);
     if (key.length < TYPO_MIN_LENGTH) return undefined;
@@ -64,7 +65,8 @@ export class Matcher {
     for (const [k, id] of this.entries) {
       if (k.length >= TYPO_MIN_LENGTH && withinOneTypo(key, k)) ids.add(id);
     }
-    return ids.size === 1 ? [...ids][0] : undefined;
+    if (ids.size) return ids.size === 1 ? [...ids][0] : undefined;
+    return soundsLike(key, this.entries);
   }
 
   /** How `text` relates to the known answers: a full one, the start of one, or neither. */

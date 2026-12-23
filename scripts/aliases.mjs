@@ -115,6 +115,15 @@ export const areas = { SRB: 77612, PSE: 26990 }; // without Kosovo, which has it
 /** Through French Guiana; and round the whole of Palestine. */
 export const moreBorders = { PSE: ['LBN', 'SYR'], LBN: ['PSE'], SYR: ['PSE'], FRA: ['BRA', 'SUR'], BRA: ['FRA'], SUR: ['FRA'] };
 
+/** What the capitals are called at home, and older names still in use. */
+export const localCapitals = {
+  DZA: 'Al Jazair|El Djazair|الجزائر', SYR: 'Dimashq|Ash Sham|دمشق|الشام', LBY: 'Tarabulus|Trablus|طرابلس', QAT: 'Ad Dawhah|Dawha|الدوحة', KWT: 'Al Kuwait|مدينة الكويت|الكويت', EGY: 'Al Qahirah|القاهرة',
+  TUN: 'تونس', MAR: 'Ar Ribat|الرباط', MRT: 'Nuwakshut|نواكشوط', SDN: 'Al Khartum|الخرطوم', SAU: 'Ar Riyad|الرياض', JOR: 'عمان|عمّان', LBN: 'Bayrut|بيروت', IRQ: 'بغداد', ARE: 'Abu Zabi|أبوظبي|أبو ظبي', OMN: 'Masqat|مسقط', YEM: 'صنعاء', BHR: 'Al Manamah|المنامة',
+  DJI: 'جيبوتي', SOM: 'Muqdisho|Xamar|مقديشو', PSE: 'Al Quds|القدس|رام الله', COM: 'موروني', TCD: 'انجمينا|نجامينا', ERI: 'أسمرة', IRN: 'طهران', AFG: 'كابل|كابول',
+  MDA: 'Kishinev', GEO: 'Tiflis', LAO: 'Viangchan', AUT: 'Wien', GRC: 'Athina', HRV: 'Agram', DNK: 'Kobenhavn', CZE: 'Praha', POL: 'Warszawa', ROU: 'Bucuresti', RUS: 'Moskva', SRB: 'Beograd', PRT: 'Lisboa', BEL: 'Bruxelles|Brussel', FIN: 'Helsingfors', ITA: 'Roma', CHE: 'Berne',
+  UKR: 'Kiev', KAZ: 'Nur-Sultan|Akmola', UZB: 'Toshkent', TKM: 'Ashkhabad', IND: 'Dilli', NPL: 'Kathmandu', VNM: 'Ha Noi', THA: 'Krung Thep', MNG: 'Ulan Bator', KOR: 'Soul', CUB: 'La Habana', MEX: 'Ciudad de Mexico', CYP: 'Lefkosia|Lefkosa', MLT: 'Il-Belt', ALB: 'Tirane', MKD: 'Skopje|Uskub', BGR: 'Sofiya', TON: 'Nukualofa', MDG: 'Tananarive',
+};
+
 /** Other accepted spellings of capitals, mostly French. */
 export const capitalAliases = {
   AFG: ['Kaboul'], ARE: ['Abou Dabi', 'Abou Dhabi'], ARM: ['Erevan'], AUT: ['Vienne'], AZE: ['Bakou'], BEL: ['Bruxelles'],

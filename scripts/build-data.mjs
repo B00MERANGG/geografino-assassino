@@ -6,7 +6,7 @@ import { feature, mergeArcs, quantize } from 'topojson-client';
 import * as simp from 'topojson-simplify';
 import { geoArea, geoContains, geoDistance } from 'd3-geo';
 import { normalize } from '../src/normalize.ts';
-import { aliases, areas, capitals, capitalAliases, languages, moreBorders } from './aliases.mjs';
+import { aliases, areas, capitals, capitalAliases, languages, localCapitals, moreBorders } from './aliases.mjs';
 
 /**
  * How to show Crimea, which the source map draws as part of Russia:
@@ -223,7 +223,7 @@ function anchorOf(code) {
 const inQuiz = new Map(quiz.map((c) => [c.cca3, c]));
 // Land neighbours, both ways round (the source lists India as a neighbour of Sri Lanka, but not the reverse).
 const bordersOf = (c) => [...c.borders.filter((b) => inQuiz.get(b)?.borders.includes(c.cca3)), ...(moreBorders[c.cca3] ?? [])];
-const capitalKeys = (c, names) => [...new Set([...names, ...(capitalAliases[c.cca3] ?? [])].map(normalize))];
+const capitalKeys = (c, names) => [...new Set([...names, ...(capitalAliases[c.cca3] ?? []), ...(localCapitals[c.cca3]?.split('|') ?? [])].map(normalize))];
 mkdirSync(new URL('../public/flags/', import.meta.url), { recursive: true });
 
 const out = quiz.map((c) => {
