@@ -189,6 +189,8 @@ export function expedition(host: SideHost): Side {
   }
 
   // ---- Play ----
+  /** The keyboard of a phone was open for the last answer, so it opens again for the next one. */
+  let typing = false;
   const focus = () => { if (!matchMedia('(pointer: coarse)').matches) (answered || over() ? card.querySelector<HTMLElement>('.go') : box)?.focus({ preventScroll: true }); };
   const dot = (km: number) => { const i = el('i'); i.style.background = rank(km).colour; return i; };
   function drawPips() {
@@ -219,6 +221,7 @@ export function expedition(host: SideHost): Side {
     showClock();
     host.refresh();
     focus();
+    if (typing) box.focus({ preventScroll: true });
   }
   function wrong(text: string) {
     play('bad');
@@ -231,7 +234,7 @@ export function expedition(host: SideHost): Side {
   function didYouMean(text: string, a: Reply) {
     offer = { text, id: a.id };
     const yes = el('button', { type: 'button', className: 'offer', textContent: `Did you mean ${a.name}?`, onclick: () => { if (offer && !answered && !over()) settle(offer.id); } });
-    say.replaceChildren(yes, el('span', { textContent: 'Enter for yes, or keep typing' }));
+    say.replaceChildren(yes, el('span', { textContent: `${matchMedia('(pointer: coarse)').matches ? 'Go' : 'Enter'} for yes, or keep typing` }));
     box.focus({ preventScroll: true });
   }
   /** Nothing counts until Enter or the button. Anything that isn't accepted can be tried again while there is time. */
@@ -293,6 +296,7 @@ export function expedition(host: SideHost): Side {
     results.push({ id, km: got, ms: STOP_MS - left });
     store.saveTrip({ day, results });
     answered = true;
+    typing = document.activeElement === box;
     box.blur();
     root.dataset.stage = 'told';
     const r = rank(got), best = p.answers[p.answers.length - 1];
@@ -348,7 +352,7 @@ export function expedition(host: SideHost): Side {
     card.replaceChildren(el('p', { className: 'step', textContent: 'That’s today’s trip. A new one tomorrow.' }),
       el('div', { className: 'arrival' }, el('h2', { className: 'sum' }, far(sum), el('small', { textContent: ` / ${far(FARTHEST)}` })), seal),
       facts,
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), copyButton(text)),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), el('button', { type: 'button', className: 'text', textContent: 'My stats', onclick: () => host.stats() }), copyButton(text)),
       el('ol', { className: 'log' }, ...results.map((r, i) =>
         el('li', {}, stopOf(list[i], r)))));
     host.refresh();

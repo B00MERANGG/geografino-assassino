@@ -1,10 +1,14 @@
 // One stopwatch for whichever small game is open, and the book in which every finished round is written.
+import { today } from './rounds';
 import { store } from './storage';
 
+/** The day whose round is being played, or nothing for practice. */
+let dayPlayed: string | undefined;
 let since = 0, banked = 0, running = false, written = false;
 export const watch = {
   /** `from`: time that was already played. `done`: the round was finished and written down before, and is only shown again. */
   start(from = 0, done = false) { banked = from; since = done ? 0 : Date.now(); running = !done; written = done; },
+  ofTheDay(day?: string) { dayPlayed = day; },
   /** The clock stands still while the menu is open. */
   hold(on: boolean) {
     if (on && since) { banked += Date.now() - since; since = 0; } else if (!on && running && !since) since = Date.now();
@@ -23,7 +27,11 @@ export function finishRound(key: string, value?: number, { lower = false, ms, da
   if (written) { verdict = ''; return store.record(key); }
   const took = ms ?? watch.ms(), old = store.record(key), before = store.log(key);
   const same = value !== undefined && old === value, first = old === undefined;
-  if (!day || before?.day !== day) store.write(key, { value, ms: took, lower });
+  if (!day || before?.day !== day) {
+    store.write(key, { value, ms: took, lower });
+    const d = day ?? dayPlayed;
+    store.keepRound(key.split(/[|-]/)[0], { d: d ?? today(), v: value, ms: took, ...(d ? {} : { p: 1 as const }) });
+  }
   const best = value === undefined ? old : store.bump(key, value, lower);
   const fastest = same && (before?.bestMs === undefined || took < before.bestMs);
   verdict = value === undefined ? '' : first ? 'First one done' : !same && best === value ? 'New best' : fastest ? 'Your fastest yet' : same ? 'As good as your best' : `Best: ${old!.toLocaleString('en')}`;

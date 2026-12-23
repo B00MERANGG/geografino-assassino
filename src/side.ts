@@ -34,6 +34,7 @@ export interface SideHost {
   /** Open the front page. */
   menu(): void;
   passport(): void;
+  stats(): void;
   /** Where the questions come from: the day, or chance. */
   draw: Draw;
   /** What `state()` said when this round of the day was left. */

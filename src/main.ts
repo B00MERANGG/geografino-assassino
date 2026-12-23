@@ -16,6 +16,7 @@ import { SOLVED } from './detective';
 import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
 import { fillPassport } from './passport';
+import { fillStats } from './stats';
 import { play, soundSwitch } from './sound';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
@@ -161,7 +162,7 @@ $('plate').addEventListener('click', (e) => {
 });
 // Start typing anywhere.
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || menu.open || confirmBox.open || passport.open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || menu.open || confirmBox.open || passport.open || stats.open) return;
   if (e.key === 'Escape') { closeCard(); return; }
   if (side && e.key.length === 1 && e.key !== ' ' && !input.hidden && document.activeElement !== input) { input.focus({ preventScroll: true }); return; }
   if (side) return;
@@ -279,6 +280,7 @@ function finish(gaveUp = false) {
   if (confirmBox.open) confirmBox.close();
   const record = !game.practice && store.offerBest(game.mode, game.region, { found: game.found.size, total: game.total, ms: game.elapsed, wrong: game.wrong });
   if (!game.practice) store.write(`${game.mode}|${game.region}`, { value: game.found.size, ms: game.elapsed, wrong: game.wrong });
+  if (!game.practice) store.keepRound(game.mode, { d: today(), v: game.found.size, of: game.total, ms: game.elapsed });
   save();
   for (const c of game.missed()) map.mark(c.id, 'missed');
   refresh();
@@ -383,7 +385,9 @@ function refreshSide(s: Side) {
   $('scoreTotal').textContent = v.of;
   input.hidden = v.ask === undefined;
   input.disabled = false;
-  if (v.ask) { input.placeholder = v.ask; input.setAttribute('aria-label', v.ask); }
+  // The key in question is called Go on a phone.
+  if (v.ask) { const ask = touchFirst.matches ? v.ask.replace('Enter', 'Go') : v.ask; input.placeholder = ask; input.setAttribute('aria-label', ask); }
+  app.classList.toggle('idle', v.ask === undefined && !v.over);
   $('prompt').hidden = $('pause').hidden = $('paused').hidden = $('showResults').hidden = true;
   $('after').hidden = !v.over;
   $('giveUp').hidden = !v.canGiveUp;
@@ -493,7 +497,7 @@ function openSide(kind: RoundKind, ofTheDay = false) {
   app.classList.add('side');
   app.classList.toggle('page', !onMap(kind));
   app.classList.toggle('trekking', kind === 'soundings');
-  $('plate').dataset.kind = kind;
+  $('plate').dataset.kind = app.dataset.kind = kind;
   const day = today(), saved = ofTheDay ? store.daily(kind, day) : undefined;
   daily = ofTheDay ? { kind, day, said: saved?.said } : undefined;
   const host = {
@@ -502,12 +506,14 @@ function openSide(kind: RoundKind, ofTheDay = false) {
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
     passport: () => showPassport(),
+    stats: () => showStats(kind),
   };
   side = undefined;
   input.value = '';
   // A game draws itself while it starts, before there is anything to refresh.
   let ready = false;
   watch.start(saved?.ms, saved?.over);
+  watch.ofTheDay(daily?.day);
   const quiet = { ...host, refresh() { if (ready) refresh(); } };
   let s: Side;
   try { s = startSide(kind, quiet); } catch (e) {
@@ -531,7 +537,7 @@ function ending(squares: string, said: string): HTMLElement[] {
   const name = GAMES.find((g) => g.id === daily!.kind)!.name;
   const text = [`Geografino Assassino, ${name}, ${daily.day}`, `${said}, ${clock(watch.ms())}`, squares].filter(Boolean).join('\n');
   return [el('div', { className: 'ending' }, ...(squares ? [el('p', { className: 'squares', textContent: squares })] : []),
-    el('p', { textContent: 'That was today’s round. A new one tomorrow.' }), copyButton(text, 'solid'))];
+    el('p', { textContent: 'That was today’s round. A new one tomorrow.' }), copyButton(text, 'solid'), el('button', { type: 'button', className: 'plain', textContent: 'My stats', onclick: () => showStats(daily?.kind) }))];
 }
 
 /** So that reloading the page comes back to the same game. */
@@ -554,7 +560,7 @@ function closeSide() {
   input.value = '';
   $('plate').hidden = true;
   $('plate').replaceChildren();
-  app.classList.remove('side', 'page', 'trekking');
+  app.classList.remove('side', 'page', 'trekking', 'idle');
   if (game) load(game);
 }
 
@@ -705,6 +711,13 @@ function showPassport() {
   passport.showModal();
 }
 $('openPassport').onclick = showPassport;
+const stats = $<HTMLDialogElement>('stats');
+function showStats(id: GameId = settings.mode) {
+  fillStats(stats, id === 'explore' ? 'soundings' : id, (g) => { if (!menu.open) openMenu(); board.aim(g); board.focus(); });
+  stats.showModal();
+}
+$('openStats').onclick = () => showStats();
+stats.addEventListener('click', (e) => { if (e.target === stats) stats.close(); });
 passport.addEventListener('click', (e) => { if (e.target === passport) passport.close(); }); // beside the pages
 $('again').onclick = () => { if (side) openSide(side.kind); else openMenu(); };
 $('showResults').onclick = () => showResults();
@@ -761,6 +774,7 @@ $('theme').onclick = () => {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
 applyTheme();
+store.keepOldRounds(STOPS);
 const saved = store.game();
 load(saved ? new Game(saved) : Game.fresh(bigMode(), settings.region));
 showProjection();
@@ -772,6 +786,10 @@ else if (reopen) openSide(...reopen);
 else if (!saved || (game!.status !== 'over' && !game!.found.size)) openMenu();
 else if (game!.status === 'over') showResults();
 
+// Tapping a button of a game takes the cursor out of the answer, and with it the keyboard of a phone.
+$('plate').addEventListener('mousedown', (e) => {
+  if (touchFirst.matches && document.activeElement instanceof HTMLInputElement && (e.target as Element).closest('button')) e.preventDefault();
+});
 window.addEventListener('resize', layout);
 window.visualViewport?.addEventListener('resize', layout);
 new ResizeObserver(layout).observe($('bar'));

@@ -10,6 +10,10 @@ export interface DailyRound { day: string; state: unknown; ms: number; over: boo
 export interface Best { found: number; total: number; ms: number; /** Mistakes; unknown for scores from before these were counted. */ wrong?: number }
 /** Everything that is remembered about one game in one region. */
 export interface Log { rounds: number; ms: number; /** The latest round. */ day: string; last?: number; lastMs: number; lastWrong?: number; /** The best round that was timed. */ best?: number; bestMs?: number }
+/** One finished round, for the stats. `v` is missing when it was given up, `of` is there when rounds differ in size, `p` marks practice. */
+export interface Round { d: string; ms: number; v?: number; of?: number; p?: 1 }
+/** So much practice is remembered for each game; rounds of the day are all kept. */
+const PRACTICE = 300;
 const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Is `b` a better score than `a`: more countries, then fewer mistakes, then less time. */
 export const beats = (b: Best, a: Best) => b.found !== a.found ? b.found > a.found
@@ -74,6 +78,24 @@ export const store = {
   saveName: (n: string) => write('name', n || undefined),
   log: (key: string): Log | undefined => read<Record<string, Log>>('log')?.[key],
   logs: (): Record<string, Log> => read<Record<string, Log>>('log') ?? {},
+  rounds: (kind: string): Round[] => read<Record<string, Round[]>>('rounds')?.[kind] ?? [],
+  /** Keep a finished round. There is only one round of the day a day. */
+  keepRound(kind: string, r: Round) {
+    let all = [...this.rounds(kind).filter((x) => r.p || x.p || x.d !== r.d), r];
+    const extra = all.filter((x) => x.p).length - PRACTICE;
+    if (extra > 0) { let n = 0; all = all.filter((x) => !x.p || ++n > extra); }
+    write('rounds', { ...read<Record<string, Round[]>>('rounds'), [kind]: all });
+  },
+  /** Rounds of the day from before they were counted, as far as they are still known. */
+  keepOldRounds(stops: number) {
+    if (read('rounds')) return;
+    const t = this.trip();
+    if (t && t.results.length >= stops) this.keepRound('soundings', { d: t.day, v: t.results.reduce((n, r) => n + r.km, 0), ms: t.results.reduce((n, r) => n + (r.ms ?? 0), 0) });
+    for (const [kind, r] of Object.entries(read<Record<string, DailyRound>>('daily') ?? {})) {
+      const v = r.over && /^([\d,]+) (?:\/|guess)/.exec(r.said ?? '')?.[1];
+      if (v) this.keepRound(kind, { d: r.day, v: Number(v.replaceAll(',', '')), ms: r.ms });
+    }
+  },
   write(key: string, r: { value?: number; ms: number; lower?: boolean; wrong?: number }) {
     const old = this.log(key), log: Log = { ...old, rounds: (old?.rounds ?? 0) + 1, ms: (old?.ms ?? 0) + r.ms, day: dayOf(), last: r.value, lastMs: r.ms, lastWrong: r.wrong };
     if (r.value !== undefined) {

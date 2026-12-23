@@ -520,6 +520,9 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
   #plate .flag { height: 104px; margin: 2px 0 10px; }
   #plate .big { font-size: 56px; }
   .side #controls { bottom: auto; top: calc(var(--bar) + 12px); }
+  .idle { --bar: 48px; } .idle #middle { display: none; } /* nothing to type and nothing to say: one row is enough */
+  #actions button { min-width: 40px; height: 44px; }
+  #plate .plain { height: 44px; } #plate .guesses button { min-height: 42px; }
   #regionChoice label { height: 40px; }
 }
 @media (max-width: 560px) {
@@ -540,6 +543,20 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .cramped.side #controls, .cramped #plate .step { display: none; }
 .cramped #plate { max-height: 52%; }
 .cramped #plate .flag { height: 72px; }
+/* The games without a map get all of the room, with the question and its picture together in sight. */
+.cramped.page #plate { max-height: none; }
+.cramped .desktop { padding: 10px 12px; }
+.cramped .leaf { padding: 8px 14px 10px; } .cramped .leaf.left { min-height: 0; }
+.cramped .leaf .album { display: none; }
+.cramped .pinned { padding: 7px; }
+.cramped #plate .pinned .flag { min-height: 0; max-height: 96px; } .cramped #plate .cutout { max-height: 104px; }
+.cramped #plate .leaf h2 { font-size: 20px; } .cramped #plate .leaf p { margin-bottom: 4px; font-size: 15px; }
+.cramped .ticket { rotate: none; } .cramped .ticket .main { padding: 8px 12px 0; } .cramped #plate .ticket p { margin-bottom: 7px; } .cramped .ticket b { font-size: 18px; }
+.cramped .cloth { max-width: 132px; padding: 7px; } .cramped #plate .parts { margin-bottom: 4px; } .cramped .parts b { aspect-ratio: 5 / 2; }
+.cramped[data-kind=blend] #plate .leaf h2 { display: none; }
+.cramped .leaf .trip { margin: 0; max-height: 158px; } .cramped[data-kind=route] #plate .leaf.right :is(h2, h2 + p, .ends) { display: none; } .cramped #plate .leaf .trail li { font-size: 15px; }
+.cramped .leaf .seal { right: 4px; bottom: 4px; padding: 5px 12px; } .cramped .leaf .seal:is(.s1, .s3) { padding: 9px 18px; } .cramped .leaf .seal b { font-size: calc(19px * var(--size)); }
+.cramped.trekking .question { top: 62px; padding: 12px 18px; max-height: calc(100% - 150px); } .cramped.trekking[data-kind] .trek[data-stage=ask] .question h2 + p { display: none; }
 #slips { margin-left: 10px; color: var(--danger); }
 #verdict { font: italic 17px var(--water); white-space: nowrap; } #verdict:empty { display: none; }
 /* ---- The passport ---- */
@@ -547,10 +564,10 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 #openPassport svg { width: 62px; height: auto; rotate: 5deg; transition: rotate .25s, scale .25s; }
 #openPassport:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
 @media (hover: hover) { #openPassport:hover svg { rotate: -3deg; scale: 1.08; } }
-#passport { width: min(1040px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); padding: 0; overflow: auto; border: 10px solid #7d2e28; background: #f7ecd2; color: #24180f; --ink: #24180f; --soft: #6d5a45; }
-#passport::backdrop { background: #020309b8; }
-#passport[open] { animation: laid .3s ease-out; }
-#passport .close { position: absolute; top: 10px; right: 10px; z-index: 1; color: #24180f; }
+:is(#passport, #stats) { width: min(1040px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); padding: 0; overflow: auto; border: 10px solid #7d2e28; background: #f7ecd2; color: #24180f; --ink: #24180f; --soft: #6d5a45; }
+:is(#passport, #stats)::backdrop { background: #020309b8; }
+:is(#passport, #stats)[open] { animation: laid .3s ease-out; }
+:is(#passport, #stats) .close { position: absolute; top: 10px; right: 10px; z-index: 1; color: #24180f; }
 .papers { display: grid; grid-template-columns: 5fr 7fr; min-height: min(600px, calc(100dvh - 48px)); }
 .papers section { padding: 26px 30px 24px; min-width: 0; background: repeating-radial-gradient(circle at 30% 120%, transparent 0 9px, #2f6f731c 9px 10px); }
 .holder { display: flex; flex-direction: column; border-right: 2px solid #24180f; }
@@ -571,7 +588,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 @media (max-width: 760px) {
   .papers { grid-template-columns: 1fr; } .papers section { padding: 20px 18px; } .holder { border-right: 0; border-bottom: 2px solid #24180f; }
   .visas { grid-template-columns: 1fr 1fr; gap: 8px; } .visa { padding: 6px 9px 7px; } .visa b { font-size: 15px; } .visa span { font-size: 13px; } .visa small { font-size: 12px; } .visa em { position: static; justify-self: start; margin-top: 3px; }
-  .strip { font-size: min(14px, 3.7vw); margin-top: 6px; } #passport { border-width: 7px; }
+  .strip { font-size: min(14px, 3.7vw); margin-top: 6px; } :is(#passport, #stats) { border-width: 7px; }
 }
 @media (max-width: 759px) and (orientation: portrait) {
   #board #openPassport { right: 12px; top: 10px; } #openPassport span { position: absolute; clip-path: inset(50%); } #openPassport svg { width: 34px; }
@@ -579,6 +596,33 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 }
 @media (max-height: 560px) and (orientation: landscape) { #openPassport svg { width: 40px; } }
 @media (max-width: 700px) { #slips { display: block; margin: 0; } }
+
+/* ---- My stats ---- */
+#board #openStats { position: absolute; right: 26px; top: 196px; height: auto; padding: 0; display: grid; justify-items: center; gap: 4px; color: var(--pale); font: italic 17px var(--water); }
+#openStats svg { width: 46px; } #openStats:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+.papers :is(.tiles, .weeks, .bars) { margin: 0; padding: 0; list-style: none; }
+.papers .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px 18px; margin: 4px 0 20px; font-size: 14px; }
+.papers .tiles div { display: flex; flex-direction: column-reverse; justify-content: flex-end; } .papers .tiles :is(dt, dd) { margin: 0; padding: 0; border: 0; text-align: left; color: var(--soft); }
+.papers .tiles dd { color: var(--ink); font-size: 25px; line-height: 1.15; font-weight: 740; font-stretch: 84%; font-variant-numeric: tabular-nums; }
+.weeks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.weeks li { height: 34px; display: grid; place-items: center; border: 1px solid #24180f38; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.weeks .head { height: 20px; border: 0; } .weeks .on { background: #1f5f63; border-color: #1f5f63; color: #fff6e0; font-weight: 700; } .weeks .now { outline: 2.5px solid #24180f; outline-offset: 1px; } .weeks .ahead { border-style: dashed; opacity: .55; }
+.papers .small { margin: 16px 0 0; color: var(--soft); font-size: 13.5px; }
+.which { margin-right: 48px; }
+.which select { width: 100%; height: 48px; padding: 0 34px 0 0; border: 0; border-bottom: 2px solid #24180f; border-radius: 0; color: #7d2e28; cursor: pointer; font: 700 27px var(--water); -webkit-appearance: none; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324180f' stroke-width='2.5'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") right center / 24px no-repeat; }
+.which select:focus-visible { outline: 2px solid #24180f; outline-offset: 4px; } .which option { font: 16px sans-serif; color: #24180f; background: #f7ecd2; }
+.counted h3 { margin: 20px 0 8px; } .counted .none { margin: 22px 0; }
+.bars li { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: center; margin-bottom: 5px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.bars i { box-sizing: border-box; width: max(26px, calc(100% * var(--w))); height: 25px; padding: 0 8px; display: grid; align-items: center; justify-items: end; font-style: normal; background: #6d5a45; color: #fff6e0; }
+.bars .last i { background: #1f5f63; } .bars .last span { font-weight: 740; }
+.counted .solid { margin-top: 18px; background: #24180f; color: #f7ecd2; }
+.ending .plain { margin-left: 14px; }
+@media (max-width: 760px) { #stats .one { order: -1; border-bottom: 2px solid #24180f; } #stats .holder { border-bottom: 0; } }
+@media (max-width: 759px) and (orientation: portrait) {
+  #board #openStats { right: 56px; top: 10px; width: 40px; height: 47px; align-content: center; } #openStats span { position: absolute; clip-path: inset(50%); } #openStats svg { width: 36px; }
+  #board #openPassport { width: 40px; } #board .tally { display: none; } /* the passport says it too */
+}
+@media (max-height: 560px) and (orientation: landscape) { #board #openStats { right: 100px; top: 66px; } #openStats svg { width: 38px; } }
 
 /* ---- The traveller's desk: a notebook on a table, for the quizzes ---- */
 .page #plate:has(.desktop) { padding: 0; color: #24180f; --ink: #24180f; --soft: #6d5a45; --line: #24180f40; --paper: #f7ecd2; --danger: #a8392b;
@@ -672,7 +716,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
   .leaf { padding: 14px 18px 18px; }
   .leaf.left { border-right: 0; border-bottom: 2px solid #24180f; min-height: 214px; }
   #plate .pinned .flag { max-height: 21vh; }
-  .notebook.sheet .leaf { border: 0; min-height: 0; } .cloth { max-width: 250px; } .pans { gap: 12%; } .pans b { font-size: 17px; } .ticket b { font-size: 21px; } .ticket .main { padding: 12px 14px 2px; }
+  .notebook.sheet .leaf { border: 0; min-height: 0; } .cloth { max-width: 200px; } .leaf.left:has(.cloth) { min-height: 0; } .pans { gap: 12%; } .pans b { font-size: 17px; } .ticket b { font-size: 21px; } .ticket .main { padding: 12px 14px 2px; }
   .seal { right: 10px; bottom: 10px; } .album { grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 6px 0 14px; }
   #plate .leaf h2 { font-size: 25px; margin-bottom: 4px; }
 }
