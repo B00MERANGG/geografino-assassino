@@ -1,6 +1,6 @@
 // The line between two players: a room on Supabase Realtime. Nothing is stored there, messages only pass through.
 /** From the project's API settings. The publishable key is made to be public; without the two there are no games against friends. */
-const HOST: string = '', KEY: string = '';
+const HOST: string = 'https://wsdxahyszckqhohoanch.supabase.co', KEY: string = 'sb_publishable_LaZ-v9dSfBrltP6iq-47Hg_WGOwidWC';
 export const canMeet = !!HOST || import.meta.env.DEV;
 
 export interface Line { send(message: unknown): void; readonly up: boolean; close(): void }
