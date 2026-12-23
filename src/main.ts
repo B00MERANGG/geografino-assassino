@@ -175,7 +175,7 @@ function foundCountry(id: string) {
   game.add(id);
   map.mark(id, 'found', true);
   if (map.selected === id) closeCard();
-  map.showFound(c);
+  if (game.mode === 'type') map.showFound(c); // in "Find them" you were just looking at it, and the next one is elsewhere
   save();
   refresh();
   if (game.complete || (game.mode === 'find' && !game.left)) finish();
@@ -215,7 +215,7 @@ function answerClick(c: Country | undefined, hit: Hit | undefined) {
   if (game!.miss()) {
     toast(`That's ${c.name}. Here is ${asked.name}`, 2600);
     map.mark(asked.id, 'missed');
-    map.flyToCountry(asked);
+    map.turnIfHidden(asked);
     save();
     refresh();
     if (!game!.left) finish();

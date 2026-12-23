@@ -327,13 +327,18 @@ export class WorldMap {
 
   /** After a correct answer: move only if the country is out of view or too small to make out. */
   showFound(c: Country) {
-    const at = this.flight ? undefined : this.project(c.at);
-    const i = this.insets;
-    const visible = at && at[0] > i.left + 12 && at[0] < this.w - i.right - 12
-      && at[1] > i.top + 12 && at[1] < this.h - i.bottom - 12;
+    const visible = !this.flight && this.inView(c);
     const legible = c.size * this.scale >= 6 || this.scale >= 1500;
     if (visible && legible) return;
     this.fly(c.at, this.fitScale(c, clamp(this.scale, Math.min(1600, 34 / Math.max(c.size, 1e-6)), 2600)));
+  }
+
+  /** Turn to a country that is out of sight, without zooming. */
+  turnIfHidden(c: Country) { if (!this.inView(c)) this.turnTo(c.at); }
+
+  private inView(c: Country): boolean {
+    const at = this.project(c.at), i = this.insets;
+    return !!at && at[0] > i.left + 12 && at[0] < this.w - i.right - 12 && at[1] > i.top + 12 && at[1] < this.h - i.bottom - 12;
   }
 
   /** Longitude and latitude at the middle of the screen. */
