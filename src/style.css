@@ -565,7 +565,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 #openPassport:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
 @media (hover: hover) { #openPassport:hover svg { rotate: -3deg; scale: 1.08; } }
 :is(#passport, #stats) { width: min(1040px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); padding: 0; overflow: auto; border: 10px solid #7d2e28; background: #f7ecd2; color: #24180f; --ink: #24180f; --soft: #6d5a45; }
-:is(#passport, #stats)::backdrop { background: #020309b8; }
+:is(#passport, #stats):focus { outline: 0; } :is(#passport, #stats)::backdrop { background: #020309b8; }
 :is(#passport, #stats)[open] { animation: laid .3s ease-out; }
 :is(#passport, #stats) .close { position: absolute; top: 10px; right: 10px; z-index: 1; color: #24180f; }
 .papers { display: grid; grid-template-columns: 5fr 7fr; min-height: min(600px, calc(100dvh - 48px)); }
@@ -573,7 +573,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .holder { display: flex; flex-direction: column; border-right: 2px solid #24180f; }
 .papers h2, .papers h3 { margin: 0 0 14px; font: 700 34px/1.1 var(--water); color: #7d2e28; } .papers h3 { font-size: 22px; grid-column: 1 / -1; margin: 4px 0 2px; }
 .holder label span { display: block; color: var(--soft); font-size: 14px; }
-.holder label input { position: static; opacity: 1; width: 100%; height: 42px; padding: 0; cursor: text; border: 0; border-bottom: 2px solid #24180f; border-radius: 0; background: none; outline-offset: 4px; font: 700 23px var(--water); color: #24180f; }
+.holder label input { position: static; opacity: 1; width: 100%; height: 42px; padding: 0; cursor: text; border: 0; border-bottom: 2px solid #24180f; border-radius: 0; background: none; font: 700 23px var(--water); color: #24180f; transition: border-color .18s, box-shadow .18s; } .holder label:has(input:focus), .holder label input:focus { outline: 0; } .holder label input:focus { border-color: #7d2e28; box-shadow: 0 2px 0 #7d2e28; }
 .holder label input::placeholder { color: var(--soft); font-weight: 400; font-style: italic; opacity: 1; }
 .holder dl { display: grid; grid-template-columns: auto 1fr; margin: 18px 0; font-size: 15.5px; }
 .holder dt, .holder dd { margin: 0; padding: 7px 0; border-bottom: 1px solid #24180f2b; } .holder dt { color: var(--soft); } .holder dd { text-align: right; font-weight: 640; font-variant-numeric: tabular-nums; }

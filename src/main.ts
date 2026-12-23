@@ -709,12 +709,14 @@ const passport = $<HTMLDialogElement>('passport');
 function showPassport() {
   fillPassport(passport, (id) => { if (!menu.open) openMenu(); board.aim(id); board.focus(); });
   passport.showModal();
+  passport.focus(); // not the name: that would open the keyboard of a phone
 }
 $('openPassport').onclick = showPassport;
 const stats = $<HTMLDialogElement>('stats');
 function showStats(id: GameId = settings.mode) {
   fillStats(stats, id === 'explore' ? 'soundings' : id, (g) => { if (!menu.open) openMenu(); board.aim(g); board.focus(); });
   stats.showModal();
+  stats.focus();
 }
 $('openStats').onclick = () => showStats();
 stats.addEventListener('click', (e) => { if (e.target === stats) stats.close(); });
