@@ -202,7 +202,7 @@ export function blender(host: SideHost): Side {
       el('p', { textContent: 'One gave the pattern, one the colours and one the emblem. Name all three before the time runs out.' }),
       el('div', { className: 'levels' }, ...(Object.keys(LEVELS) as Level[]).map((l) => {
         const best = store.record(blendRecord(l)), b = button('', () => start(l), 'level');
-        b.append(el('b', { textContent: LEVELS[l].name }), el('span', { textContent: LEVELS[l].text }), el('small', { textContent: best === undefined ? 'Not played yet' : `Best: ${best} of ${BLENDED}` }));
+        b.append(el('b', { textContent: LEVELS[l].name }), el('span', { textContent: LEVELS[l].text }), el('small', { textContent: best === undefined ? 'Not played yet' : `Best: ${best} / ${BLENDED}` }));
         return b;
       }))], true);
     host.refresh();
@@ -257,8 +257,8 @@ export function blender(host: SideHost): Side {
     const best = finishRound(blendRecord(level!), total);
     table.open([
       el('p', { className: 'step', textContent: 'Flags you took apart' }), el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
-      el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` }),
-      ...host.ending(got.map((g) => PARTS.map((p) => (g[p] ? '🟩' : '🟥')).join('')).join(' '), `${total} of ${BLENDED}, ${LEVELS[level!].name.toLowerCase()}`)],
+      el('p', { textContent: `${LEVELS[level!].name}. Your best: ${best} / ${BLENDED}` }),
+      ...host.ending(got.map((g) => PARTS.map((p) => (g[p] ? '🟩' : '🟥')).join('')).join(' '), `${total} / ${BLENDED}, ${LEVELS[level!].name.toLowerCase()}`)],
       rounds.map((m, i) => el('div', { className: 'recipe' }, mix(m), el('span', {}, ...PARTS.map((p) => el('em', { className: got[i][p] ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(got[i][p] ?? m[p][0])}${got[i][p] ? '' : ', missed'}` }))))), true);
     host.refresh();
   }

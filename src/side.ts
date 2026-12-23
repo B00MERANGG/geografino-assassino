@@ -14,7 +14,7 @@ import { el } from './dom';
 import { pick, shuffle } from './random';
 import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
 import { NO_CAPITAL,
-  allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair, type RoundKind,
+  STREAK, allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair, type RoundKind,
 } from './rounds';
 import { play, warm } from './sound';
 import { store } from './storage';
@@ -134,7 +134,7 @@ function heat(host: SideHost): Side {
     plate.replaceChildren(
       el('p', { className: 'step', textContent: 'Hot and cold' }),
       el('h2', { textContent: done === 'won' ? `${goal.name}!` : done ? `It was ${goal.name}` : 'Find the hidden country' }),
-      el('p', { textContent: done ? `${plural(tried.length, 'guess', 'guesses')}. Best: ${store.record('heat') ?? 'none yet'}`
+      el('p', { textContent: done ? `${plural(tried.length, 'guess', 'guesses')}. The best possible is 1. Your best: ${store.record('heat') ?? 'none yet'}.`
         : !latest ? 'Name any country. The map shows how close you are, border to border.'
           : latest.km === 0 ? `${latest.c.name} touches it. Go ${heading(latest.c, goal)}.`
             : `${km(latest.km)} from ${latest.c.name}. Go ${heading(latest.c, goal)}.` }),
@@ -145,7 +145,7 @@ function heat(host: SideHost): Side {
           el('button', { type: 'button', onclick: () => map.flyToCountry(t.c) }, swatch, el('span', { textContent: t.c.name }),
             el('em', { textContent: t.c === goal ? 'found' : t.km ? km(t.km) : 'next door' })));
       })),
-      ...(done ? host.ending(tried.map((t) => (t.c === goal ? '🟩' : t.km < 1 ? '🟥' : t.km < 1000 ? '🟧' : t.km < 3000 ? '🟨' : '🟦')).join(''), done === 'won' ? plural(tried.length, 'guess', 'guesses') : 'Not found') : []));
+      ...(done ? host.ending(tried.map((t) => (t.c === goal ? '🟩' : t.km < 1 ? '🟥' : t.km < 1000 ? '🟧' : t.km < 3000 ? '🟨' : '🟦')).join(''), done === 'won' ? `${plural(tried.length, 'guess', 'guesses')} (best possible: 1)` : 'Not found') : []));
     host.refresh();
   }
   function end(how: 'won' | 'lost') {
@@ -254,7 +254,7 @@ function crossing(host: SideHost): Side {
           li.style.setProperty('--c', FITS[n.fit]);
           return li;
         })),
-      ...(done ? host.ending(named.map((n) => ({ on: '🟩', near: '🟨', off: '🟥' })[n.fit]).join(''), done === 'won' ? `${named.length} named, ${need} needed` : 'Didn’t arrive') : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })])], false);
+      ...(done ? host.ending(named.map((n) => ({ on: '🟩', near: '🟨', off: '🟥' })[n.fit]).join(''), done === 'won' ? `${plural(named.length, 'country', 'countries')} (best possible: ${need})` : 'Didn’t arrive') : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })])], false);
     host.refresh();
   }
   draw();
@@ -344,10 +344,10 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       const best = finishRound(key, right());
       table.open([
           el('p', { className: 'step', textContent: { flags: 'Flags you have seen', capitals: 'Capitals you have been to', outline: 'Shapes you know' }[kind] }),
-          el('div', { className: 'big' }, String(right()), el('small', { textContent: ` of ${list.length}` })),
-          el('p', { textContent: right() === list.length ? 'Every single one. Nothing left to learn here.' : `Your best is ${best}.` }),
+          el('div', { className: 'big' }, String(right()), el('small', { textContent: ` / ${list.length}` })),
+          el('p', { textContent: right() === list.length ? 'Every single one. Nothing left to learn here.' : `Your best: ${best} / ${list.length}.` }),
           el('div', { className: 'stamps' }, ...list.flatMap((c, i) => (marks[i] ? [stamp(i, kind === 'capitals' ? capitalOf(c).split(' / ')[0] : c.name, `No. ${i + 1}`)] : []))),
-          ...host.ending(marks.map((m) => (m ? '🟩' : '🟥')).join(''), `${right()} of ${list.length}`),
+          ...host.ending(marks.map((m) => (m ? '🟩' : '🟥')).join(''), `${right()} / ${list.length}`),
         ], [el('ul', { className: 'met' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'no' },
           thumb(c, i), el('b', {}, c.name, ...(kind === 'capitals' ? [el('small', { textContent: capitalOf(c) })] : [])), el('em', { textContent: marks[i] ? 'right' : 'missed' }))))], true);
       host.refresh();
@@ -430,7 +430,7 @@ function bigger(host: SideHost): Side {
   const saved = host.saved as { streak: number; chosen?: string } | undefined, { random } = host.draw;
   let streak = 0, over = false, busy = false;
   let pair = sizePair(0, undefined, random);
-  while (streak < (saved?.streak ?? 0)) pair = sizePair(++streak, pair[1], random);
+  while (streak < Math.min(saved?.streak ?? 0, STREAK - 1)) pair = sizePair(++streak, pair[1], random);
   let last: Country | undefined; // the wrong choice that ended it
   let timer: ReturnType<typeof setTimeout> | undefined;
   const area = (c: Country) => `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`;
@@ -448,8 +448,8 @@ function bigger(host: SideHost): Side {
     const large = pair[0].km2 > pair[1].km2 ? pair[0] : pair[1];
     const ready = pair.every((c) => map.polysOf(c.id).length);
     table.open([
-      el('p', { className: 'step', textContent: `Best streak: ${store.record('size') ?? 0}` }),
-      el('h2', { textContent: over || chosen ? `${large.name} is larger` : 'Which one is larger?' }),
+      el('p', { className: 'step', textContent: `Best streak: ${Math.min(STREAK, store.record('size') ?? 0)} / ${STREAK}` }),
+      el('h2', { textContent: streak === STREAK ? 'A perfect round!' : over || chosen ? `${large.name} is larger` : 'Which one is larger?' }),
       beam(!chosen ? '' : large === pair[0] ? 'left' : 'right'),
       el('div', { className: `pans ${!chosen ? '' : large === pair[0] ? 'left' : 'right'}` }, ...pair.map((c) => {
         const b = el('button', { type: 'button', disabled: !!chosen, onclick: () => choose(c) }, chosen && ready ? toScale(c) : flagImage(c),
@@ -458,8 +458,8 @@ function bigger(host: SideHost): Side {
         b.classList.toggle('no', chosen === c && c !== large);
         return b;
       })),
-      el('p', { textContent: over ? `Your streak was ${streak}.` : chosen ? 'Both drawn at the same scale.' : 'By area, lakes included.' }),
-      ...(over ? host.ending('', `${streak} in a row`) : [])], [], !chosen);
+      el('p', { textContent: over ? `Your streak: ${streak} / ${STREAK}` : chosen ? 'Both drawn at the same scale.' : 'By area, lakes included.' }),
+      ...(over ? host.ending('', `${streak} / ${STREAK} in a row`) : [])], [], !chosen);
     host.refresh();
   }
   function choose(c: Country) {
@@ -469,16 +469,17 @@ function bigger(host: SideHost): Side {
     play(c.km2 > other.km2 ? 'good' : 'bad');
     if (c.km2 > other.km2) {
       streak++;
+      if (streak === STREAK) return end(c);
       store.bump('size', streak);
       draw(c);
       timer = setTimeout(() => { pair = sizePair(streak, pair[1], random); show(); }, 1500);
     } else end(c);
   }
-  function end(c: Country) { over = true; last = c; finishRound('size', streak); draw(c); }
-  if (saved?.chosen) end(byId.get(saved.chosen)!); else show();
+  function end(c: Country) { over = true; if (streak < STREAK) last = c; finishRound('size', streak); draw(c); }
+  if (saved?.streak === STREAK) { streak = STREAK; end(pair[0].km2 > pair[1].km2 ? pair[0] : pair[1]); } else if (saved?.chosen) end(byId.get(saved.chosen)!); else show();
   return {
     kind: 'size',
-    view: () => ({ score: String(streak), of: 'in a row', over }),
+    view: () => ({ score: String(streak), of: `of ${STREAK} in a row`, over }),
     enter() {},
     close() { clearTimeout(timer); },
     state: () => ({ streak, chosen: last?.id }),

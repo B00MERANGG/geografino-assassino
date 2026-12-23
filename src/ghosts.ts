@@ -172,10 +172,10 @@ export function ghosts(host: SideHost): Side {
     const best = finishRound('ghosts', total);
     plate.replaceChildren(
       el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${HAUNTED}` })),
-      el('p', { textContent: `Best: ${best}. One point for the place, one for the time.` }),
+      el('p', { textContent: `Your best: ${best} / ${HAUNTED}. One point for the place, one for the time.` }),
       el('ul', { className: 'guesses' }, ...list.map((q, i) => el('li', { className: marks[i].place || marks[i].time ? '' : 'wrong' },
         el('span', { textContent: q.name }), el('em', { textContent: marks[i].place && marks[i].time ? span(q) : marks[i].place ? 'place only' : marks[i].time ? 'time only' : 'missed' })))),
-      ...host.ending(marks.map((m) => (m.place && m.time ? '🟩' : m.place || m.time ? '🟨' : '🟥')).join(''), `${total} of ${HAUNTED}`));
+      ...host.ending(marks.map((m) => (m.place && m.time ? '🟩' : m.place || m.time ? '🟨' : '🟥')).join(''), `${total} / ${HAUNTED}`));
     host.refresh();
   }
   for (const m of marks) total += Number(m.place) + Number(m.time);

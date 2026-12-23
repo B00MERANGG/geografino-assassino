@@ -301,6 +301,7 @@ summary { height: 46px; line-height: 46px; cursor: pointer; font-weight: 560; te
 .others small { display: block; color: var(--soft); font-size: 12.5px; font-weight: 450; }
 .others .mine { font-weight: 760; }
 #plate .log { margin: 12px 0 0; }
+.plus small { font-size: 15px; font-weight: 400; font-stretch: 100%; color: var(--soft); } #plate .question .sum small { font: 400 20px 'Archivo Variable', sans-serif; letter-spacing: 0; white-space: nowrap; color: var(--soft); }
 /* The end of a trip: how far, a border stamp, and what was worth remembering. */
 .arrival { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin: 2px 0 10px; }
 #plate .arrival h2 { margin: 0; } .arrival .seal { position: static; max-width: 100%; margin-right: 6px; background: none; animation: stamped .28s .25s ease-in both; }

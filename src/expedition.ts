@@ -4,7 +4,7 @@ import { stamp } from './desk';
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
 import { rarest, scraps } from './rare';
-import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, fill, forgive, isName, rank, read, reward, type Prompt, type Reply } from './questions';
+import { RANKS, STOPS, STOP_MS, FAR, FARTHEST, dailyPrompts, fill, forgive, isName, rank, read, reward, type Prompt, type Reply } from './questions';
 import { seeded } from './random';
 import { streak, today } from './rounds';
 import { svg } from './shapes';
@@ -300,7 +300,7 @@ export function expedition(host: SideHost): Side {
     label.style.setProperty('--c', r.colour);
     const mine = p.answers.find((a) => a.id === id), fact = mine && factOn(p, mine);
     card.replaceChildren(el('p', { className: 'step', textContent: p.text }),
-      el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), label, el('b', { className: 'plus', textContent: id ? `+${far(got)}` : '0 km' })),
+      el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), label, el('b', { className: 'plus' }, id ? `+${far(got)}` : '0 km', el('small', { textContent: ` / ${far(FAR)}` }))),
       ...(mine && about(p, mine) ? [el('p', { className: 'about', textContent: about(p, mine) })] : []),
       ...(fact ? [el('p', { className: 'trivia', textContent: fact })] : []),
       ...(id === best.id ? [el('p', { textContent: 'Nobody gets farther than that.' })] : []),
@@ -340,13 +340,13 @@ export function expedition(host: SideHost): Side {
       ['Rarest answer', results[top].id ? `${nameOf(list[top], results[top].id!)}, ${far(results[top].km)}` : 'None this time'],
       ['Answered', `${results.filter((r) => r.id).length} of ${STOPS}`],
       ...(took ? [['Your time', clock(took)]] : []),
-      ['Your record', far(best)],
+      ['Your record', `${far(best)} / ${far(FARTHEST)}`],
       ['Days in a row', String(streak(store.days()))],
     ]) facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
     const seal = stamp(Number(day.slice(-2)), passed ? passed[1] : 'The driveway', new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), true, 'Got as far as');
-    const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)}`;
+    const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)} / ${far(FARTHEST)}`;
     card.replaceChildren(el('p', { className: 'step', textContent: 'That’s today’s trip. A new one tomorrow.' }),
-      el('div', { className: 'arrival' }, el('h2', { className: 'sum', textContent: far(sum) }), seal),
+      el('div', { className: 'arrival' }, el('h2', { className: 'sum' }, far(sum), el('small', { textContent: ` / ${far(FARTHEST)}` })), seal),
       facts,
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), copyButton(text)),
       el('ol', { className: 'log' }, ...results.map((r, i) =>

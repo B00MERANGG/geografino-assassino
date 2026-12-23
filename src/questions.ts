@@ -263,6 +263,7 @@ export function forgive(answers: Reply[], text: string): Reply | undefined {
 export const STOPS = 7;
 export const STOP_MS = 25000;
 export const FAR = 1000; // km, the longest leg
+export const FARTHEST = STOPS * FAR; // the rarest answer every time
 
 /** How far an answer takes you, in km: 100 for the most obvious one to 1000 for the most obscure. 0 if it is wrong.
  * In a long list the famous ones, written by hand, make up the first half of the scale, and one in twenty is the rarest. */

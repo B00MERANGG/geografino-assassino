@@ -88,6 +88,8 @@ export function isCapital(c: Country, text: string): boolean {
   return lastHeard.id === c.id;
 }
 
+/** So many in a row is a perfect round of Bigger or smaller. */
+export const STREAK = 30;
 /** Two countries whose sizes differ enough to be a fair question, closer together as the streak grows. */
 export function sizePair(streak: number, keep?: Country, random: Random = Math.random): [Country, Country] {
   const most = Math.max(1.6, 12 / (1 + streak * 0.35));

@@ -75,7 +75,9 @@ async function weather(cities: City[]): Promise<string[]> {
   return list.map(({ current: q }) => `${sky(q.weather_code)}, ${String(Math.round(q.temperature_2m)).replace('-', '−')} °C${q.wind_speed_10m >= 30 ? ', windy' : ''}`);
 }
 
-const CASES = 5;
+const CASES = 5, MOST = 1000;
+/** Every pin exactly on the city. */
+export const SOLVED = CASES * MOST;
 /** The day as a strip from midnight to midnight, light while the sun is up. */
 function strip(light: [number, number][], now: number) {
   const box = svg('svg', { viewBox: '0 0 288 34', class: 'day', 'aria-hidden': 'true' }, svg('rect', { width: 288, height: 24, class: 'night' }));
@@ -128,7 +130,7 @@ export function detective(host: SideHost): Side {
       el('p', { className: 'step', textContent: `Case ${at + 1} of ${list.length}` }),
       el('h2', { textContent: stage === 'told' ? `${q.name}, ${byId.get(q.country)!.name}` : 'Where is this, right now?' }),
       ...(stage === 'told' ? [
-        el('p', { className: 'task', textContent: `${Math.round(r.km).toLocaleString('en')} km off: ${r.got} points.` }),
+        el('p', { className: 'task', textContent: `${Math.round(r.km).toLocaleString('en')} km off: ${r.got} / ${MOST.toLocaleString('en')} points.` }),
         button(at + 1 < list.length ? 'Next case' : 'See the result', next),
       ] : guess ? [button('This is the place', settle)] : [el('p', { className: 'task', textContent: `Read the clues, then ${tap().toLowerCase()} the map. Up to 1,000 points: the closer, the more.` })]),
       ...clues(),
@@ -159,10 +161,10 @@ export function detective(host: SideHost): Side {
     const best = finishRound('clock', total)!;
     map.pins = [...guesses.map((g) => ({ at: g, colour: '#b9493a' })), ...list.map((q) => ({ at: q.at, colour: '#ffd166', name: q.name }))];
     plate.replaceChildren(
-      el('div', { className: 'big' }, total.toLocaleString('en')),
-      el('p', { textContent: `points out of ${(CASES * 1000).toLocaleString('en')}. Best: ${best.toLocaleString('en')}` }),
+      el('div', { className: 'big' }, total.toLocaleString('en'), el('small', { textContent: ` / ${SOLVED.toLocaleString('en')}` })),
+      el('p', { textContent: `Points. Your best: ${best.toLocaleString('en')} / ${SOLVED.toLocaleString('en')}` }),
       el('ul', { className: 'guesses' }, ...list.map((q, i) => el('li', {}, el('span', { textContent: q.name }), el('em', { textContent: `${Math.round(results[i].km).toLocaleString('en')} km off` })))),
-      ...host.ending(results.map((r) => (r.got >= 800 ? '🟩' : r.got >= 500 ? '🟨' : r.got >= 200 ? '🟧' : '🟥')).join(''), `${total.toLocaleString('en')} points`));
+      ...host.ending(results.map((r) => (r.got >= 800 ? '🟩' : r.got >= 500 ? '🟨' : r.got >= 200 ? '🟧' : '🟥')).join(''), `${total.toLocaleString('en')} / ${SOLVED.toLocaleString('en')} points`));
     host.refresh();
   }
   map.pins = [];
@@ -173,7 +175,7 @@ export function detective(host: SideHost): Side {
   if (stage === 'look') draw();
   return {
     kind: 'clock',
-    view: () => ({ score: total.toLocaleString('en'), of: 'points', over: stage === 'over' }),
+    view: () => ({ score: total.toLocaleString('en'), of: `of ${SOLVED.toLocaleString('en')} points`, over: stage === 'over' }),
     enter() {},
     click(_, place) {
       if (stage !== 'look' || !place) return;

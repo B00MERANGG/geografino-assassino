@@ -1,11 +1,13 @@
 // The player's passport: who they are, how far they have come, and a visa for every game.
 import { BLENDED, blendRecord } from './blend';
 import { DAILY } from './daily';
+import { SOLVED } from './detective';
 import { el } from './dom';
 import { clock, type Region } from './game';
 import { HAUNTED } from './ghosts';
 import { GAMES, type GameId } from './menu';
-import { streak, today } from './rounds';
+import { STREAK, streak, today } from './rounds';
+import { FARTHEST } from './questions';
 import { store, type Log } from './storage';
 import { CONTINENTS, countries } from './world';
 
@@ -26,7 +28,7 @@ export function visa(id: GameId): Visa {
     const r = REGIONS.find((q) => store.best(id, q)), b = r && store.best(id, r);
     if (!b) return out;
     const wrong = b.wrong === undefined ? '' : b.wrong ? `, ${many(b.wrong, 'mistake')}` : ', no mistakes';
-    return { ...out, best: `${b.found} of ${b.total}${inside(r)}${wrong}`, time: clock(b.ms), perfect: b.found === b.total && b.wrong === 0 };
+    return { ...out, best: `${b.found} / ${b.total}${inside(r)}${wrong}`, time: clock(b.ms), perfect: b.found === b.total && b.wrong === 0 };
   }
   const keys = id === 'blend' ? [blendRecord('hard'), blendRecord('normal')] : [id, ...REGIONS.map((r) => `${id}|${r}`)];
   const key = keys.find((k) => store.record(k) !== undefined);
@@ -34,14 +36,14 @@ export function visa(id: GameId): Visa {
   const n = store.record(key)!, l = logs[key], time = l?.best === n && l.bestMs ? clock(l.bestMs) : undefined;
   const region = inside((key.split('|')[1] ?? 'World') as Region);
   switch (id) {
-    case 'soundings': return { ...out, best: `${n.toLocaleString('en')} km`, time };
-    case 'heat': return { ...out, best: n === 1 ? '1 guess' : `${n} guesses`, time, perfect: n === 1 };
+    case 'soundings': return { ...out, best: `${n.toLocaleString('en')} / ${FARTHEST.toLocaleString('en')} km`, time, perfect: n === FARTHEST };
+    case 'heat': return { ...out, best: n === 1 ? '1 guess' : `${n} guesses, 1 is the best possible`, time, perfect: n === 1 };
     case 'route': return { ...out, best: n ? `${n} more than needed` : 'The shortest way', time, perfect: !n };
-    case 'size': return { ...out, best: `${n} in a row`, time };
-    case 'clock': return { ...out, best: many(n, 'point'), time };
-    case 'ghosts': return { ...out, best: `${n} of ${HAUNTED}`, time, perfect: n === HAUNTED };
-    case 'blend': return { ...out, best: `${n} of ${BLENDED}, ${key === blendRecord('hard') ? 'hard' : 'normal'}`, time, perfect: n === BLENDED };
-    default: return { ...out, best: `${n} of 10${region}`, time, perfect: n === 10 };
+    case 'size': return { ...out, best: `${Math.min(n, STREAK)} / ${STREAK} in a row`, time, perfect: n >= STREAK };
+    case 'clock': return { ...out, best: `${n.toLocaleString('en')} / ${SOLVED.toLocaleString('en')} points`, time, perfect: n === SOLVED };
+    case 'ghosts': return { ...out, best: `${n} / ${HAUNTED}`, time, perfect: n === HAUNTED };
+    case 'blend': return { ...out, best: `${n} / ${BLENDED}, ${key === blendRecord('hard') ? 'hard' : 'normal'}`, time, perfect: n === BLENDED };
+    default: return { ...out, best: `${n} / 10${region}`, time, perfect: n === 10 };
   }
 }
 
@@ -54,7 +56,7 @@ export function fillPassport(box: HTMLDialogElement, go: (id: GameId) => void) {
   const done = GAMES.filter((g) => played.has(g.id)).length;
   const named = store.best('type', 'World')?.found ?? 0;
   const run = streak(days);
-  const now = trip?.day !== day ? 'Not travelled yet' : `${trip.results.reduce((n, r) => n + r.km, 0).toLocaleString('en')} km${trip.results.length < 7 ? ', on the way' : ''}`;
+  const now = trip?.day !== day ? 'Not travelled yet' : `${trip.results.reduce((n, r) => n + r.km, 0).toLocaleString('en')} / ${FARTHEST.toLocaleString('en')} km${trip.results.length < 7 ? ', on the way' : ''}`;
 
   const strip = el('p', { className: 'strip' });
   strip.setAttribute('aria-hidden', 'true');

@@ -22,7 +22,7 @@ describe('scores', () => {
     expect(store.best('type', 'World')?.found).toBe(150);
     expect(store.offerBest('type', 'World', { found: 149, total: 196, ms: 1, wrong: 0 })).toBe(false);
     expect(store.offerBest('type', 'World', { found: 151, total: 196, ms: 1000000, wrong: 4 })).toBe(true);
-    expect(visa('type')).toMatchObject({ best: '151 of 196, 4 mistakes', time: '16:40', perfect: false });
+    expect(visa('type')).toMatchObject({ best: '151 / 196, 4 mistakes', time: '16:40', perfect: false });
   });
   it('counts mistakes and has no time limit', () => {
     const g = Game.fresh('type', 'World');
@@ -33,11 +33,11 @@ describe('scores', () => {
     finishRound('flags|World', 8, { ms: 60000 });
     finishRound('flags|World', 6, { ms: 20000 });
     finishRound('flags|World', 8, { ms: 50000 });
-    expect(visa('flags')).toMatchObject({ best: '8 of 10', time: '0:50', rounds: 3 });
+    expect(visa('flags')).toMatchObject({ best: '8 / 10', time: '0:50', rounds: 3 });
     finishRound('heat', 5, { ms: 9000, lower: true });
     finishRound('heat', undefined, { ms: 1000, lower: true });
     finishRound('heat', 3, { ms: 8000, lower: true });
-    expect(visa('heat')).toMatchObject({ best: '3 guesses', time: '0:08', rounds: 3 });
+    expect(visa('heat')).toMatchObject({ best: '3 guesses, 1 is the best possible', time: '0:08', rounds: 3 });
   });
   it('writes the trip of the day down once', () => {
     const now = new Date(), day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

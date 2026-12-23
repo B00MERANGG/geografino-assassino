@@ -9,9 +9,10 @@ import { DAILY, copyButton, drawOf, practice } from './daily';
 import { el } from './dom';
 import { HAUNTED } from './ghosts';
 import { Matcher } from './match';
-import { today, type RoundKind } from './rounds';
+import { STREAK, today, type RoundKind } from './rounds';
 import { prepareTrip, tripReady } from './expedition';
-import { STOPS } from './questions';
+import { FARTHEST, STOPS } from './questions';
+import { SOLVED } from './detective';
 import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
 import { fillPassport } from './passport';
@@ -300,7 +301,7 @@ function showResults(record = false) {
       game.hinted.size ? `hints on ${game.hinted.size}` : '',
     ].filter(Boolean).join(', ') }));
   const best = game.practice ? undefined : store.best(game.mode, game.region);
-  if (best) head.append(el('p', { textContent: record ? (missed.length ? '' : 'Your new best.') : `Best: ${best.found} in ${clock(best.ms)}${best.wrong === undefined ? '' : `, ${mistakes(best.wrong)}`}` }));
+  if (best) head.append(el('p', { textContent: record ? (missed.length ? '' : 'Your new best.') : `Best: ${best.found} / ${best.total} in ${clock(best.ms)}${best.wrong === undefined ? '' : `, ${mistakes(best.wrong)}`}` }));
   const list = el('div', { className: 'list' });
   if (missed.length > 1 || (missed.length && game.practice)) {
     head.append(el('button', { className: 'solid', textContent: missed.length === 1 ? 'Practise it' : `Practise these ${missed.length}`, onclick: () => practise(missed) }));
@@ -598,17 +599,17 @@ $('closeSetup').onclick = closeSetup;
 function bestText(id: GameId): string {
   if (isBig(id)) {
     const best = store.best(id, settings.region);
-    return best ? `Best: ${best.found} of ${best.total} in ${clock(best.ms)}${best.wrong === undefined ? '' : `, ${mistakes(best.wrong)}`}` : '';
+    return best ? `Best: ${best.found} / ${best.total} in ${clock(best.ms)}${best.wrong === undefined ? '' : `, ${mistakes(best.wrong)}`}` : '';
   }
   if (id === 'blend') {
     const [normal, hard] = [store.record(blendRecord('normal')), store.record(blendRecord('hard'))];
-    const said = [normal === undefined ? '' : `normal ${normal}`, hard === undefined ? '' : `hard ${hard}`].filter(Boolean).join(', ');
-    return said && `Best of ${BLENDED}: ${said}`;
+    const said = [normal === undefined ? '' : `${normal} / ${BLENDED} on normal`, hard === undefined ? '' : `${hard} / ${BLENDED} on hard`].filter(Boolean).join(', ');
+    return said && `Best: ${said}`;
   }
   const record = store.record(needsSetup(id) ? `${id}|${settings.region}` : id);
-  const unit: Partial<Record<GameId, string>> = { soundings: ' km', heat: record === 1 ? ' guess' : ' guesses', clock: ' points', ghosts: ` of ${HAUNTED}` };
+  const unit: Partial<Record<GameId, string>> = { soundings: ` / ${FARTHEST.toLocaleString('en')} km`, heat: record === 1 ? ' guess' : ' guesses, 1 is the best possible', size: ` / ${STREAK} in a row`, clock: ` / ${SOLVED.toLocaleString('en')} points`, ghosts: ` / ${HAUNTED}`, capitals: ' / 10', flags: ' / 10', outline: ' / 10' };
   if (id === 'route' && record !== undefined) return record ? `Best: ${record} more than the shortest way` : 'Best: the shortest way';
-  return record === undefined ? '' : `Best: ${record.toLocaleString('en')}${unit[id] ?? ''}`;
+  return record === undefined ? '' : `Best: ${(id === 'size' ? Math.min(STREAK, record) : record).toLocaleString('en')}${unit[id] ?? ''}`;
 }
 
 function refreshMenu() {

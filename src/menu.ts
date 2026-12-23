@@ -34,7 +34,7 @@ export const GAMES: { id: GameId; name: string; text: string; at: [number, numbe
     at: [84, 28.2], host: 'NPL', colour: '#ff9db8', why: 'Pinned to Nepal, the only country whose flag isn’t a rectangle.' },
   { id: 'outline', name: 'Outlines', text: 'Ten countries with only their shape to go on.',
     at: [-71, -31], host: 'CHL', colour: '#ffb86b', why: 'Pinned to Chile, which nobody mistakes for anything else.' },
-  { id: 'size', name: 'Bigger or smaller', text: 'Pick the larger one, for as long as you can.',
+  { id: 'size', name: 'Bigger or smaller', text: 'Pick the larger one. Can you do it 30 times in a row?',
     at: [98, 62], host: 'RUS', colour: '#79dcc0', why: 'Pinned to Russia, the biggest country there is.' },
   { id: 'clock', name: 'Clock detective', text: 'A city somewhere, right now. Work out where from its clock, its sun and its weather.',
     at: [-157.4, 1.9], host: 'KIR', colour: '#ffe9a8', why: 'Pinned to Kiribati, where every new day begins.' },
