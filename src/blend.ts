@@ -7,6 +7,8 @@ import { store } from './storage';
 import { finishRound, watch } from './watch';
 import { practice } from './daily';
 import { desk } from './desk';
+import { canMeet } from './online';
+import { kept, versus } from './versus';
 import { byId } from './world';
 
 export type Level = 'normal' | 'hard';
@@ -235,13 +237,14 @@ export function mix(m: Mash): HTMLElement {
 
 /** What practice showed lately, so that the next round is about other flags. */
 const lately: Record<Level, string[]> = { normal: [], hard: [] };
-const nameOf = (id: string) => placeById.get(id)!.name;
-const LABEL: Record<Part, string> = { pattern: 'Pattern', colours: 'Colours', emblem: 'Emblem' };
+export const nameOf = (id: string) => placeById.get(id)!.name;
+export const LABEL: Record<Part, string> = { pattern: 'Pattern', colours: 'Colours', emblem: 'Emblem' };
 /** A flag of cloth, with its seam. */
-const sewn = (flag: HTMLElement) => el('div', { className: 'cloth' }, flag);
+export const sewn = (flag: HTMLElement) => el('div', { className: 'cloth' }, flag);
 export const blendRecord = (level: Level) => `blend-${level}`;
 
 export function blender(host: SideHost): Side {
+  if (canMeet && host.draw === practice && (host.friend !== undefined || kept())) return versus(host, host.friend || undefined);
   const { plate } = host;
   let level: Level | undefined;
   let rounds: Mash[] = [];
@@ -268,7 +271,8 @@ export function blender(host: SideHost): Side {
         const best = store.record(blendRecord(l)), b = button('', () => start(l), 'level');
         b.append(el('b', { textContent: LEVELS[l].name }), el('span', { textContent: LEVELS[l].text }), el('small', { textContent: best === undefined ? 'Not played yet' : `Best: ${best} / ${BLENDED}` }));
         return b;
-      }))], true);
+      })),
+      ...(canMeet && host.draw === practice ? [button('Play against a friend', () => host.versus(), 'plain')] : [])], true);
     host.refresh();
   }
   function start(l: Level) {

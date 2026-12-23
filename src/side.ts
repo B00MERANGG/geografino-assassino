@@ -37,6 +37,9 @@ export interface SideHost {
   stats(): void;
   /** Where the questions come from: the day, or chance. */
   draw: Draw;
+  /** A match against a friend: the code of their room, or '' to open one. */
+  friend?: string;
+  versus(): void;
   /** What `state()` said when this round of the day was left. */
   saved?: unknown;
   /** For the end screen of a round of the day: the result to copy. Nothing after a practice round. */
@@ -52,6 +55,8 @@ export interface SideView {
   auto?: boolean;
   clock?: number;
   over: boolean;
+  /** Beside "New game", instead of how the round compares. */
+  said?: string;
   canGiveUp?: boolean;
 }
 export interface Side {

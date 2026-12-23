@@ -21,6 +21,7 @@ import { play, soundSwitch } from './sound';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
 import { countVisit } from './visits';
+import { canMeet } from './online';
 import { Typer } from './typer';
 import { verdict, watch } from './watch';
 import { CONTINENTS, byId, countries, loadLevel, type Continent, type Country } from './world';
@@ -393,9 +394,9 @@ function refreshSide(s: Side) {
   $('after').hidden = !v.over;
   $('giveUp').hidden = !v.canGiveUp;
   $('slips').hidden = true;
-  $('timer').hidden = s.kind === 'explore' || s.kind === 'soundings' || (s.kind === 'blend' && !v.score);
+  $('timer').hidden = s.kind === 'explore' || s.kind === 'soundings' || (s.kind === 'blend' && (!v.score || (v.over && v.said !== undefined)));
   $('verdict').hidden = !v.over;
-  $('verdict').textContent = verdict;
+  $('verdict').textContent = v.said ?? verdict;
   $('again').textContent = daily ? 'Practice' : 'New game';
   keepDaily();
   showTime();
@@ -463,7 +464,7 @@ let shapesReady = false;
 let waiting: RoundKind | undefined, waitingDaily = false;
 const needsShapes = (kind: RoundKind) => onMap(kind) || kind === 'route' || kind === 'outline';
 
-function openSide(kind: RoundKind, ofTheDay = false) {
+function openSide(kind: RoundKind, ofTheDay = false, friend?: string) {
   waiting = undefined;
   if (!shapesReady && needsShapes(kind)) {
     waiting = kind;
@@ -506,6 +507,7 @@ function openSide(kind: RoundKind, ofTheDay = false) {
     flash: (good: boolean, colour?: string, mute?: boolean) => flash(good ? 'good' : 'bad', colour, mute),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
+    friend, versus: () => openSide(kind, false, ''),
     passport: () => showPassport(),
     stats: () => showStats(kind),
   };
@@ -627,6 +629,7 @@ function refreshMenu() {
   $('best').textContent = bestText(mode);
   const now = DAILY.has(mode) ? store.daily(mode, today()) : undefined;
   $('daily').hidden = !DAILY.has(mode);
+  $('friend').hidden = mode !== 'blend' || !canMeet;
   $('regionChoice').hidden = !needsSetup(mode);
   $('today').textContent = now?.over ? 'See today’s result' : now ? 'Go on with today’s round' : 'Today’s round';
   $('todayText').textContent = now?.over ? `Done: ${now.said}. A new one tomorrow.` : 'The same for everyone today, so you can compare with friends. You get one try.';
@@ -703,6 +706,7 @@ function startChosen(ofTheDay = false) {
 }
 $('start').onclick = () => startChosen();
 $('today').onclick = () => startChosen(true);
+$('friend').onclick = () => { store.saveSettings(settings); openSide('blend', false, ''); refreshMenu(); menu.close(); };
 $('cancelMenu').onclick = () => menu.close();
 $('resumeSaved').onclick = () => { if (side) closeSide(); menu.close(); };
 $('menuButton').onclick = openMenu;
@@ -784,7 +788,18 @@ showProjection();
 layout();
 map.reset();
 const reopen = remembered();
-if (greet) openMenu();
+const invited = () => /^#duel=(\w{4})$/.exec(location.hash)?.[1].toUpperCase();
+/** Somebody opened a friend's link. */
+function acceptInvite(): boolean {
+  const code = invited();
+  if (!code || !canMeet) return false;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  menu.close();
+  openSide('blend', false, code);
+  return true;
+}
+window.addEventListener('hashchange', acceptInvite);
+if (acceptInvite()) { /* straight to the room */ } else if (greet) openMenu();
 else if (reopen) openSide(...reopen);
 else if (!saved || (game!.status !== 'over' && !game!.found.size)) openMenu();
 else if (game!.status === 'over') showResults();
