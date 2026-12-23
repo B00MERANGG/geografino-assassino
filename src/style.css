@@ -460,6 +460,8 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 #regionChoice em { margin-left: auto; font-style: normal; font-weight: 420; color: var(--soft); font-variant-numeric: tabular-nums; }
 /* Time is picked on a ruler. */
 #setup .actions { flex-wrap: wrap; padding-top: 6px; }
+#daily .solid { width: 100%; height: 52px; font-size: 18px; } #daily p { margin: 10px 0 0; color: var(--soft); } #daily h3 { margin: 26px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font-size: 18px; } #daily h3 + p { margin: 4px 0 12px; } #setup .actions .text#start { border: 1px solid var(--line); padding: 0 20px; }
+.ending { margin-top: 16px; } #plate .ending p { margin: 0 0 10px; } #plate .ending .squares { font-size: 20px; line-height: 1.3; letter-spacing: 1px; overflow-wrap: anywhere; }
 #start { min-width: 150px; font-size: 19px; height: 54px; }
 #best { margin: 14px 0 0; color: var(--soft); }
 #warning { margin: -4px 0 12px; color: var(--danger); font-weight: 560; }

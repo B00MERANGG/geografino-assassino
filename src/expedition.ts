@@ -1,9 +1,10 @@
 // The expedition: seven questions, one long drive over a paper map that is only drawn where you have been.
+import { copyButton } from './daily';
 import { stamp } from './desk';
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
 import { rarest, scraps } from './rare';
-import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, fill, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
+import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, fill, forgive, isName, rank, read, reward, type Prompt, type Reply } from './questions';
 import { seeded } from './random';
 import { streak, today } from './rounds';
 import { svg } from './shapes';
@@ -72,9 +73,8 @@ export function expedition(host: SideHost): Side {
   const day = today();
   const saved = store.trip();
   const mine = saved?.day === day ? saved : undefined;
-  let daily = true;
-  let list = dailyPrompts(day);
-  let results: { id?: string; km: number; ms?: number }[] = mine?.results ?? [];
+  const list = dailyPrompts(day);
+  const results: { id?: string; km: number; ms?: number }[] = mine?.results ?? [];
   let carried = mine?.left;
   let answered = false;
   let left = STOP_MS, since = 0; // since = 0: the clock is stopped
@@ -83,7 +83,7 @@ export function expedition(host: SideHost): Side {
   const over = () => results.length >= STOPS && !answered;
   const total = () => results.reduce((n, r) => n + r.km, 0);
   const far = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
-  const keepClock = () => { if (daily && !answered && !over()) store.saveTrip({ day, results, left: remaining() }); };
+  const keepClock = () => { if (!answered && !over()) store.saveTrip({ day, results, left: remaining() }); };
 
   // ---- The map ----
   const land = svg('svg', { class: 'land', width: 1, height: 1 });
@@ -213,7 +213,7 @@ export function expedition(host: SideHost): Side {
     since = performance.now();
     box.value = say.textContent = '';
     root.dataset.stage = 'ask';
-    card.replaceChildren(el('p', { className: 'step', textContent: `${daily ? 'Today’s trip' : 'Practice trip'}, question ${results.length + 1} of ${STOPS}` }),
+    card.replaceChildren(el('p', { className: 'step', textContent: `Today’s trip, question ${results.length + 1} of ${STOPS}` }),
       el('h2', { textContent: list[results.length].text }), el('p', { textContent: 'The rarer your answer, the farther you get.' }));
     drawPips();
     showClock();
@@ -291,7 +291,7 @@ export function expedition(host: SideHost): Side {
     offer = undefined;
     const got = id ? reward(p, id) : 0;
     results.push({ id, km: got, ms: STOP_MS - left });
-    if (daily) store.saveTrip({ day, results });
+    store.saveTrip({ day, results });
     answered = true;
     box.blur();
     root.dataset.stage = 'told';
@@ -330,7 +330,7 @@ export function expedition(host: SideHost): Side {
   function finish() {
     since = 0;
     const sum = total(), took = results.reduce((n, r) => n + (r.ms ?? 0), 0);
-    const best = finishRound(daily ? 'soundings' : 'practice', sum, { ms: took, day: daily ? day : undefined })!;
+    const best = finishRound('soundings', sum, { ms: took, day })!;
     const passed = PLACES.filter(([km]) => km <= sum).pop();
     root.dataset.stage = 'done';
     drawPips();
@@ -340,29 +340,15 @@ export function expedition(host: SideHost): Side {
       ['Rarest answer', results[top].id ? `${nameOf(list[top], results[top].id!)}, ${far(results[top].km)}` : 'None this time'],
       ['Answered', `${results.filter((r) => r.id).length} of ${STOPS}`],
       ...(took ? [['Your time', clock(took)]] : []),
-      [daily ? 'Your record' : 'Practice record', far(best)],
-      ...(daily ? [['Days in a row', String(streak(store.days()))]] : []),
+      ['Your record', far(best)],
+      ['Days in a row', String(streak(store.days()))],
     ]) facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
     const seal = stamp(Number(day.slice(-2)), passed ? passed[1] : 'The driveway', new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), true, 'Got as far as');
     const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)}`;
-    card.replaceChildren(el('p', { className: 'step', textContent: daily ? 'That’s today’s trip. A new one tomorrow.' : 'End of the practice trip' }),
+    card.replaceChildren(el('p', { className: 'step', textContent: 'That’s today’s trip. A new one tomorrow.' }),
       el('div', { className: 'arrival' }, el('h2', { className: 'sum', textContent: far(sum) }), seal),
       facts,
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), el('button', { type: 'button', className: 'text', textContent: 'Practice trip', onclick() {
-        const next = freshPrompts(Math.random), b = this as HTMLButtonElement;
-        b.disabled = true;
-        void fill(next).then(() => {
-          if (!b.isConnected) return; // left for another game meanwhile
-          daily = false; results = []; carried = undefined; list = next;
-          drive(0, ask);
-          camps.replaceChildren();
-        }, () => { b.disabled = false; host.toast('The questions could not be loaded. Check your connection.', 6000); });
-      } }), ...(daily ? [el('button', { type: 'button', className: 'text', textContent: 'Copy result', onclick(e: Event) {
-        const b = e.currentTarget as HTMLElement;
-        const done = (t: string) => { b.textContent = t; };
-        if (!navigator.clipboard) return done('Needs an https page');
-        navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Copying was blocked'));
-      } })] : [])),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), copyButton(text)),
       el('ol', { className: 'log' }, ...results.map((r, i) =>
         el('li', {}, stopOf(list[i], r)))));
     host.refresh();

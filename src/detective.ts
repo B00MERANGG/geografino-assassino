@@ -1,6 +1,5 @@
 // Clock detective: a city somewhere, right now. Its clock, its sun and its weather say where.
 import { el } from './dom';
-import { shuffle } from './random';
 import { button, tap, type Side, type SideHost } from './side';
 import { svg } from './shapes';
 import { warm } from './sound';
@@ -92,12 +91,13 @@ function strip(light: [number, number][], now: number) {
 
 export function detective(host: SideHost): Side {
   const { map, plate } = host;
-  const list = shuffle(CITIES).slice(0, CASES);
-  const results: { km: number; got: number }[] = [];
+  const list = host.draw.deal(CITIES, CASES);
+  const saved = host.saved as { results: { km: number; got: number }[]; guesses: LonLat[]; helped: boolean; stage: string } | undefined;
+  const results: { km: number; got: number }[] = saved?.results ?? [];
   let reports: string[] | undefined, silent = false, closed = false;
   let at = 0, helped = false, total = 0, minute = '';
   let guess: LonLat | undefined, since = 0;
-  const guesses: LonLat[] = [];
+  const guesses: LonLat[] = saved?.guesses ?? [];
   let stage: 'look' | 'told' | 'over' = 'look';
 
   weather(list).then((r) => { reports = r; }, () => { silent = true; }).finally(() => { if (!closed && stage !== 'over') draw(); });
@@ -161,12 +161,16 @@ export function detective(host: SideHost): Side {
     plate.replaceChildren(
       el('div', { className: 'big' }, total.toLocaleString('en')),
       el('p', { textContent: `points out of ${(CASES * 1000).toLocaleString('en')}. Best: ${best.toLocaleString('en')}` }),
-      el('ul', { className: 'guesses' }, ...list.map((q, i) => el('li', {}, el('span', { textContent: q.name }), el('em', { textContent: `${Math.round(results[i].km).toLocaleString('en')} km off` })))));
+      el('ul', { className: 'guesses' }, ...list.map((q, i) => el('li', {}, el('span', { textContent: q.name }), el('em', { textContent: `${Math.round(results[i].km).toLocaleString('en')} km off` })))),
+      ...host.ending(results.map((r) => (r.got >= 800 ? '🟩' : r.got >= 500 ? '🟨' : r.got >= 200 ? '🟧' : '🟥')).join(''), `${total.toLocaleString('en')} points`));
     host.refresh();
   }
   map.pins = [];
   map.reset();
-  draw();
+  for (const r of results) total += r.got;
+  if (results.length) { at = results.length - 1; stage = 'told'; since = -1000; next(); }
+  if (saved?.stage === 'look') helped = saved.helped;
+  if (stage === 'look') draw();
   return {
     kind: 'clock',
     view: () => ({ score: total.toLocaleString('en'), of: 'points', over: stage === 'over' }),
@@ -180,5 +184,6 @@ export function detective(host: SideHost): Side {
     },
     tick() { if (stage !== 'over' && local(new Date(), list[at].zone).text !== minute) draw(); },
     close() { closed = true; map.pins = []; },
+    state: () => ({ results, guesses, helped, stage }),
   };
 }

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Game } from '../src/game';
 import { allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair } from '../src/rounds';
-import { FAME, STOPS, TOPICS, dailyPrompts, fill, forgive, freshPrompts, prompts, rank, read, reward } from '../src/questions';
+import { FAME, STOPS, TOPICS, dailyPrompts, fill, forgive, prompts, rank, read, reward } from '../src/questions';
 import { seeded } from '../src/random';
 import { SPECIAL, ask } from '../src/wording';
 import { byId, countries } from '../src/world';
@@ -73,7 +73,6 @@ describe('expedition', () => {
     expect(new Set(a.map((p) => p.topic)).size).toBe(STOPS);
     const next = dailyPrompts('2026-12-23').map((p) => p.text);
     for (const p of a) expect(next).not.toContain(p.text);
-    expect(freshPrompts(Math.random).length).toBe(STOPS);
   });
   it('scores 0 for wrong, 100 for obvious, 1000 for obscure', () => {
     for (const p of prompts) {

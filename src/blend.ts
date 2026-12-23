@@ -194,6 +194,7 @@ export function blender(host: SideHost): Side {
   let got: Partial<Record<Part, string>>[] = []; // what was found in every flag so far
   let picture: HTMLElement;
   const table = desk(plate);
+  const saved = host.saved as { level?: Level; got: typeof got; named: typeof named; tried: string[]; wrong: number; left: number; settled: boolean; over: boolean } | undefined;
 
   function choose() {
     table.open([el('p', { className: 'step', textContent: 'The sewing table' }), sewn(mix(blends()[0]))], [
@@ -209,7 +210,7 @@ export function blender(host: SideHost): Side {
   function start(l: Level) {
     level = l;
     watch.start(); // choosing a level is not playing yet
-    rounds = blends(l);
+    rounds = blends(l, host.draw.random);
     got = [];
     at = 0;
     show();
@@ -256,11 +257,19 @@ export function blender(host: SideHost): Side {
     const best = finishRound(blendRecord(level!), total);
     table.open([
       el('p', { className: 'step', textContent: 'Flags you took apart' }), el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
-      el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` })],
+      el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` }),
+      ...host.ending(got.map((g) => PARTS.map((p) => (g[p] ? '🟩' : '🟥')).join('')).join(' '), `${total} of ${BLENDED}, ${LEVELS[level!].name.toLowerCase()}`)],
       rounds.map((m, i) => el('div', { className: 'recipe' }, mix(m), el('span', {}, ...PARTS.map((p) => el('em', { className: got[i][p] ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(got[i][p] ?? m[p][0])}${got[i][p] ? '' : ', missed'}` }))))), true);
     host.refresh();
   }
-  choose();
+  if (saved?.level) {
+    level = saved.level;
+    rounds = blends(level, host.draw.random);
+    got = saved.got;
+    for (const g of [...got, ...(saved.settled ? [] : [saved.named])]) total += PARTS.filter((p) => g[p]).length;
+    if (got.length) { at = got.length - 1; next(); } else show();
+    if (!saved.settled && !over) { ({ named, tried, wrong, left } = saved); draw(); }
+  } else choose();
   return {
     kind: 'blend',
     get names() { return level === 'hard' ? allFlags : undefined; },
@@ -292,5 +301,6 @@ export function blender(host: SideHost): Side {
     },
     pause(on) { if (!on) last = performance.now(); },
     close() {},
+    state: () => ({ level, got, named, tried, wrong, left, settled, over }),
   };
 }

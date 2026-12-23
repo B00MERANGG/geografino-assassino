@@ -1,6 +1,6 @@
 // Ghost countries: places that are gone. Find where they were on today's map, then say when.
 import { el } from './dom';
-import { shuffle, type Random } from './random';
+import { type Random } from './random';
 import { button, plural, tap, type Side, type SideHost } from './side';
 import { play } from './sound';
 import { finishRound } from './watch';
@@ -97,20 +97,20 @@ const MIST = '#8fd3e6';
 
 export function ghosts(host: SideHost): Side {
   const { map, plate } = host;
-  const list = shuffle(GHOSTS).slice(0, ROUNDS);
-  const marks: { place: boolean; time: boolean }[] = [];
+  const list = host.draw.deal(GHOSTS, ROUNDS), dates = list.map((q) => years(q, host.draw.random));
+  const saved = host.saved as { marks: { place: boolean; time: boolean }[]; stage: 'where' | 'when' | 'told' | 'over'; place: boolean; missed: string[]; taps: number } | undefined;
+  const marks: { place: boolean; time: boolean }[] = saved?.marks ?? [];
   let at = 0, taps = 0, total = 0;
   let stage: 'where' | 'when' | 'told' | 'over' = 'where';
   let place = false, chosen: number | undefined;
   let since = 0;
   let missed: string[] = [];
-  let quiz = years(list[0]);
+  let quiz = dates[0];
 
   const span = (q: Ghost) => `${year(q.from)} to ${year(q.to)}`;
   function start() {
-    const q = list[at];
     stage = 'where'; missed = []; taps = 0; place = false; chosen = undefined;
-    quiz = years(q);
+    quiz = dates[at];
     map.clearMarks();
     map.selected = undefined;
     map.reset();
@@ -174,10 +174,17 @@ export function ghosts(host: SideHost): Side {
       el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${HAUNTED}` })),
       el('p', { textContent: `Best: ${best}. One point for the place, one for the time.` }),
       el('ul', { className: 'guesses' }, ...list.map((q, i) => el('li', { className: marks[i].place || marks[i].time ? '' : 'wrong' },
-        el('span', { textContent: q.name }), el('em', { textContent: marks[i].place && marks[i].time ? span(q) : marks[i].place ? 'place only' : marks[i].time ? 'time only' : 'missed' })))));
+        el('span', { textContent: q.name }), el('em', { textContent: marks[i].place && marks[i].time ? span(q) : marks[i].place ? 'place only' : marks[i].time ? 'time only' : 'missed' })))),
+      ...host.ending(marks.map((m) => (m.place && m.time ? '🟩' : m.place || m.time ? '🟨' : '🟥')).join(''), `${total} of ${HAUNTED}`));
     host.refresh();
   }
-  start();
+  for (const m of marks) total += Number(m.place) + Number(m.time);
+  if (saved?.stage === 'told' || saved?.stage === 'over') { at = marks.length - 1; stage = 'told'; next(); } else {
+    at = marks.length;
+    start();
+    if (saved?.stage === 'when') found(saved.place);
+    else if (saved?.taps) { ({ taps, missed } = saved); for (const id of missed) map.paint(id, '#b9493a'); draw(); }
+  }
   return {
     kind: 'ghosts',
     view: () => ({ score: String(total), of: `of ${HAUNTED}`, over: stage === 'over' }),
@@ -195,5 +202,6 @@ export function ghosts(host: SideHost): Side {
       if (++taps >= TAPS) found(false); else draw();
     },
     close() {},
+    state: () => ({ marks, stage, place, missed, taps }),
   };
 }

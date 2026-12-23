@@ -5,6 +5,7 @@ import { Matcher } from './match';
 import { geoPath } from 'd3-geo';
 import { blender } from './blend';
 import { beam, desk, pinned, stamp, ticket } from './desk';
+import type { Draw } from './daily';
 import { detective } from './detective';
 import { expedition } from './expedition';
 import { ghosts } from './ghosts';
@@ -33,6 +34,12 @@ export interface SideHost {
   /** Open the front page. */
   menu(): void;
   passport(): void;
+  /** Where the questions come from: the day, or chance. */
+  draw: Draw;
+  /** What `state()` said when this round of the day was left. */
+  saved?: unknown;
+  /** For the end screen of a round of the day: the result to copy. Nothing after a practice round. */
+  ending(squares: string, said: string): HTMLElement[];
   /** Something on the top bar changed. */
   refresh(): void;
 }
@@ -58,6 +65,8 @@ export interface Side {
   pause?(on: boolean): void;
   giveUp?(): void;
   close(): void;
+  /** Enough to go on later with a round of the day. */
+  state?(): unknown;
 }
 
 /** Games that need the map. The others get the whole page to themselves. */
@@ -114,8 +123,9 @@ function pointsOf(map: WorldMap, c: Country): ArrayLike<number> {
 
 function heat(host: SideHost): Side {
   const { map, plate } = host;
-  const goal = pick(countries, Math.random);
-  const tried: { c: Country; km: number }[] = [];
+  const goal = host.draw.deal(countries, 1)[0];
+  const saved = host.saved as { tried: [string, number][]; done?: 'won' | 'lost' } | undefined;
+  const tried: { c: Country; km: number }[] = (saved?.tried ?? []).map(([id, km]) => ({ c: byId.get(id)!, km }));
   let done: 'won' | 'lost' | undefined;
   map.reset();
   function draw() {
@@ -134,7 +144,8 @@ function heat(host: SideHost): Side {
         return el('li', { className: t === latest ? 'latest' : '' },
           el('button', { type: 'button', onclick: () => map.flyToCountry(t.c) }, swatch, el('span', { textContent: t.c.name }),
             el('em', { textContent: t.c === goal ? 'found' : t.km ? km(t.km) : 'next door' })));
-      })));
+      })),
+      ...(done ? host.ending(tried.map((t) => (t.c === goal ? '🟩' : t.km < 1 ? '🟥' : t.km < 1000 ? '🟧' : t.km < 3000 ? '🟨' : '🟦')).join(''), done === 'won' ? plural(tried.length, 'guess', 'guesses') : 'Not found') : []));
     host.refresh();
   }
   function end(how: 'won' | 'lost') {
@@ -144,6 +155,8 @@ function heat(host: SideHost): Side {
     map.flyToCountry(goal);
     finishRound('heat', how === 'won' ? tried.length : undefined, { lower: true });
   }
+  for (const t of tried) if (t.c !== goal) map.paint(t.c.id, heatColour(t.km));
+  if (saved?.done) end(saved.done);
   draw();
   return {
     kind: 'heat',
@@ -167,6 +180,7 @@ function heat(host: SideHost): Side {
     },
     giveUp() { if (!done) { end('lost'); draw(); } },
     close() {},
+    state: () => ({ tried: tried.map((t) => [t.c.id, t.km]), done }),
   };
 }
 
@@ -177,12 +191,13 @@ const FITS = { on: '#5f9a5b', near: '#dda945', off: '#b9493a' };
 /** From one country to another by memory. Only countries that were named appear; nothing shows what lies between. */
 function crossing(host: SideHost): Side {
   const { map, plate } = host;
-  const [from, to] = routePair();
+  const [from, to] = routePair(host.draw.random);
+  const saved = host.saved as { named: [string, 'on' | 'near' | 'off'][]; done?: 'won' | 'lost' } | undefined;
   const shortest = route(from.id, to.id)!;
   const need = shortest.length - 2, most = allowance(need);
   const table = desk(plate);
-  const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = [];
-  let done: 'won' | 'lost' | undefined;
+  const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = (saved?.named ?? []).map(([id, fit]) => ({ c: byId.get(id)!, fit }));
+  let done = saved?.done;
   // About one unit per pixel, so that names stay readable and shapes don't shrink to dots.
   const W = 350, H = plate.clientWidth < 700 ? 270 : 370;
   // The frame leaves room for the whole trip, so that it doesn't jump about.
@@ -239,7 +254,7 @@ function crossing(host: SideHost): Side {
           li.style.setProperty('--c', FITS[n.fit]);
           return li;
         })),
-      ...(done ? [] : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })])], false);
+      ...(done ? host.ending(named.map((n) => ({ on: '🟩', near: '🟨', off: '🟥' })[n.fit]).join(''), done === 'won' ? `${named.length} named, ${need} needed` : 'Didn’t arrive') : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })])], false);
     host.refresh();
   }
   draw();
@@ -260,6 +275,7 @@ function crossing(host: SideHost): Side {
     },
     giveUp() { if (!done) { end('lost'); draw(); } },
     close() {},
+    state: () => ({ named: named.map((n) => [n.c.id, n.fit]), done }),
   };
 }
 
@@ -292,11 +308,12 @@ const PAPERS = ['#c9685a', '#2f6f73', '#c89b4a', '#5d7d4a', '#8a5a86'];
 function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const { map, plate, region } = host;
   const pool = countries.filter((c) => (region === 'World' || c.continent === region) && (kind !== 'outline' || !c.tiny) && (kind !== 'capitals' || !NO_CAPITAL.has(c.id)));
-  const extra = kind === 'flags' ? shuffle(flagged(region)[1]).slice(0, LANDS) : [];
-  const list: (Country | Land)[] = shuffle([...extra, ...shuffle(pool).slice(0, ROUNDS - extra.length)]);
+  const extra = kind === 'flags' ? host.draw.deal(flagged(region)[1], LANDS) : [];
+  const list: (Country | Land)[] = shuffle([...extra, ...host.draw.deal(pool as Country[], ROUNDS - extra.length)], host.draw.random);
+  const saved = host.saved as { marks: boolean[]; shown: boolean; tried: string[]; wrong: string[]; tries: number } | undefined;
   const capitalOf = (c: Country | Land) => 'capital' in c ? c.capital : '';
   const key = `${kind}|${region}`;
-  const marks: boolean[] = [];
+  const marks: boolean[] = saved?.marks ?? [];
   let tries = 0, shown = false;
   let tried: string[] = []; // wrong guesses for this question; the same one only counts once
   let wrong: string[] = []; // and how they are written on the page
@@ -330,6 +347,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
           el('div', { className: 'big' }, String(right()), el('small', { textContent: ` of ${list.length}` })),
           el('p', { textContent: right() === list.length ? 'Every single one. Nothing left to learn here.' : `Your best is ${best}.` }),
           el('div', { className: 'stamps' }, ...list.flatMap((c, i) => (marks[i] ? [stamp(i, kind === 'capitals' ? capitalOf(c).split(' / ')[0] : c.name, `No. ${i + 1}`)] : []))),
+          ...host.ending(marks.map((m) => (m ? '🟩' : '🟥')).join(''), `${right()} of ${list.length}`),
         ], [el('ul', { className: 'met' }, ...list.map((c, i) => el('li', { className: marks[i] ? '' : 'no' },
           thumb(c, i), el('b', {}, c.name, ...(kind === 'capitals' ? [el('small', { textContent: capitalOf(c) })] : [])), el('em', { textContent: marks[i] ? 'right' : 'missed' }))))], true);
       host.refresh();
@@ -362,6 +380,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     if (good) timer = setTimeout(next, 1600);
   }
   next();
+  if (saved && !saved.shown && saved.tries && !over()) { ({ tries, tried, wrong } = saved); draw(); }
   return {
     kind,
     names: kind === 'flags' ? allFlags : undefined,
@@ -399,6 +418,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       if (++tries >= TRIES) settle(false); else draw();
     },
     close() { clearTimeout(timer); },
+    state: () => ({ marks, shown, tried, wrong, tries }),
   };
 }
 
@@ -407,8 +427,11 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
 function bigger(host: SideHost): Side {
   const { map, plate } = host;
   const table = desk(plate, true);
+  const saved = host.saved as { streak: number; chosen?: string } | undefined, { random } = host.draw;
   let streak = 0, over = false, busy = false;
-  let pair = sizePair(0);
+  let pair = sizePair(0, undefined, random);
+  while (streak < (saved?.streak ?? 0)) pair = sizePair(++streak, pair[1], random);
+  let last: Country | undefined; // the wrong choice that ended it
   let timer: ReturnType<typeof setTimeout> | undefined;
   const area = (c: Country) => `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`;
   /** Both countries at one scale: the larger one fills its box. */
@@ -435,7 +458,8 @@ function bigger(host: SideHost): Side {
         b.classList.toggle('no', chosen === c && c !== large);
         return b;
       })),
-      el('p', { textContent: over ? `Your streak was ${streak}.` : chosen ? 'Both drawn at the same scale.' : 'By area, lakes included.' })], [], !chosen);
+      el('p', { textContent: over ? `Your streak was ${streak}.` : chosen ? 'Both drawn at the same scale.' : 'By area, lakes included.' }),
+      ...(over ? host.ending('', `${streak} in a row`) : [])], [], !chosen);
     host.refresh();
   }
   function choose(c: Country) {
@@ -447,15 +471,17 @@ function bigger(host: SideHost): Side {
       streak++;
       store.bump('size', streak);
       draw(c);
-      timer = setTimeout(() => { pair = sizePair(streak, pair[1]); show(); }, 1500);
-    } else { over = true; finishRound('size', streak); draw(c); }
+      timer = setTimeout(() => { pair = sizePair(streak, pair[1], random); show(); }, 1500);
+    } else end(c);
   }
-  show();
+  function end(c: Country) { over = true; last = c; finishRound('size', streak); draw(c); }
+  if (saved?.chosen) end(byId.get(saved.chosen)!); else show();
   return {
     kind: 'size',
     view: () => ({ score: String(streak), of: 'in a row', over }),
     enter() {},
     close() { clearTimeout(timer); },
+    state: () => ({ streak, chosen: last?.id }),
   };
 }
 

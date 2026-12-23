@@ -1,9 +1,10 @@
 // One stopwatch for whichever small game is open, and the book in which every finished round is written.
 import { store } from './storage';
 
-let since = 0, banked = 0, running = false;
+let since = 0, banked = 0, running = false, written = false;
 export const watch = {
-  start() { banked = 0; since = Date.now(); running = true; },
+  /** `from`: time that was already played. `done`: the round was finished and written down before, and is only shown again. */
+  start(from = 0, done = false) { banked = from; since = done ? 0 : Date.now(); running = !done; written = done; },
   /** The clock stands still while the menu is open. */
   hold(on: boolean) {
     if (on && since) { banked += Date.now() - since; since = 0; } else if (!on && running && !since) since = Date.now();
@@ -19,6 +20,7 @@ export interface Round { /** Fewer is better. */ lower?: boolean; /** Measured b
 /** A round is over: write it down and return the best score so far. Without a score it was given up. */
 export function finishRound(key: string, value?: number, { lower = false, ms, day }: Round = {}): number | undefined {
   watch.stop();
+  if (written) { verdict = ''; return store.record(key); }
   const took = ms ?? watch.ms(), old = store.record(key), before = store.log(key);
   const same = value !== undefined && old === value, first = old === undefined;
   if (!day || before?.day !== day) store.write(key, { value, ms: took, lower });

@@ -4,7 +4,7 @@ import { batch1 } from './batch-1';
 import { typos } from './match';
 import { soundsLike } from './alike';
 import { normalize } from './normalize';
-import { pick, seeded, shuffle, type Random } from './random';
+import { seeded, shuffle } from './random';
 import { ask } from './wording';
 import { countries, type Continent, type Country } from './world';
 
@@ -222,12 +222,7 @@ export async function fill(list: Prompt[]): Promise<void> {
 const farAway = new Set((long.fresh as string[][]).filter(([, how]) => how === 'far').map(([text]) => text));
 const landmarks = (far: boolean) => prompts.filter((p) => p.topic === 'landmarks' && farAway.has(p.kind) === far);
 
-/** Seven questions, one from every topic, in a random order. */
-export function freshPrompts(random: Random): Prompt[] {
-  return shuffle(TOPICS.map((t) => pick(t === 'landmarks' ? landmarks(random() < 1 / 3) : prompts.filter((p) => p.topic === t), random)), random);
-}
-
-/** The same for everyone on a day. Every topic goes round in a fixed order, so a question only comes back after all the others. */
+/** Seven questions, one from every topic. The same for everyone on a day. Every topic goes round in a fixed order, so a question only comes back after all the others. */
 export function dailyPrompts(day: string): Prompt[] {
   const n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5);
   return shuffle(TOPICS.map((t) => {

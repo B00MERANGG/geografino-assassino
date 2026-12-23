@@ -1,5 +1,6 @@
 // The player's passport: who they are, how far they have come, and a visa for every game.
 import { BLENDED, blendRecord } from './blend';
+import { DAILY } from './daily';
 import { el } from './dom';
 import { clock, type Region } from './game';
 import { HAUNTED } from './ghosts';
@@ -70,6 +71,7 @@ export function fillPassport(box: HTMLDialogElement, go: (id: GameId) => void) {
   const facts = el('dl');
   for (const [k, v] of [
     ['Today’s expedition', now],
+    ['Today’s other rounds', `${[...DAILY].filter((k) => store.daily(k, day)?.over).length} of ${DAILY.size}`],
     ['Games played', `${done} of ${GAMES.length}`],
     ['Countries named', `${named} of ${countries.length} (${Math.floor((100 * named) / countries.length)}%)`],
     ['Rounds finished', logs.reduce((n, l) => n + l.rounds, 0).toLocaleString('en')],

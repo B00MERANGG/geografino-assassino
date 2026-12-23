@@ -5,6 +5,8 @@ import type { RoundKind } from './rounds';
 export interface Settings { mode: Mode | RoundKind; region: Region; projection: Projection; theme?: 'light' | 'dark' }
 /** Today's expedition. */
 export interface Trip { day: string; results: { id?: string; km: number; /** Time it took to answer. */ ms?: number }[]; /** Time left for the open question, so that leaving doesn't win more. */ left?: number }
+/** Today's round of one game, finished or not. `state` belongs to the game itself. */
+export interface DailyRound { day: string; state: unknown; ms: number; over: boolean; /** The result in words. */ said?: string }
 export interface Best { found: number; total: number; ms: number; /** Mistakes; unknown for scores from before these were counted. */ wrong?: number }
 /** Everything that is remembered about one game in one region. */
 export interface Log { rounds: number; ms: number; /** The latest round. */ day: string; last?: number; lastMs: number; lastWrong?: number; /** The best round that was timed. */ best?: number; bestMs?: number }
@@ -65,6 +67,8 @@ export const store = {
     if (!days.includes(day)) write('days', [...days, day]);
   },
   /** The days on which something was played, oldest first. */
+  daily(kind: string, day: string): DailyRound | undefined { const r = read<Record<string, DailyRound>>('daily')?.[kind]; return r?.day === day ? r : undefined; },
+  saveDaily: (kind: string, r: DailyRound) => write('daily', { ...read<Record<string, DailyRound>>('daily'), [kind]: r }),
   days: (): string[] => read<string[]>('days') ?? [],
   name: () => read<string>('name') ?? '',
   saveName: (n: string) => write('name', n || undefined),
