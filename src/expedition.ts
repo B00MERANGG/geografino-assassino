@@ -1,10 +1,11 @@
 // The expedition: seven questions, one long drive over a paper map that is only drawn where you have been.
+import { stamp } from './desk';
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
 import { rarest, scraps } from './rare';
 import { RANKS, STOPS, STOP_MS, FAR, dailyPrompts, fill, forgive, freshPrompts, isName, rank, read, reward, type Prompt, type Reply } from './questions';
 import { seeded } from './random';
-import { today } from './rounds';
+import { streak, today } from './rounds';
 import { svg } from './shapes';
 import type { Side, SideHost } from './side';
 import { play, soundSwitch } from './sound';
@@ -295,11 +296,11 @@ export function expedition(host: SideHost): Side {
     box.blur();
     root.dataset.stage = 'told';
     const r = rank(got), best = p.answers[p.answers.length - 1];
-    const stamp = el('strong', { className: 'stamp', textContent: r.name });
-    stamp.style.setProperty('--c', r.colour);
+    const label = el('strong', { className: 'stamp', textContent: r.name });
+    label.style.setProperty('--c', r.colour);
     const mine = p.answers.find((a) => a.id === id), fact = mine && factOn(p, mine);
     card.replaceChildren(el('p', { className: 'step', textContent: p.text }),
-      el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), stamp, el('b', { className: 'plus', textContent: id ? `+${far(got)}` : '0 km' })),
+      el('div', { className: 'verdict' }, el('h2', { textContent: id ? nameOf(p, id) : 'Out of time' }), label, el('b', { className: 'plus', textContent: id ? `+${far(got)}` : '0 km' })),
       ...(mine && about(p, mine) ? [el('p', { className: 'about', textContent: about(p, mine) })] : []),
       ...(fact ? [el('p', { className: 'trivia', textContent: fact })] : []),
       el('p', { textContent: id === best.id ? 'Nobody gets farther than that.' : `Would have got you farthest: ${best.name}` }),
@@ -309,12 +310,12 @@ export function expedition(host: SideHost): Side {
     const at = total(), go = () => { drive(at, () => { if (id) camp(at, p, id, true); }); focus(); };
     if (id && id === best.id) {
       play(6);
-      show = rarest(root, nameOf(p, id), `+${far(got)}`, () => { show = undefined; scraps(root, stamp, r.colour, 90); go(); });
+      show = rarest(root, nameOf(p, id), `+${far(got)}`, () => { show = undefined; scraps(root, label, r.colour, 90); go(); });
       return;
     }
     const level = RANKS.length - 1 - RANKS.indexOf(r);
     play(id ? Math.min(5, level) : 'late');
-    if (id) scraps(root, stamp, r.colour, [0, 0, 8, 18, 36, 64][Math.min(5, level)]);
+    if (id) scraps(root, label, r.colour, [0, 0, 8, 18, 36, 64][Math.min(5, level)]);
     go();
   }
   /** One question of the finished trip. All its answers unfold below it; until the trip is over they stay secret. */
@@ -333,13 +334,21 @@ export function expedition(host: SideHost): Side {
     const passed = PLACES.filter(([km]) => km <= sum).pop();
     root.dataset.stage = 'done';
     drawPips();
+    const top = results.reduce((a, r, i) => (r.id && r.km > (results[a].id ? results[a].km : -1) ? i : a), 0);
+    const facts = el('dl', { className: 'facts' });
+    for (const [k, v] of [
+      ['Rarest answer', results[top].id ? `${nameOf(list[top], results[top].id!)}, ${far(results[top].km)}` : 'None this time'],
+      ['Answered', `${results.filter((r) => r.id).length} of ${STOPS}`],
+      ...(took ? [['Your time', clock(took)]] : []),
+      [daily ? 'Your record' : 'Practice record', far(best)],
+      ...(daily ? [['Days in a row', String(streak(store.days()))]] : []),
+    ]) facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+    const seal = stamp(Number(day.slice(-2)), passed ? passed[1] : 'The driveway', new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), true, 'Got as far as');
     const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)}`;
     card.replaceChildren(el('p', { className: 'step', textContent: daily ? 'That’s today’s trip. A new one tomorrow.' : 'End of the practice trip' }),
-      el('div', { className: 'verdict' }, el('h2', { className: 'sum', textContent: far(sum) })),
-      el('p', { textContent: `${passed ? `You made it to “${passed[1]}”.` : 'You barely left the driveway.'} Your ${daily ? 'record' : 'practice record'}: ${far(best)}.${took ? ` Your answers took ${clock(took)}.` : ''}` }),
-      el('ol', { className: 'log' }, ...results.map((r, i) =>
-        el('li', {}, stopOf(list[i], r)))),
-      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'Practice trip', onclick() {
+      el('div', { className: 'arrival' }, el('h2', { className: 'sum', textContent: far(sum) }), seal),
+      facts,
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), el('button', { type: 'button', className: 'text', textContent: 'Practice trip', onclick() {
         const next = freshPrompts(Math.random), b = this as HTMLButtonElement;
         b.disabled = true;
         void fill(next).then(() => {
@@ -353,7 +362,9 @@ export function expedition(host: SideHost): Side {
         const done = (t: string) => { b.textContent = t; };
         if (!navigator.clipboard) return done('Needs an https page');
         navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Copying was blocked'));
-      } })] : [])));
+      } })] : [])),
+      el('ol', { className: 'log' }, ...results.map((r, i) =>
+        el('li', {}, stopOf(list[i], r)))));
     host.refresh();
     focus();
   }

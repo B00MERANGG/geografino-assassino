@@ -56,8 +56,8 @@ export const beam = (tip: 'left' | 'right' | '') => el('div', { className: `beam
 export const pinned = (what: Node, className = '') => el('div', { className: `pinned ${className}` }, what, el('i'), el('i'));
 
 /** A border stamp: `n` picks its shape and ink, so that they don't all look alike. */
-export function stamp(n: number, name: string, line: string, good = true): HTMLElement {
-  const s = el('div', { className: `stamp ${good ? `s${n % 4}` : 'missed'}` }, el('small', { textContent: good ? 'Seen' : 'Missed' }), el('b', { textContent: name }), el('span', { textContent: line }));
+export function stamp(n: number, name: string, line: string, good = true, top = good ? 'Seen' : 'Missed'): HTMLElement {
+  const s = el('div', { className: `seal ${good ? `s${n % 4}` : 'missed'}` }, el('small', { textContent: top }), el('b', { textContent: name }), el('span', { textContent: line }));
   s.style.setProperty('--tilt', `${[-7, 5, -4, 8, -9, 3, 6][n % 7]}deg`);
   s.style.setProperty('--size', String(Math.min(1, 13 / Math.max(...name.split(' ').map((w) => w.length), name.length * 0.62))));
   return s;

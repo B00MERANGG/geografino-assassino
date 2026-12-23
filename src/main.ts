@@ -157,7 +157,7 @@ $('plate').addEventListener('click', (e) => {
 });
 // Start typing anywhere.
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || menu.open || confirmBox.open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || menu.open || confirmBox.open || passport.open) return;
   if (e.key === 'Escape') { closeCard(); return; }
   if (side && e.key.length === 1 && e.key !== ' ' && !input.hidden && document.activeElement !== input) { input.focus({ preventScroll: true }); return; }
   if (side) return;
@@ -486,6 +486,7 @@ function openSide(kind: RoundKind) {
     flash: (good: boolean, colour?: string, mute?: boolean) => flash(good ? 'good' : 'bad', colour, mute),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
+    passport: () => showPassport(),
   };
   side = undefined;
   input.value = '';
@@ -655,7 +656,11 @@ $('cancelMenu').onclick = () => menu.close();
 $('resumeSaved').onclick = () => { if (side) closeSide(); menu.close(); };
 $('menuButton').onclick = openMenu;
 const passport = $<HTMLDialogElement>('passport');
-$('openPassport').onclick = () => { fillPassport(passport, (id) => { board.aim(id); board.focus(); }); passport.showModal(); };
+function showPassport() {
+  fillPassport(passport, (id) => { if (!menu.open) openMenu(); board.aim(id); board.focus(); });
+  passport.showModal();
+}
+$('openPassport').onclick = showPassport;
 passport.addEventListener('click', (e) => { if (e.target === passport) passport.close(); }); // beside the pages
 $('again').onclick = () => { if (side) openSide(side.kind); else openMenu(); };
 $('showResults').onclick = () => showResults();

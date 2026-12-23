@@ -4,7 +4,7 @@ import { el } from './dom';
 import { clock, type Region } from './game';
 import { HAUNTED } from './ghosts';
 import { GAMES, type GameId } from './menu';
-import { today } from './rounds';
+import { streak, today } from './rounds';
 import { store, type Log } from './storage';
 import { CONTINENTS, countries } from './world';
 
@@ -44,16 +44,7 @@ export function visa(id: GameId): Visa {
   }
 }
 
-/** Days in a row up to today; yesterday still counts while today isn't over. */
-export function streak(days: string[], day = today()): number {
-  const before = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-  const all = new Set(days);
-  let d = all.has(day) ? day : before(day), n = 0;
-  while (all.has(d)) { n++; d = before(d); }
-  return n;
-}
-
-const written = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+export const written = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const plain = (s: string) => s.normalize('NFD').replace(/[^a-z0-9 ]/gi, '').trim().toUpperCase().replace(/ +/g, '<');
 
 /** Fill the passport. `go` opens a game in the menu. */

@@ -4,7 +4,8 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => box.get(k) ?? null, setI
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 const { Game } = await import('../src/game');
 const { beats, store } = await import('../src/storage');
-const { streak, visa } = await import('../src/passport');
+const { visa } = await import('../src/passport');
+const { streak } = await import('../src/rounds');
 const { finishRound } = await import('../src/watch');
 
 beforeEach(() => box.clear());

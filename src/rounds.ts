@@ -97,3 +97,12 @@ export function heading(a: Country, b: Country): string {
   const angle = Math.atan2(dot(b.vec, [...east]), dot(b.vec, [...north]));
   return POINTS[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
 }
+
+/** Days in a row up to today; yesterday still counts while today isn't over. */
+export function streak(days: string[], day = today()): number {
+  const before = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  const all = new Set(days);
+  let d = all.has(day) ? day : before(day), n = 0;
+  while (all.has(d)) { n++; d = before(d); }
+  return n;
+}

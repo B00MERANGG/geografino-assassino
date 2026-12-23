@@ -32,6 +32,7 @@ export interface SideHost {
   clearInput(): void;
   /** Open the front page. */
   menu(): void;
+  passport(): void;
   /** Something on the top bar changed. */
   refresh(): void;
 }
