@@ -472,18 +472,11 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 #regionChoice label:has(:checked)::before { width: 22px; }
 #regionChoice em { margin-left: auto; font-style: normal; font-weight: 420; color: var(--soft); font-variant-numeric: tabular-nums; }
 /* Time is picked on a ruler. */
-#limitChoice { display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; position: relative; }
-#limitChoice legend { margin-bottom: 4px; }
-#limitChoice label { height: 48px; border-bottom: 1.5px solid var(--ink); font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
-#limitChoice label::after { content: ''; position: absolute; left: 0; bottom: 0; width: 1.5px; height: 13px; background: var(--ink); }
-#limitChoice label span { position: absolute; left: 0; top: 4px; }
-#limitChoice label:has(:checked) { font-weight: 760; }
-#limitChoice label:has(:checked)::after { width: 13px; background: var(--danger); }
 #setup .actions { flex-wrap: wrap; padding-top: 6px; }
 #start { min-width: 150px; font-size: 19px; height: 54px; }
 #best { margin: 14px 0 0; color: var(--soft); }
 #warning { margin: -4px 0 12px; color: var(--danger); font-weight: 560; }
-@media (hover: hover) { #regionChoice label:hover, #limitChoice label:hover span { text-decoration: underline 2px; text-underline-offset: 4px; } }
+@media (hover: hover) { #regionChoice label:hover { text-decoration: underline 2px; text-underline-offset: 4px; } }
 
 @media (max-width: 1080px) and (min-width: 701px) {
   #bar { grid-template-columns: auto minmax(140px, 1fr) auto auto; column-gap: 18px; }
@@ -561,6 +554,46 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .cramped #plate { max-height: 52%; }
 .cramped #plate .flag { height: 72px; }
 .cramped #plate .outline svg { height: 96px; }
+#slips { margin-left: 10px; color: var(--danger); }
+#verdict { font: italic 17px var(--water); white-space: nowrap; } #verdict:empty { display: none; }
+/* ---- The passport ---- */
+#board #openPassport { position: absolute; right: 26px; top: 66px; height: auto; padding: 0; display: grid; justify-items: center; gap: 8px; color: var(--pale); font: italic 17px var(--water); }
+#openPassport svg { width: 62px; height: auto; rotate: 5deg; transition: rotate .25s, scale .25s; }
+#openPassport:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+@media (hover: hover) { #openPassport:hover svg { rotate: -3deg; scale: 1.08; } }
+#passport { width: min(1040px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 28px); padding: 0; overflow: auto; border: 10px solid #7d2e28; background: #f7ecd2; color: #24180f; --ink: #24180f; --soft: #6d5a45; }
+#passport::backdrop { background: #020309b8; }
+#passport[open] { animation: laid .3s ease-out; }
+#passport .close { position: absolute; top: 10px; right: 10px; z-index: 1; color: #24180f; }
+.papers { display: grid; grid-template-columns: 5fr 7fr; min-height: min(600px, calc(100dvh - 48px)); }
+.papers section { padding: 26px 30px 24px; min-width: 0; background: repeating-radial-gradient(circle at 30% 120%, transparent 0 9px, #2f6f731c 9px 10px); }
+.holder { display: flex; flex-direction: column; border-right: 2px solid #24180f; }
+.papers h2, .papers h3 { margin: 0 0 14px; font: 700 34px/1.1 var(--water); color: #7d2e28; } .papers h3 { font-size: 22px; grid-column: 1 / -1; margin: 4px 0 2px; }
+.holder label span { display: block; color: var(--soft); font-size: 14px; }
+.holder label input { position: static; opacity: 1; width: 100%; height: 42px; padding: 0; cursor: text; border: 0; border-bottom: 2px solid #24180f; border-radius: 0; background: none; outline-offset: 4px; font: 700 23px var(--water); color: #24180f; }
+.holder label input::placeholder { color: var(--soft); font-weight: 400; font-style: italic; opacity: 1; }
+.holder dl { display: grid; grid-template-columns: auto 1fr; margin: 18px 0; font-size: 15.5px; }
+.holder dt, .holder dd { margin: 0; padding: 7px 0; border-bottom: 1px solid #24180f2b; } .holder dt { color: var(--soft); } .holder dd { text-align: right; font-weight: 640; font-variant-numeric: tabular-nums; }
+.strip { margin: auto 0 0; font: 500 clamp(11px, 1.12vw, 14px)/1.6 ui-monospace, Consolas, monospace; white-space: nowrap; overflow: hidden; }
+.visas { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; align-content: start; }
+.visa { --c: #1f5f63; position: relative; height: auto; min-height: 62px; padding: 7px 12px 8px; display: grid; align-content: center; text-align: left; white-space: normal; color: var(--c); border: 2px solid var(--c); background: #f7ecd2; font-weight: 450; }
+.visa.v1 { --c: #8a2f5c; } .visa.v2 { --c: #2d4a8a; }
+.visa b { font: 700 16.5px/1.25 var(--water); } .visa span { font-size: 14px; font-weight: 600; } .visa small { font-size: 12.5px; }
+.visa.blank { color: var(--soft); border: 1.5px dashed #24180f59; background: none; } .visa.blank span { font-weight: 450; }
+.visa.perfect { background: #f3d98a; } .visa em { position: absolute; right: 8px; top: 7px; rotate: 5deg; padding: 1px 7px; border: 1.5px solid; font: italic 13px var(--water); }
+@media (hover: hover) { .visa:hover { outline: 2px solid var(--c); } }
+@media (max-width: 760px) {
+  .papers { grid-template-columns: 1fr; } .papers section { padding: 20px 18px; } .holder { border-right: 0; border-bottom: 2px solid #24180f; }
+  .visas { grid-template-columns: 1fr 1fr; gap: 8px; } .visa { padding: 6px 9px 7px; } .visa b { font-size: 15px; } .visa span { font-size: 13px; } .visa small { font-size: 12px; } .visa em { position: static; justify-self: start; margin-top: 3px; }
+  .strip { font-size: min(14px, 3.7vw); margin-top: 6px; } #passport { border-width: 7px; }
+}
+@media (max-width: 759px) and (orientation: portrait) {
+  #board #openPassport { right: 12px; top: 10px; } #openPassport span { position: absolute; clip-path: inset(50%); } #openPassport svg { width: 34px; }
+  #board .tally { right: 60px; }
+}
+@media (max-height: 560px) and (orientation: landscape) { #openPassport svg { width: 40px; } }
+@media (max-width: 700px) { #slips { display: block; margin: 0; } }
+
 /* ---- The traveller's desk: a notebook on a table, for the quizzes ---- */
 .page #plate:has(.desktop) { padding: 0; color: #24180f; --ink: #24180f; --soft: #6d5a45; --line: #24180f40; --paper: #f7ecd2; --danger: #a8392b;
   background: #7a4b2c repeating-linear-gradient(90deg, #24180f 0 2px, transparent 2px 190px); }

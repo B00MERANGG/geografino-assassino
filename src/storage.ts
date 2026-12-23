@@ -1,11 +1,17 @@
-import type { Limit, Mode, Region, Saved } from './game';
+import type { Mode, Region, Saved } from './game';
 import type { Projection } from './map';
 import type { RoundKind } from './rounds';
 
-export interface Settings { mode: Mode | RoundKind; region: Region; limit: Limit; projection: Projection; theme?: 'light' | 'dark' }
+export interface Settings { mode: Mode | RoundKind; region: Region; projection: Projection; theme?: 'light' | 'dark' }
 /** Today's expedition. */
-export interface Trip { day: string; results: { id?: string; km: number }[]; /** Time left for the open question, so that leaving doesn't win more. */ left?: number }
-export interface Best { found: number; total: number; ms: number }
+export interface Trip { day: string; results: { id?: string; km: number; /** Time it took to answer. */ ms?: number }[]; /** Time left for the open question, so that leaving doesn't win more. */ left?: number }
+export interface Best { found: number; total: number; ms: number; /** Mistakes; unknown for scores from before these were counted. */ wrong?: number }
+/** Everything that is remembered about one game in one region. */
+export interface Log { rounds: number; ms: number; /** The latest round. */ day: string; last?: number; lastMs: number; lastWrong?: number; /** The best round that was timed. */ best?: number; bestMs?: number }
+const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Is `b` a better score than `a`: more countries, then fewer mistakes, then less time. */
+export const beats = (b: Best, a: Best) => b.found !== a.found ? b.found > a.found
+  : b.wrong !== undefined && a.wrong !== undefined && b.wrong !== a.wrong ? b.wrong < a.wrong : b.ms < a.ms;
 
 const PREFIX = 'world-countries.';
 const WINDOW = Math.random().toString(36).slice(2);
@@ -53,13 +59,33 @@ export const store = {
     ...read<string[]>('played') ?? [], ...(read('trip') ? ['soundings'] : []),
     ...[...Object.keys(read<object>('records') ?? {}), ...Object.keys(read<object>('best') ?? {})].map((k) => (k === 'practice' ? 'soundings' : k.split(/[|-]/)[0])),
   ]),
-  play(id: string) { const all = read<string[]>('played') ?? []; if (!all.includes(id)) write('played', [...all, id]); },
-  best: (mode: Mode, region: Region, limit: Limit) => read<Record<string, Best>>('best')?.[`${mode}|${region}|${limit}`],
-  /** Keep the score if it beats the old one: more countries, or as many in less time. */
-  offerBest(mode: Mode, region: Region, limit: Limit, b: Best): boolean {
-    const old = this.best(mode, region, limit);
-    if (!b.found || (old && (old.found > b.found || (old.found === b.found && old.ms <= b.ms)))) return false;
-    write('best', { ...read<Record<string, Best>>('best'), [`${mode}|${region}|${limit}`]: b });
+  play(id: string) {
+    const all = read<string[]>('played') ?? [], days = this.days(), day = dayOf();
+    if (!all.includes(id)) write('played', [...all, id]);
+    if (!days.includes(day)) write('days', [...days, day]);
+  },
+  /** The days on which something was played, oldest first. */
+  days: (): string[] => read<string[]>('days') ?? [],
+  name: () => read<string>('name') ?? '',
+  saveName: (n: string) => write('name', n || undefined),
+  log: (key: string): Log | undefined => read<Record<string, Log>>('log')?.[key],
+  logs: (): Record<string, Log> => read<Record<string, Log>>('log') ?? {},
+  write(key: string, r: { value?: number; ms: number; lower?: boolean; wrong?: number }) {
+    const old = this.log(key), log: Log = { ...old, rounds: (old?.rounds ?? 0) + 1, ms: (old?.ms ?? 0) + r.ms, day: dayOf(), last: r.value, lastMs: r.ms, lastWrong: r.wrong };
+    if (r.value !== undefined) {
+      const by = old?.best === undefined ? 1 : (r.value - old.best) * (r.lower ? -1 : 1);
+      if (by > 0 || (!by && r.ms < old!.bestMs!)) { log.best = r.value; log.bestMs = r.ms; }
+    }
+    write('log', { ...this.logs(), [key]: log });
+  },
+  /** Rounds used to have a time limit, with a best score for each; the best of these still counts. */
+  best: (mode: Mode, region: Region): Best | undefined => Object.entries(read<Record<string, Best>>('best') ?? {})
+    .filter(([k]) => k.startsWith(`${mode}|${region}|`)).map(([, b]) => b).reduce<Best | undefined>((a, b) => (a && !beats(b, a) ? a : b), undefined),
+  /** Keep the score if it beats the old one. */
+  offerBest(mode: Mode, region: Region, b: Best): boolean {
+    const old = this.best(mode, region);
+    if (!b.found || (old && !beats(b, old))) return false;
+    write('best', { ...read<Record<string, Best>>('best'), [`${mode}|${region}|0`]: b });
     return true;
   },
 };

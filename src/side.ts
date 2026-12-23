@@ -17,6 +17,7 @@ import { NO_CAPITAL,
 } from './rounds';
 import { play, warm } from './sound';
 import { store } from './storage';
+import { finishRound } from './watch';
 import { byId, countries, type Continent, type Country, type LonLat } from './world';
 
 export interface SideHost {
@@ -140,7 +141,7 @@ function heat(host: SideHost): Side {
     map.paint(goal.id, host.colour(goal), { animate: true });
     map.selected = goal.id;
     map.flyToCountry(goal);
-    if (how === 'won') store.bump('heat', tried.length, true);
+    finishRound('heat', how === 'won' ? tried.length : undefined, { lower: true });
   }
   draw();
   return {
@@ -217,6 +218,11 @@ function crossing(host: SideHost): Side {
     }
     return box;
   }
+  function end(how: 'won' | 'lost') {
+    done = how;
+    // Trips differ in length, so what counts is how many countries it took more than the shortest way.
+    finishRound('route', how === 'won' ? named.length - need : undefined, { lower: true });
+  }
   function draw() {
     const way = done === 'won' ? route(from.id, to.id, has)! : shortest;
     plate.replaceChildren(
@@ -248,10 +254,10 @@ function crossing(host: SideHost): Side {
       const how = fit(from.id, to.id, c.id);
       named.push({ c, fit: how });
       host.flash(how !== 'off', FITS[how]);
-      if (route(from.id, to.id, has)) done = 'won'; else if (named.length >= most) done = 'lost';
+      if (route(from.id, to.id, has)) end('won'); else if (named.length >= most) end('lost');
       draw();
     },
-    giveUp() { if (!done) { done = 'lost'; draw(); } },
+    giveUp() { if (!done) { end('lost'); draw(); } },
     close() {},
   };
 }
@@ -319,7 +325,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     host.toast('', 0);
     host.clearInput();
     if (over()) {
-      const best = store.bump(key, right());
+      const best = finishRound(key, right());
       if (table) {
         table.open([
           el('p', { className: 'step', textContent: 'Flags you have seen' }),
@@ -451,7 +457,7 @@ function bigger(host: SideHost): Side {
       store.bump('size', streak);
       draw(c);
       timer = setTimeout(() => { pair = sizePair(streak, pair[1]); show(); }, 1500);
-    } else { over = true; draw(c); }
+    } else { over = true; finishRound('size', streak); draw(c); }
   }
   show();
   return {

@@ -2,7 +2,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/libre-caslon-text/400-italic.css';
 import '@fontsource/libre-caslon-text/700.css';
 import './style.css';
-import { Game, TRIES, clock, type Limit, type Mode, type Region } from './game';
+import { Game, TRIES, clock, type Mode, type Region } from './game';
 import { WorldMap, type Hit } from './map';
 import { BLENDED, blendRecord } from './blend';
 import { el } from './dom';
@@ -13,10 +13,12 @@ import { prepareTrip, tripReady } from './expedition';
 import { STOPS } from './questions';
 import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
+import { fillPassport } from './passport';
 import { play, soundSwitch } from './sound';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
 import { Typer } from './typer';
+import { verdict, watch } from './watch';
 import { CONTINENTS, byId, countries, loadLevel, type Continent, type Country } from './world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -28,7 +30,7 @@ const touchFirst = matchMedia('(pointer: coarse)');
 const narrow = matchMedia('(max-width: 700px)');
 
 const settings: Settings = {
-  mode: 'type', region: 'World', limit: 15, projection: 'globe', ...store.settings(),
+  mode: 'type', region: 'World', projection: 'globe', ...store.settings(),
 };
 const themeName = () => settings.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
@@ -101,12 +103,22 @@ const typer = new Typer(matcher, {
   },
   repeat(id) {
     const c = byId.get(id)!;
+    if (game && !game.has(c)) mistake(c.id);
     flash('bad');
     toast(game && !game.has(c) ? `${c.name} is not in this round` : `${c.name} is already found`);
   },
-  reject(text) { flash('bad'); input.select(); toast(`No match for “${text.trim()}”`); },
+  reject(text) { mistake(text.trim().toLowerCase()); flash('bad'); input.select(); toast(`No match for “${text.trim()}”`); },
   setValue(text) { if (input.value !== text) input.value = text; },
 });
+/** Enter was pressed on something that is no country of this round. The same slip twice in a row counts once. */
+let slip = '';
+function mistake(what: string) {
+  if (!game || what === slip) return;
+  slip = what;
+  game.mistake();
+  save();
+  refresh();
+}
 input.addEventListener('input', () => {
   if (side) sideInput(side); else if (game?.status === 'playing') typer.input(input.value);
 });
@@ -158,6 +170,7 @@ document.addEventListener('keydown', (e) => {
 function foundCountry(id: string) {
   if (!game) return;
   const c = byId.get(id)!;
+  slip = '';
   game.add(id);
   map.mark(id, 'found', true);
   if (map.selected === id) closeCard();
@@ -259,7 +272,8 @@ function finish(gaveUp = false) {
   input.blur();
   closeCard();
   if (confirmBox.open) confirmBox.close();
-  const record = !game.practice && store.offerBest(game.mode, game.region, game.limit, { found: game.found.size, total: game.total, ms: game.elapsed });
+  const record = !game.practice && store.offerBest(game.mode, game.region, { found: game.found.size, total: game.total, ms: game.elapsed, wrong: game.wrong });
+  if (!game.practice) store.write(`${game.mode}|${game.region}`, { value: game.found.size, ms: game.elapsed, wrong: game.wrong });
   save();
   for (const c of game.missed()) map.mark(c.id, 'missed');
   refresh();
@@ -267,21 +281,22 @@ function finish(gaveUp = false) {
   if (game.region === 'World') map.reset(); else map.flyToRegion(game.region);
 }
 
+const mistakes = (n: number) => (n ? `${n} ${n === 1 ? 'mistake' : 'mistakes'}` : 'no mistakes');
 function showResults(record = false) {
   if (!game) return;
   const box = $('results');
   const missed = game.missed();
   const head = el('header', {},
     closeButton(() => { box.hidden = true; layout(); }),
-    el('h2', { textContent: missed.length ? (record ? 'New best score' : 'Your score') : 'You got them all!' }),
+    el('h2', { textContent: missed.length ? (record ? 'New best score' : 'Your score') : game.wrong ? 'You got them all!' : 'A perfect round!' }),
     el('div', { className: 'big' }, String(game.found.size), el('small', { textContent: ` / ${game.total}` })),
     el('p', { textContent: [
       `Time ${clock(game.elapsed)}`,
-      game.mode === 'find' ? `${game.wrong} wrong ${game.wrong === 1 ? 'click' : 'clicks'}` : '',
+      mistakes(game.wrong),
       game.hinted.size ? `hints on ${game.hinted.size}` : '',
     ].filter(Boolean).join(', ') }));
-  const best = game.practice ? undefined : store.best(game.mode, game.region, game.limit);
-  if (best && !record) head.append(el('p', { textContent: `Best: ${best.found} in ${clock(best.ms)}` }));
+  const best = game.practice ? undefined : store.best(game.mode, game.region);
+  if (best) head.append(el('p', { textContent: record ? (missed.length ? '' : 'Your new best.') : `Best: ${best.found} in ${clock(best.ms)}${best.wrong === undefined ? '' : `, ${mistakes(best.wrong)}`}` }));
   const list = el('div', { className: 'list' });
   if (missed.length > 1 || (missed.length && game.practice)) {
     head.append(el('button', { className: 'solid', textContent: missed.length === 1 ? 'Practise it' : `Practise these ${missed.length}`, onclick: () => practise(missed) }));
@@ -326,6 +341,9 @@ function refresh() {
   input.placeholder = 'Name a country';
   input.setAttribute('aria-label', input.placeholder);
   $('timer').hidden = false;
+  $('verdict').hidden = true;
+  $('slips').hidden = !game?.wrong;
+  $('slips').textContent = mistakes(game?.wrong ?? 0);
   $('showResults').hidden = false;
   if (!game) return;
   const { status, mode } = game;
@@ -341,7 +359,7 @@ function refresh() {
   $('skip').hidden = game.left < 2;
   $('pause').hidden = $('giveUp').hidden = status === 'over';
   $('paused').hidden = status !== 'paused' || menu.open;
-  $('pausedTime').textContent = clock(game.limit ? game.remaining : game.elapsed, !!game.limit);
+  $('pausedTime').textContent = clock(game.elapsed);
   for (const b of $('progress').querySelectorAll<HTMLElement>('button')) {
     const k = b.dataset.k as Continent;
     const all = game.pool.filter((c) => c.continent === k);
@@ -364,7 +382,10 @@ function refreshSide(s: Side) {
   $('prompt').hidden = $('pause').hidden = $('paused').hidden = $('showResults').hidden = true;
   $('after').hidden = !v.over;
   $('giveUp').hidden = !v.canGiveUp;
-  $('timer').hidden = v.clock === undefined;
+  $('slips').hidden = true;
+  $('timer').hidden = s.kind === 'explore' || s.kind === 'soundings' || (s.kind === 'blend' && !v.score);
+  $('verdict').hidden = !v.over;
+  $('verdict').textContent = verdict;
   showTime();
   layout();
 }
@@ -372,14 +393,13 @@ function refreshSide(s: Side) {
 function showTime() {
   if (side) {
     const left = side.view().clock;
-    if (left !== undefined) $('timer').textContent = clock(left, true);
+    $('timer').textContent = left !== undefined ? clock(left, true) : clock(watch.ms());
     $('timer').classList.toggle('low', left !== undefined && left <= 5000);
     return;
   }
   if (!game) return;
-  const timer = $('timer');
-  timer.textContent = game.limit && game.status !== 'over' ? clock(game.remaining, true) : clock(game.elapsed);
-  timer.classList.toggle('low', !!game.limit && game.status !== 'over' && game.remaining <= 60000);
+  $('timer').textContent = clock(game.elapsed);
+  $('timer').classList.remove('low');
 }
 
 /** Rounds that never started are not worth coming back to. */
@@ -390,7 +410,7 @@ setInterval(() => {
   if (side) { showTime(); if (!menu.open) side.tick?.(); return; }
   if (game?.status !== 'playing') return;
   showTime();
-  if (game.remaining <= 0) { toast('Time is up'); finish(); } else if (++ticks % 20 === 0) save();
+  if (++ticks % 20 === 0) save();
 }, 250);
 window.addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
@@ -406,6 +426,7 @@ store.onTaken(() => {
 
 function load(g: Game) {
   game = g;
+  slip = '';
   typer.reset();
   hints.clear();
   closeCard();
@@ -469,6 +490,7 @@ function openSide(kind: RoundKind) {
   input.value = '';
   // A game draws itself while it starts, before there is anything to refresh.
   let ready = false;
+  watch.start();
   const s = startSide(kind, { ...host, refresh() { if (ready) refresh(); } });
   ready = true;
   side = s;
@@ -500,7 +522,7 @@ function closeSide() {
 
 /** A round of just these countries. */
 function practise(some: Country[]) {
-  const g = Game.fresh(game?.mode ?? 'type', 'World', 0, some.map((c) => c.id));
+  const g = Game.fresh(game?.mode ?? 'type', 'World', some.map((c) => c.id));
   load(g);
   store.play(g.mode);
   store.claim();
@@ -514,20 +536,14 @@ function practise(some: Country[]) {
 
 const regionSize = (r: string | number) => countries.filter((c) => r === 'World' || c.continent === r).length;
 
-function choices<T extends string | number>(id: string, name: 'region' | 'limit', options: [T, string][]) {
-  for (const [value, label] of options) {
-    const radio = el('input', { type: 'radio', name, value: String(value), checked: settings[name] === value });
-    radio.addEventListener('change', () => { (settings[name] as T) = value; store.saveSettings(settings); refreshMenu(); });
+for (const [value, label] of [['World', 'The whole world'], ...CONTINENTS.map((k) => [k, k])] as [Region, string][]) {
+    const radio = el('input', { type: 'radio', name: 'region', value, checked: settings.region === value });
+    radio.addEventListener('change', () => { settings.region = value; store.saveSettings(settings); refreshMenu(); });
     const item = el('label', {}, radio, el('span', { textContent: label }));
-    if (name === 'region') {
-      item.append(el('em', { textContent: String(regionSize(value)) }));
-      if (value !== 'World') item.style.setProperty('--c', themes.light.continents[value as Continent]);
-    }
-    $(id).append(item);
-  }
+    item.append(el('em', { textContent: String(regionSize(value)) }));
+    if (value !== 'World') item.style.setProperty('--c', themes.light.continents[value]);
+    $('regionChoice').append(item);
 }
-choices<Region>('regionChoice', 'region', [['World', 'The whole world'], ...CONTINENTS.map((k) => [k, k] as [Region, string])]);
-choices<Limit>('limitChoice', 'limit', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [0, 'No limit']]);
 
 const needsSetup = (id: GameId) => isBig(id) || id === 'capitals' || id === 'flags' || id === 'outline';
 const board = new Board($('board'), themes[themeName()], (id) => {
@@ -544,8 +560,8 @@ $('closeSetup').onclick = closeSetup;
 /** What the menu and the setup panel say about your best result. */
 function bestText(id: GameId): string {
   if (isBig(id)) {
-    const best = store.best(id, settings.region, settings.limit);
-    return best ? `Best: ${best.found} of ${best.total} in ${clock(best.ms)}` : '';
+    const best = store.best(id, settings.region);
+    return best ? `Best: ${best.found} of ${best.total} in ${clock(best.ms)}${best.wrong === undefined ? '' : `, ${mistakes(best.wrong)}`}` : '';
   }
   if (id === 'blend') {
     const [normal, hard] = [store.record(blendRecord('normal')), store.record(blendRecord('hard'))];
@@ -554,6 +570,7 @@ function bestText(id: GameId): string {
   }
   const record = store.record(needsSetup(id) ? `${id}|${settings.region}` : id);
   const unit: Partial<Record<GameId, string>> = { soundings: ' km', heat: record === 1 ? ' guess' : ' guesses', clock: ' points', ghosts: ` of ${HAUNTED}` };
+  if (id === 'route' && record !== undefined) return record ? `Best: ${record} more than the shortest way` : 'Best: the shortest way';
   return record === undefined ? '' : `Best: ${record.toLocaleString('en')}${unit[id] ?? ''}`;
 }
 
@@ -571,7 +588,6 @@ function refreshMenu() {
   const played = store.played();
   board.setPlayed(played);
   for (const g of GAMES) board.record(g.id, bestText(g.id) || (played.has(g.id) ? '' : 'Not played yet'));
-  $('limitChoice').hidden = !isBig(mode);
   const running = underway() && isBig(mode);
   $('resumeSaved').hidden = !running;
   $('cancelMenu').hidden = !underway() && !side;
@@ -593,6 +609,7 @@ function newVisit() {
 function openMenu() {
   if (!side && game && game.status === 'playing') { game.pause(); save(); }
   side?.pause?.(true);
+  watch.hold(true);
   $('setup').hidden = true;
   refreshMenu();
   menu.showModal();
@@ -607,7 +624,7 @@ menu.addEventListener('close', () => {
   board.run(false);
   layout();
   refresh();
-  if (side) { side.pause?.(false); focusInput(); return; }
+  if (side) { watch.hold(false); side.pause?.(false); focusInput(); return; }
   if (game && game.status === 'paused' && game.elapsed > 0) setPaused(false);
 });
 menu.addEventListener('cancel', (e) => { if (closeSetup() || (!side && (!game || (game.status !== 'over' && !underway())))) e.preventDefault(); });
@@ -620,7 +637,7 @@ function startChosen() {
   }
   if (side) closeSide();
   waiting = undefined;
-  const g = Game.fresh(settings.mode, settings.region, settings.limit);
+  const g = Game.fresh(settings.mode, settings.region);
   load(g);
   store.play(g.mode);
   store.claim();
@@ -636,6 +653,9 @@ $('start').onclick = startChosen;
 $('cancelMenu').onclick = () => menu.close();
 $('resumeSaved').onclick = () => { if (side) closeSide(); menu.close(); };
 $('menuButton').onclick = openMenu;
+const passport = $<HTMLDialogElement>('passport');
+$('openPassport').onclick = () => { fillPassport(passport, (id) => { board.aim(id); board.focus(); }); passport.showModal(); };
+passport.addEventListener('click', (e) => { if (e.target === passport) passport.close(); }); // beside the pages
 $('again').onclick = () => { if (side) openSide(side.kind); else openMenu(); };
 $('showResults').onclick = () => showResults();
 $('pause').onclick = () => setPaused(game?.status === 'playing');
@@ -692,7 +712,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 
 applyTheme();
 const saved = store.game();
-load(saved ? new Game(saved) : Game.fresh(bigMode(), settings.region, settings.limit));
+load(saved ? new Game(saved) : Game.fresh(bigMode(), settings.region));
 showProjection();
 layout();
 map.reset();

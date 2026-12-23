@@ -4,7 +4,7 @@ import { shuffle } from './random';
 import { button, tap, type Side, type SideHost } from './side';
 import { svg } from './shapes';
 import { warm } from './sound';
-import { store } from './storage';
+import { finishRound } from './watch';
 import { RAD, byId, dot, toVec, type LonLat } from './world';
 
 export interface City { name: string; country: string; at: LonLat; zone: string }
@@ -156,7 +156,7 @@ export function detective(host: SideHost): Side {
     guess = undefined; helped = false;
     if (++at < list.length) { stage = 'look'; return draw(); }
     stage = 'over';
-    const best = store.bump('clock', total);
+    const best = finishRound('clock', total)!;
     map.pins = [...guesses.map((g) => ({ at: g, colour: '#b9493a' })), ...list.map((q) => ({ at: q.at, colour: '#ffd166', name: q.name }))];
     plate.replaceChildren(
       el('div', { className: 'big' }, total.toLocaleString('en')),

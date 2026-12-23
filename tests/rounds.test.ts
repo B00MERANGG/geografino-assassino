@@ -155,7 +155,7 @@ describe('quizzes', () => {
 
 describe('practice round', () => {
   it('holds only the chosen countries, also after saving', () => {
-    const g = new Game(JSON.parse(JSON.stringify(Game.fresh('type', 'World', 0, ['FRA', 'TUN']).save())));
+    const g = new Game(JSON.parse(JSON.stringify(Game.fresh('type', 'World', ['FRA', 'TUN']).save())));
     expect(g.total).toBe(2);
     expect(g.has(c('JPN'))).toBe(false);
     g.add('FRA'); g.add('TUN');

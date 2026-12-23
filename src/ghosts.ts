@@ -3,7 +3,7 @@ import { el } from './dom';
 import { shuffle, type Random } from './random';
 import { button, plural, tap, type Side, type SideHost } from './side';
 import { play } from './sound';
-import { store } from './storage';
+import { finishRound } from './watch';
 import { byId } from './world';
 
 export interface Ghost {
@@ -169,7 +169,7 @@ export function ghosts(host: SideHost): Side {
     stage = 'over';
     map.clearMarks();
     map.reset();
-    const best = store.bump('ghosts', total);
+    const best = finishRound('ghosts', total);
     plate.replaceChildren(
       el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${HAUNTED}` })),
       el('p', { textContent: `Best: ${best}. One point for the place, one for the time.` }),

@@ -10,6 +10,8 @@ import type { Side, SideHost } from './side';
 import { play, soundSwitch } from './sound';
 import { normalize } from './normalize';
 import { store } from './storage';
+import { clock } from './game';
+import { finishRound } from './watch';
 
 const PX = 0.6; // screen pixels per km
 const END = STOPS * FAR;
@@ -71,7 +73,7 @@ export function expedition(host: SideHost): Side {
   const mine = saved?.day === day ? saved : undefined;
   let daily = true;
   let list = dailyPrompts(day);
-  let results: { id?: string; km: number }[] = mine?.results ?? [];
+  let results: { id?: string; km: number; ms?: number }[] = mine?.results ?? [];
   let carried = mine?.left;
   let answered = false;
   let left = STOP_MS, since = 0; // since = 0: the clock is stopped
@@ -287,7 +289,7 @@ export function expedition(host: SideHost): Side {
     since = 0;
     offer = undefined;
     const got = id ? reward(p, id) : 0;
-    results.push({ id, km: got });
+    results.push({ id, km: got, ms: STOP_MS - left });
     if (daily) store.saveTrip({ day, results });
     answered = true;
     box.blur();
@@ -318,15 +320,15 @@ export function expedition(host: SideHost): Side {
   }
   function finish() {
     since = 0;
-    const sum = total();
-    const best = store.bump(daily ? 'soundings' : 'practice', sum);
+    const sum = total(), took = results.reduce((n, r) => n + (r.ms ?? 0), 0);
+    const best = finishRound(daily ? 'soundings' : 'practice', sum, { ms: took, day: daily ? day : undefined })!;
     const passed = PLACES.filter(([km]) => km <= sum).pop();
     root.dataset.stage = 'done';
     drawPips();
     const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)}`;
     card.replaceChildren(el('p', { className: 'step', textContent: daily ? 'That’s today’s trip. A new one tomorrow.' : 'End of the practice trip' }),
       el('div', { className: 'verdict' }, el('h2', { className: 'sum', textContent: far(sum) })),
-      el('p', { textContent: `${passed ? `You made it to “${passed[1]}”.` : 'You barely left the driveway.'} Your ${daily ? 'record' : 'practice record'}: ${far(best)}.` }),
+      el('p', { textContent: `${passed ? `You made it to “${passed[1]}”.` : 'You barely left the driveway.'} Your ${daily ? 'record' : 'practice record'}: ${far(best)}.${took ? ` Your answers took ${clock(took)}.` : ''}` }),
       el('ol', { className: 'log' }, ...results.map((r, i) =>
         el('li', {}, dot(r.km), el('span', {}, el('b', { textContent: r.id ? nameOf(list[i], r.id) : 'No answer' }), el('small', { textContent: list[i].text })), el('em', {}, far(r.km), el('small', { textContent: rank(r.km).name }))))),
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'Practice trip', onclick() {

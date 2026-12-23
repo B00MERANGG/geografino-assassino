@@ -13,11 +13,11 @@
   <canvas id="map" aria-label="World map"></canvas>
 
   <header id="bar">
-    <div id="score" aria-live="polite"><b id="scoreNow">0</b><span id="scoreTotal">of 196</span></div>
+    <div id="score" aria-live="polite"><b id="scoreNow">0</b><span id="scoreTotal">of 196</span><span id="slips" hidden></span></div>
     <div id="middle">
       <input id="answer" type="text" placeholder="Name a country" aria-label="Name a country" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
       <div id="prompt" hidden><i class="lead">Where is</i><b id="asked" aria-live="polite"></b><span id="tries"></span><button id="skip" class="text">Skip</button></div>
-      <div id="after" hidden><button id="showResults" class="text">Results</button><button id="again" class="solid">New game</button></div>
+      <div id="after" hidden><span id="verdict"></span><button id="showResults" class="text">Results</button><button id="again" class="solid">New game</button></div>
     </div>
     <div id="timer" role="timer">0:00</div>
     <div id="actions">
@@ -54,13 +54,13 @@
   <div id="board">
     <h1 class="sr">Geografino Assassino</h1>
     <button id="cancelMenu" type="button">Back to game</button>
+    <button id="openPassport" type="button"><svg viewBox="0 0 210 290" aria-hidden="true"><rect x="4" y="4" width="202" height="282" rx="10" fill="#7d2e28" stroke="#d9b36a" stroke-width="5"/><g fill="none" stroke="#d9b36a" stroke-width="8"><circle cx="105" cy="135" r="52"/><ellipse cx="105" cy="135" rx="22" ry="52"/><path d="M53 135h104M58 52h94M70 230h70"/></g></svg><span>My passport</span></button>
   </div>
   <section id="setup" aria-labelledby="chosenName" hidden>
     <button id="closeSetup" type="button" class="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="chosenName"></h2>
     <p id="chosenText"></p>
     <fieldset id="regionChoice"><legend class="sr">Region</legend></fieldset>
-    <fieldset id="limitChoice"><legend>Minutes</legend></fieldset>
     <p id="warning" hidden></p>
     <div class="actions">
       <button id="start" type="button" class="solid">Start</button>
@@ -69,6 +69,8 @@
     <p id="best"></p>
   </section>
 </dialog>
+
+<dialog id="passport" aria-label="My passport"></dialog>
 
 <dialog id="confirm">
   <h2>Give up?</h2>

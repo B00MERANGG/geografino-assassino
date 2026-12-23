@@ -2,14 +2,12 @@ import { byId, countries, type Continent, type Country } from './world';
 
 export type Mode = 'type' | 'find';
 export type Region = 'World' | Continent;
-/** Minutes; 0 means no limit. */
-export type Limit = 0 | 5 | 10 | 15 | 20;
 export type Status = 'playing' | 'paused' | 'over';
 
 export const TRIES = 3;
 
 export interface Saved {
-  mode: Mode; region: Region; limit: Limit; status: Status;
+  mode: Mode; region: Region; status: Status;
   found: string[]; elapsed: number; hinted: string[]; wrong: number;
   /** "Find it": countries still to ask, current one first, and those given away after three misses. */
   queue: string[]; failed: string[]; tries: number;
@@ -51,9 +49,9 @@ export class Game {
     this.status = s.status === 'over' ? 'over' : 'paused';
   }
 
-  static fresh(mode: Mode, region: Region, limit: Limit, only?: string[]): Game {
+  static fresh(mode: Mode, region: Region, only?: string[]): Game {
     const g = new Game({
-      mode, region, limit, status: 'paused', found: [], failed: [], hinted: [], queue: [], elapsed: 0, wrong: 0, tries: 0, only,
+      mode, region, status: 'paused', found: [], failed: [], hinted: [], queue: [], elapsed: 0, wrong: 0, tries: 0, only,
     });
     if (mode === 'find') g.queue = shuffled(g.pool.map((c) => c.id));
     return g;
@@ -61,11 +59,9 @@ export class Game {
 
   get mode() { return this.s.mode; }
   get region() { return this.s.region; }
-  get limit() { return this.s.limit; }
   get total() { return this.pool.length; }
 
   get elapsed() { return this.banked + (this.status === 'playing' ? Date.now() - this.since : 0); }
-  get remaining() { return this.limit ? Math.max(0, this.limit * 60000 - this.elapsed) : Infinity; }
 
   /** The country to click in "Find it". */
   get asked(): Country | undefined { return this.mode === 'find' ? byId.get(this.queue[0]) : undefined; }
@@ -79,7 +75,7 @@ export class Game {
   play() { if (this.status === 'paused') { this.since = Date.now(); this.status = 'playing'; } }
   pause() { if (this.status === 'playing') { this.banked = this.elapsed; this.status = 'paused'; } }
   end() {
-    this.banked = this.limit ? Math.min(this.elapsed, this.limit * 60000) : this.elapsed;
+    this.banked = this.elapsed;
     this.status = 'over';
   }
 
@@ -97,6 +93,9 @@ export class Game {
     this.next();
     return true;
   }
+
+  /** A name that is no country, or none of this round. */
+  mistake() { this.wrong++; }
 
   /** Ask this one again later. */
   skip() { this.tries = 0; this.queue.push(this.queue.shift()!); }

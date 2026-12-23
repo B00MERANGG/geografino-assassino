@@ -4,6 +4,7 @@ import { el } from './dom';
 import { shuffle, type Random } from './random';
 import { allFlags, button, flagUrl, placeById, plural, readCountry, readFlag, type Side, type SideHost } from './side';
 import { store } from './storage';
+import { finishRound, watch } from './watch';
 import { byId } from './world';
 
 export type Level = 'normal' | 'hard';
@@ -203,6 +204,7 @@ export function blender(host: SideHost): Side {
   }
   function start(l: Level) {
     level = l;
+    watch.start(); // choosing a level is not playing yet
     rounds = blends(l);
     got = [];
     at = 0;
@@ -249,7 +251,7 @@ export function blender(host: SideHost): Side {
     host.clearInput();
     if (at + 1 < rounds.length) { at++; return show(); }
     over = true;
-    const best = store.bump(blendRecord(level!), total);
+    const best = finishRound(blendRecord(level!), total);
     plate.replaceChildren(
       el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
       el('p', { textContent: `${LEVELS[level!].name}. Best: ${best}` }),
