@@ -731,3 +731,5 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
   #plate .leaf h2 { font-size: 25px; margin-bottom: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+.device { margin: auto; padding: 24px; max-width: min(340px, calc(100vw - 32px)); color: var(--pen); background: var(--leaf); border: 3px solid #24180f; }
+.device p { margin: 0 0 16px; } .device::backdrop { background: #000a; }

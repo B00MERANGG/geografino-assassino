@@ -38,6 +38,9 @@ function write(key: string, value: unknown) {
 export const store = {
   settings: (): Partial<Settings> => read<Settings>('settings') ?? {},
   saveSettings: (s: Settings) => write('settings', s),
+  /** This browser is the maker's own, so its visits don't count. */
+  skipsVisits: () => read<boolean>('skip-visits') === true,
+  skipVisits: (skip: boolean) => write('skip-visits', skip || undefined),
   game: () => read<Saved>('game'),
   /** Only the window that played last may save the round; otherwise two open windows overwrite each other. */
   saveGame: (g: Saved) => { if (read<string>('owner') === WINDOW) write('game', g); },
