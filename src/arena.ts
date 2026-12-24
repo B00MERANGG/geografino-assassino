@@ -1,4 +1,4 @@
-// What a game brings along to be played against a friend. versus.ts has the room, the score and the messages;
+// What a game brings along to be played with friends. versus.ts has the room, the score and the messages;
 // a game only says how its questions look and what an answer is. One file per game in duels/.
 import type { Desk } from './desk';
 import type { Match, Rules, Who } from './duel';
@@ -7,8 +7,9 @@ import type { Hit } from './map';
 import type { SideHost } from './side';
 import type { LonLat } from './world';
 
-/** The colours of you and your friend, wherever something on the map or the page belongs to one of you. */
-export const US = '#2f6f73', THEM = '#b9493a';
+/** The colours of the players, wherever something on the map or the page belongs to one of them. Light enough for dark names on top. */
+export const COLOURS = ['#5a9e9b', '#d9745f', '#e6b83f', '#7f9bd8', '#93b559', '#bb8ac6', '#ef9a4d', '#a8a198', '#f0a3b8', '#8ccbe0'];
+export const colourOf = (who: Who) => COLOURS[who % COLOURS.length];
 
 export interface Arena<Q = any> {
   rules: Rules<Q>;
@@ -29,7 +30,7 @@ export interface Arena<Q = any> {
   /** A new question comes up. Called again after a reload, in the middle of one or while its answer is shown. */
   play(ring: Ring<Q>): Stage;
   /** One question on the page with the result. */
-  recap(q: Q, result: { won: Match['won'][number]; given: Match['given'][number]; name(who: Who): string; us: Who; host: SideHost }): Node;
+  recap(q: Q, result: { won: Match['won'][number]; given: Match['given'][number]; /** 'you' for yourself. */ name(who: Who): string; us: Who; players: number; host: SideHost }): Node;
 }
 
 /** One question while it is played. */
@@ -63,17 +64,21 @@ export interface Ring<Q = any> {
   readonly shown: boolean;
   /** You can still answer. */
   readonly can: boolean;
-  /** Your friend's name. */
+  /** Whom you are up against: your friend's name, or "anybody else" when there are more. */
   readonly other: string;
   readonly us: Who;
+  /** How many there are, you included. */
+  readonly players: number;
+  /** "You", or somebody's name. */
+  name(who: Who): string;
   /** Who got what so far, by prize. */
   readonly won: Match['won'][number];
-  /** What both answered, in games where the closest wins. Don't show your friend's before `shown`. */
+  /** What everybody answered, in games where the closest wins. Don't show the others' before `shown`. */
   readonly given: Match['given'][number];
   /** Your wrong answers to this question, also after a reload. */
   readonly tried: readonly string[];
-  /** Your friend's wrong answers, once the answer is shown. */
-  readonly missed: readonly string[];
+  /** Everybody's wrong answers, once the answer is shown. */
+  readonly missed: readonly (readonly string[])[];
   /** Wrong answers you have left. */
   readonly left: number;
   /** Milliseconds left for this question, or gone by without a limit. */

@@ -1,6 +1,6 @@
-// Capitals, Flags and Outlines against a friend: ten questions, and the first right answer gets the point.
+// Capitals, Flags and Outlines with friends: ten questions, and the first right answer gets the point.
 import './quiz.css';
-import { THEM, US, type Arena, type Ring } from '../arena';
+import { colourOf, type Arena, type Ring } from '../arena';
 import { pinned, stamp, ticket } from '../desk';
 import { el } from '../dom';
 import type { Rules } from '../duel';
@@ -39,8 +39,8 @@ export const rulesOf = (kind: Kind): Rules<Place> => ({
 /** "Bo was first", with a square in the colour of whoever it was. Also for the other games with one point. */
 export function first(ring: Ring): HTMLElement {
   const w = ring.won.point, square = el('i');
-  if (w) square.style.setProperty('--who', w.by === ring.us ? US : THEM);
-  return el('p', { className: 'first' }, square, !w ? 'Nobody got this one.' : w.by === ring.us ? 'You were first.' : `${ring.other} was first.`);
+  if (w) square.style.setProperty('--who', colourOf(w.by));
+  return el('p', { className: 'first' }, square, !w ? 'Nobody got this one.' : w.by === ring.us ? 'You were first.' : `${ring.name(w.by)} was first.`);
 }
 /** One line of the list at the end. */
 export function line(picture: Node, name: string, about: string, by: string, us: boolean): HTMLElement {
@@ -69,7 +69,7 @@ function quizDuel(kind: Kind): Arena<Place> {
     rules: rulesOf(kind),
     options: ({ region }) => [{ id: region, name: 'Open a room', text: region === 'World' ? 'The whole world' : region }],
     optionName: (id) => (id === 'World' ? 'the whole world' : id),
-    invite: `You both see the same ${{ capitals: 'country', flags: 'flag', outline: 'outline' }[kind]}. The first to name ${kind === 'capitals' ? 'its capital' : 'it'} gets the point.`,
+    invite: `Everybody sees the same ${{ capitals: 'country', flags: 'flag', outline: 'outline' }[kind]}. The first to name ${kind === 'capitals' ? 'its capital' : 'it'} gets the point.`,
     brief(list) {
       // The flags are fetched now, so that nobody has to wait for one during the match.
       if (kind === 'flags') for (const c of list) new Image().src = flagUrl(c);
@@ -91,7 +91,7 @@ function quizDuel(kind: Kind): Arena<Place> {
         const about = kind === 'capitals' ? `Capital of ${q.name}` : 'what' in q ? q.what : `Capital: ${q.capital}`;
         ring.table.open([el('p', { className: 'step', textContent: `${thing[0].toUpperCase()}${thing.slice(1)} ${at + 1} of ${ring.count}` }),
           object ?? ticket(q.name, shown ? capitalOf(q) : '', `${at + 1}`),
-          ...(shown ? [stamp(at, kind === 'capitals' ? shortly(q) : q.name, `No. ${at + 1}`, us, us ? 'Yours' : by === undefined ? 'Missed' : ring.other)] : [])],
+          ...(shown ? [stamp(at, kind === 'capitals' ? shortly(q) : q.name, `No. ${at + 1}`, us, us ? 'Yours' : by === undefined ? 'Missed' : ring.name(by))] : [])],
         [el('h2', { textContent: title }), ...(shown ? [el('p', { textContent: about }), first(ring)] : [crossed]), under], turn);
       }
       return {

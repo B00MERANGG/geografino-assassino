@@ -1,4 +1,4 @@
-/* Clock detective against a friend: whose pin was closer, in the result. */
+/* Clock detective with friends: whose pin was closer, in the result. */
 .recipe .far { color: var(--soft); font-weight: 460; }
 /* On a phone the panel of this game is low, but the pages around the match need the whole height. */
 .page #plate[data-kind=clock] { max-height: none; }

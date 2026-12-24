@@ -1,4 +1,4 @@
-/* Name them all and Find them, against a friend. --c is the colour of whoever it belongs to. */
+/* Name them all and Find them, with friends. --c is the colour of whoever it belongs to. */
 #plate .sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 10px 0 14px; }
 .sides div { border-top: 7px solid var(--c); }
 .sides div:last-child { border-top: 1px solid var(--line); padding-top: 6px; }

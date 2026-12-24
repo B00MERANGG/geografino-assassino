@@ -5,10 +5,10 @@ import { seeded } from '../src/random';
 import { countries } from '../src/world';
 
 const book = (id: string) => (id === 'heat' ? rules as Rules<any> : undefined);
-const pass = (r: Referee, ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+const pass = (r: Referee, ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
 const say = (r: Referee, id: string, answer: string, ms: number) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms });
 
-describe('hot and cold against a friend', () => {
+describe('hot and cold with friends', () => {
   it('hides the same three different countries for both', () => {
     for (const o of heatDuel.options({ region: 'World' })) for (let s = 0; s < 200; s++) {
       const list = rules.deal(o.id, seeded(`s${s}`));
@@ -25,8 +25,9 @@ describe('hot and cold against a friend', () => {
     expect(rules.judge(q, '')).toBeUndefined();
   });
   it('plays a whole match, however many wrong guesses it takes', () => {
-    const r = new Referee(book, { game: 'heat', option: 'world', host: { id: 'a', name: 'Ann' } }, () => 'seed');
+    const r = new Referee(book, { id: 'a', name: 'Ann' }, { game: 'heat', option: 'world' }, () => 'seed');
     r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
     pass(r, READY);
     const list = questionsOf(rules, r.match);
     for (const c of countries.filter((c) => c !== list[0])) say(r, 'b', c.id, 1);

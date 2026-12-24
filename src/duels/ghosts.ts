@@ -1,4 +1,4 @@
-// Ghost countries against a friend: a point for the first to click where it was, and one for the first to know when.
+// Ghost countries with friends: a point for the first to click where it was, and one for the first to know when.
 import type { Arena } from '../arena';
 import { el } from '../dom';
 import type { Rules } from '../duel';
@@ -34,7 +34,7 @@ export const ghostsDuel: Arena<Haunt> = {
   onMap: true,
   options: () => [{ id: 'ghosts', name: 'Open a room', text: `${HAUNTS} places that are gone` }],
   optionName: () => `${HAUNTS} ghosts`,
-  invite: 'You both see the same lost country. The first to find where it was gets a point, and so does the first to know when.',
+  invite: 'Everybody sees the same lost country. The first to find where it was gets a point, and so does the first to know when.',
   brief: (list) => `${list.length} ghosts, 40 seconds and two points each: one for the place, one for the year. ${TRIES} wrong guesses and you are out of that ghost.`,
   prize: (_, p, answer) => (p === 'place' ? `the place: ${nameOf(said(answer))}` : `the year: ${year(Number(said(answer)))}`),
   play(ring) {
@@ -53,7 +53,7 @@ export const ghostsDuel: Arena<Haunt> = {
 
     function row(p: Prize) {
       const w = ring.won[p], us = w?.by === ring.us;
-      return el('li', { className: w ? '' : 'open' }, el('span', { textContent: p === 'place' ? 'The place' : 'The year' }), el('em', { className: us ? 'us' : '', textContent: w ? (us ? 'You' : ring.other) : ring.shown ? 'Nobody' : 'A point' }));
+      return el('li', { className: w ? '' : 'open' }, el('span', { textContent: p === 'place' ? 'The place' : 'The year' }), el('em', { className: us ? 'us' : '', textContent: w ? ring.name(w.by) : ring.shown ? 'Nobody' : 'A point' }));
     }
     function light() {
       lit = true;
@@ -89,8 +89,8 @@ export const ghostsDuel: Arena<Haunt> = {
       },
     };
   },
-  recap: (q, { won, us, name }) => el('div', { className: 'recipe' }, el('span', {}, `${q.name}, ${span(q)}`, ...PRIZES.map((p) => {
+  recap: (q, { won, name }) => el('div', { className: 'recipe' }, el('span', {}, `${q.name}, ${span(q)}`, ...PRIZES.map((p) => {
     const w = won[p], what = p === 'place' ? nameOf(w ? said(w.id) : q.lands[0]) : year(q.right);
-    return el('em', { className: w ? '' : 'wrong', textContent: `${p === 'place' ? 'Place' : 'Year'}: ${what}, ${!w ? 'nobody' : w.by === us ? 'you' : name(w.by)}` });
+    return el('em', { className: w ? '' : 'wrong', textContent: `${p === 'place' ? 'Place' : 'Year'}: ${what}, ${w ? name(w.by) : 'nobody'}` });
   }))),
 };

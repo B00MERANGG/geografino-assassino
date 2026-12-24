@@ -7,7 +7,7 @@ import { countries } from '../src/world';
 
 const deal = (seed: string) => rules.deal(ghostsDuel.options({ region: 'World' })[0].id, seeded(seed));
 
-describe('ghost countries against a friend', () => {
+describe('ghost countries with friends', () => {
   it('gives both the same six ghosts and years', () => {
     for (let i = 0; i < 40; i++) {
       const list = deal(`s${i}`);
@@ -31,12 +31,13 @@ describe('ghost countries against a friend', () => {
     }
   });
   it('plays a whole match', () => {
-    const r = new Referee((id) => (id === 'ghosts' ? rules : undefined), { game: 'ghosts', option: 'ghosts', host: { id: 'a', name: 'Ann' } }, () => 'test');
-    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+    const r = new Referee((id) => (id === 'ghosts' ? rules : undefined), { id: 'a', name: 'Ann' }, { game: 'ghosts', option: 'ghosts' }, () => 'test');
+    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
     const guess = (id: string, answer: string) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms: 100 });
     const go = () => { for (const id of ['a', 'b']) r.hear({ t: 'on', id, no: r.match.no, at: r.match.at, phase: 'shown' }); };
     const list = deal('test'), wrong = (i: number) => list[i].options.filter((y) => y !== list[i].right).map((y) => `year:${y}`);
     r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
     pass(READY);
     guess('b', `year:${list[0].right}`); // the year may come first
     pass(GRACE);

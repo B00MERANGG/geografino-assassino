@@ -6,12 +6,12 @@ import { fit } from '../src/rounds';
 import { countries } from '../src/world';
 
 const book = (id: string) => (id === 'route' ? rules as Rules<any> : undefined);
-const pass = (r: Referee, ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+const pass = (r: Referee, ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
 const say = (r: Referee, id: string, answer: string, ms: number) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms });
 const between = (q: Trip) => q.way.slice(1, -1);
 const useless = (q: Trip) => countries.filter((c) => c !== q.from && c !== q.to && fit(q.from.id, q.to.id, c.id) === 'off').map((c) => c.id);
 
-describe('over the border against a friend', () => {
+describe('over the border with friends', () => {
   it('gives both the same three trips, with new ends every time', () => {
     for (const o of routeDuel.options({ region: 'World' })) for (let s = 0; s < 200; s++) {
       const list = rules.deal(o.id, seeded(`s${s}`));
@@ -33,8 +33,9 @@ describe('over the border against a friend', () => {
     }
   });
   it('plays a whole match', () => {
-    const r = new Referee(book, { game: 'route', option: 'trips', host: { id: 'a', name: 'Ann' } }, () => 'seed');
+    const r = new Referee(book, { id: 'a', name: 'Ann' }, { game: 'route', option: 'trips' }, () => 'seed');
     r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
     pass(r, READY);
     const list = questionsOf(rules, r.match);
     say(r, 'b', between(list[0]).join('-'), 9000);

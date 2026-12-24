@@ -1,6 +1,6 @@
-// Over the border against a friend: the same trip for both, and whoever connects the two countries first gets the point.
+// Over the border with friends: the same trip for all, and whoever connects the two countries first gets the point.
 import type { Arena } from '../arena';
-import { THEM, US } from '../arena';
+import { colourOf } from '../arena';
 import { el } from '../dom';
 import type { Rules } from '../duel';
 import { allowance, fit, route, routePair } from '../rounds';
@@ -52,7 +52,7 @@ export const routeDuel: Arena<Trip> = {
   rules,
   options: () => [{ id: 'trips', name: 'Open a room', text: `${TRIPS} trips over land` }],
   optionName: () => `${TRIPS} trips`,
-  invite: 'You both get the same trip over land. Name countries in between; the first whose countries connect the two ends gets the point.',
+  invite: 'Everybody gets the same trip over land. Name countries in between; the first whose countries connect the two ends gets the point.',
   brief: (list) => `${list.length} trips, a minute and a half each. Any way over land will do, as long as you are first.`,
   play(ring) {
     const { host, q } = ring, { from, to } = q, key = `${ring.at}-${rules.print(q)}`, ids = named(key);
@@ -76,10 +76,10 @@ export const routeDuel: Arena<Trip> = {
       if (there) ring.answer(ids.join('-'), undefined, true); else ring.on();
     }
     function result(): Node[] {
-      const w = ring.won.trip, ours = w?.by === ring.us, theirs = arrived(), best = theirs?.length === q.way.length;
+      const w = ring.won.trip, theirs = arrived(), best = theirs?.length === q.way.length;
       return [
-        el('h2', { textContent: !w ? 'Nobody got there' : `${ours ? 'You' : ring.other} got there first` }),
-        ...(theirs ? [el('p', { textContent: best ? 'The shortest way there is:' : `With ${plural(theirs.length - 2, 'country', 'countries')} in between:` }), chips(theirs.slice(1, -1), () => (ours ? US : THEM))] : []),
+        el('h2', { textContent: !w ? 'Nobody got there' : `${ring.name(w.by)} got there first` }),
+        ...(theirs ? [el('p', { textContent: best ? 'The shortest way there is:' : `With ${plural(theirs.length - 2, 'country', 'countries')} in between:` }), chips(theirs.slice(1, -1), () => colourOf(w!.by))] : []),
         ...(best ? [] : [el('p', { textContent: `The shortest way needs ${need(q)}, for example:` }), chips(q.way.slice(1, -1), () => FITS.on)]),
       ];
     }

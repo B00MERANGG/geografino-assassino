@@ -1,7 +1,7 @@
-// Hot and cold against a friend: both look for the same hidden country, each with their own guesses on their own map.
+// Hot and cold with friends: all look for the same hidden country, each with their own guesses on their own map.
 import './heat.css';
 import type { Arena } from '../arena';
-import { THEM, US } from '../arena';
+import { colourOf } from '../arena';
 import { el } from '../dom';
 import type { Rules } from '../duel';
 import { shuffle } from '../random';
@@ -29,7 +29,7 @@ export const heatDuel: Arena<Country> = {
   onMap: true,
   options: () => [{ id: 'world', name: 'Open a room', text: 'The whole world' }],
   optionName: () => 'the whole world',
-  invite: 'You both look for the same hidden country, and only you see your own guesses. The first to name it gets the point.',
+  invite: 'Everybody looks for the same hidden country, and only you see your own guesses. The first to name it gets the point.',
   brief: (list) => `${list.length} hidden countries, two minutes each. A wrong guess costs nothing and tells you how close you are.`,
   play(ring) {
     const { host, q } = ring, { map } = host, goal = pointsOf(map, q), far = new Map<string, number>();
@@ -47,14 +47,14 @@ export const heatDuel: Arena<Country> = {
         const { tried, shown } = ring, by = ring.won.country?.by, last = tried.length ? byId.get(tried[tried.length - 1])! : undefined;
         if (shown && !told) {
           told = true;
-          map.paint(q.id, by === undefined ? host.colour(q) : by === ring.us ? US : THEM, { animate: true });
+          map.paint(q.id, by === undefined ? host.colour(q) : colourOf(by), { animate: true });
           map.selected = q.id;
           map.flyToCountry(q);
         }
         host.plate.replaceChildren(
           el('p', { className: 'step', textContent: `Country ${ring.at + 1} of ${ring.count}` }),
           el('h2', { textContent: shown ? `It was ${q.name}` : 'Find the hidden country' }),
-          ...(shown ? [el('p', { textContent: by === undefined ? 'Nobody found it.' : by === ring.us ? `You were first, with ${plural(tried.length + 1, 'guess', 'guesses')}.` : `${ring.other} was first.` })] : []),
+          ...(shown ? [el('p', { textContent: by === undefined ? 'Nobody found it.' : by === ring.us ? `You were first, with ${plural(tried.length + 1, 'guess', 'guesses')}.` : `${ring.name(by)} was first.` })] : []),
           ...ring.foot(!last ? 'Name any country. The map shows how close you are, border to border.'
             : gap(last.id) ? `${km(gap(last.id))} from ${last.name}. Go ${heading(last, q)}.` : `${last.name} touches it. Go ${heading(last, q)}.`),
           el('ul', { className: 'guesses' }, ...[...tried].sort((a, b) => gap(a) - gap(b)).map((id) => {

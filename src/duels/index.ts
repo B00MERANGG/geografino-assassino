@@ -1,4 +1,4 @@
-// Every game that can be played against a friend. The expedition and the atlas have no matches.
+// Every game that can be played with friends. The expedition and the atlas have no matches.
 import type { Arena } from '../arena';
 import { findDuel, typeDuel } from './big';
 import { blendDuel } from './blend';

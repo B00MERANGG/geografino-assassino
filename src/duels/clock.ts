@@ -1,5 +1,5 @@
-// Clock detective against a friend: both read the same clues, and the closest pin gets the point.
-import { THEM, US, type Arena } from '../arena';
+// Clock detective with friends: all read the same clues, and the closest pin gets the point.
+import { colourOf, type Arena } from '../arena';
 import { CITIES, clues, credit, kmBetween, weather, type City } from '../detective';
 import { el } from '../dom';
 import type { Rules, Who } from '../duel';
@@ -43,31 +43,36 @@ function forecast(cities: City[]) {
 const minuteNow = () => Math.floor(Date.now() / 6e4);
 const placeOf = (q: City) => `${q.name}, ${byId.get(q.country)!.name}`;
 /** How far off somebody was. */
-const off = (q: City, answer: string | null) => (answer === null ? 'no pin' : `${km(rules.measure!(q, answer))} off`);
+const off = (q: City, answer: string | null | undefined) => (answer == null ? 'no pin' : `${km(rules.measure!(q, answer))} off`);
+/** Everybody, the closest first. */
+const nearest = (q: City, given: readonly (string | null)[], players: number): Who[] => {
+  const far = (who: Who) => (given[who] == null ? 1e9 : rules.measure!(q, given[who]!));
+  return Array.from({ length: players }, (_, i) => i).sort((a, b) => far(a) - far(b));
+};
 
 export const clockDuel: Arena<City> = {
   rules,
   onMap: true,
   options: () => [{ id: 'now', name: 'Open a room', text: `${CASES} cities, right now` }],
   optionName: () => `${CASES} cities`,
-  invite: 'You both see the same clock, sun and weather. The closest pin on the map gets the point.',
+  invite: 'Everybody sees the same clock, sun and weather. The closest pin on the map gets the point.',
   brief(list) {
-    forecast(list); // one call for the whole match, while the two get ready
+    forecast(list); // one call for the whole match, while everybody gets ready
     return `${list.length} cities, 45 seconds each. Put a pin on the map and confirm it. The closest gets the point.`;
   },
   play(ring) {
-    const { host, q, us } = ring, { map, plate } = host, them = (1 - us) as Who;
+    const { host, q, us } = ring, { map, plate } = host;
     let pin: LonLat | undefined, report = 'Calling…', minute = 0, told = false, closed = false, before = ring.clock;
     forecast([q]); // only when it isn't known yet, as after a reload
     void reports.get(q.name)?.text.then((text) => { report = text ?? 'No report today'; if (!closed && !told) draw(); });
-    const mine = () => { const a = ring.given[us]; return a === null ? pin : readPin(a); };
+    const mine = () => { const a = ring.given[us]; return a == null ? pin : readPin(a); };
     const settle = () => { if (pin && ring.can) ring.answer(writePin(pin)); };
 
     function draw() {
       if (ring.shown) return tell();
       minute = minuteNow();
       const at = mine();
-      map.pins = at ? [{ at, colour: US }] : [];
+      map.pins = at ? [{ at, colour: colourOf(us) }] : [];
       const [status, ...more] = ring.foot(pin ? 'You can still move your pin.' : `Read the clues, then ${tap().toLowerCase()} the map. The closest gets the point.`);
       plate.replaceChildren(
         el('p', { className: 'step', textContent: `City ${ring.at + 1} of ${ring.count}` }),
@@ -77,17 +82,18 @@ export const clockDuel: Arena<City> = {
     }
     function tell() {
       const { given, won } = ring, by = won.closest?.by;
-      const row = (who: Who, name: string, colour: string) => el('li', {}, el('i', { style: `background:${colour}` }), el('span', { textContent: name }), el('em', { textContent: off(q, given[who]) }));
+      const row = (who: Who) => el('li', {}, el('i', { style: `background:${colourOf(who)}` }), el('span', { textContent: ring.name(who) }), el('em', { textContent: off(q, given[who]) }));
       plate.replaceChildren(
         el('p', { className: 'step', textContent: `City ${ring.at + 1} of ${ring.count}` }),
         el('h2', { textContent: placeOf(q) }),
-        el('p', { className: 'task', textContent: by === undefined ? 'Nobody put a pin.' : by === us ? 'You were closest: a point for you.' : `${ring.other} was closest.` }),
-        el('ul', { className: 'guesses' }, row(us, 'You', US), row(them, ring.other, THEM)),
+        el('p', { className: 'task', textContent: by === undefined ? 'Nobody put a pin.' : by === us ? 'You were closest: a point for you.' : `${ring.name(by)} was closest.` }),
+        el('ul', { className: 'guesses' }, ...nearest(q, given, ring.players).map(row)),
         ...ring.foot(''));
       if (told) return;
       told = true;
-      const [ours, theirs] = [us, them].map((who) => (given[who] === null ? undefined : readPin(given[who]!)));
-      map.pins = [...(ours ? [{ at: ours, colour: US, name: 'You' }] : []), ...(theirs ? [{ at: theirs, colour: THEM, name: ring.other }] : []), { at: q.at, colour: '#ffd166', name: q.name }];
+      const pins = given.map((a) => (a == null ? undefined : readPin(a))), ours = pins[us];
+      // With many of them the names would cover each other; the list has the colours.
+      map.pins = [...pins.flatMap((at, who) => (at ? [{ at, colour: colourOf(who), ...(who === us || given.length < 3 ? { name: ring.name(who) } : {}) }] : [])), { at: q.at, colour: '#ffd166', name: q.name }];
       if (ours && by !== us) warm(kmBetween(ours, q.at));
       host.refresh(); // first, so that the camera knows how much of the map the panel covers
       map.flyToPlace(q.at);
@@ -98,7 +104,7 @@ export const clockDuel: Arena<City> = {
         if (!place || !ring.can) return;
         const first = !pin;
         pin = place;
-        if (first) { draw(); host.refresh(); } else map.pins = [{ at: place, colour: US }];
+        if (first) { draw(); host.refresh(); } else map.pins = [{ at: place, colour: colourOf(us) }];
       },
       tick() {
         if (ring.shown) return;
@@ -110,9 +116,9 @@ export const clockDuel: Arena<City> = {
       close() { closed = true; },
     };
   },
-  recap: (q, { won, given, us, name }) => {
-    const by = won.closest?.by, them = (1 - us) as Who;
-    const line = (who: Who, label: string) => el('em', { className: by === who ? '' : 'far', textContent: `${label}: ${off(q, given[who])}` });
-    return el('div', { className: 'recipe' }, el('span', {}, placeOf(q), line(us, 'You'), line(them, name(them))));
+  recap: (q, { won, given, us, name, players }) => {
+    const by = won.closest?.by;
+    const line = (who: Who) => el('em', { className: by === who ? '' : 'far', textContent: `${who === us ? 'You' : name(who)}: ${off(q, given[who])}` });
+    return el('div', { className: 'recipe' }, el('span', {}, placeOf(q), ...nearest(q, given, players).map(line)));
   },
 };

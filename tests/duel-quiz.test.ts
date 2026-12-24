@@ -13,7 +13,7 @@ const kinds = Object.keys(ALL) as (keyof typeof ALL)[];
 const regions = ['World', ...CONTINENTS];
 const land = new Set(lands.map((l) => l.id));
 
-describe.each(kinds)('%s against a friend', (kind) => {
+describe.each(kinds)('%s with friends', (kind) => {
   const { rules } = ALL[kind];
   it('asks both the same', () => {
     for (const r of regions) expect(madeOf(rules, rules.deal(r, seeded('x')))).toBe(madeOf(rules, rules.deal(r, seeded('x'))));
@@ -38,10 +38,11 @@ describe.each(kinds)('%s against a friend', (kind) => {
     for (const no of [b.id, '', `${a.id},${b.id}`]) expect(rules.judge(a, no)).toBeUndefined();
   });
   it('plays a whole match', () => {
-    const r = new Referee(() => rules, { game: kind, option: 'World', host: { id: 'a', name: 'Ann' } }, () => 'test');
-    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+    const r = new Referee(() => rules, { id: 'a', name: 'Ann' }, { game: kind, option: 'World' }, () => 'test');
+    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
     const guess = (id: string, answer: string, ms: number) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms });
     r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
     pass(READY);
     const list = rules.deal('World', seeded('test'));
     list.forEach((q, i) => {

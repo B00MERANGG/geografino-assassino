@@ -1,4 +1,4 @@
-// Flag blender against a friend: three points in every flag, for its pattern, its colours and its emblem.
+// Flag blender with friends: three points in every flag, for its pattern, its colours and its emblem.
 import type { Arena } from '../arena';
 import { LABEL, LEVELS, PARTS, blends, mix, nameOf, sewn, type Level, type Mash, type Part } from '../blend';
 import { el } from '../dom';
@@ -19,7 +19,7 @@ export const blendDuel: Arena<Mash> = {
   rules,
   options: () => (Object.keys(LEVELS) as Level[]).map((id) => ({ id, name: LEVELS[id].name, text: LEVELS[id].text })),
   optionName: (id) => LEVELS[id as Level]?.name ?? id,
-  invite: 'You both see the same flag. The first to name a part gets the point.',
+  invite: 'Everybody sees the same flag. The first to name a part gets the point.',
   brief: (list) => `${list.length} flags, three points in each. ${TRIES} wrong guesses and you are out of that flag.`,
   cover: () => sewn(mix(blends()[0])),
   prize: (_, p, id) => `the ${p}: ${nameOf(id)}`,
@@ -30,7 +30,7 @@ export const blendDuel: Arena<Mash> = {
       if (!w && !ring.shown) return el('li', { className: 'open' }, title, el('b'), el('span', { textContent: '?' }));
       const id = w?.id ?? q[p][0];
       return el('li', { className: w ? '' : 'wrong' }, title, el('img', { src: flagUrl({ id }), alt: '' }), el('span', { textContent: nameOf(id) }),
-        el('small', { className: w?.by === ring.us ? 'us' : '', textContent: !w ? 'Nobody' : w.by === ring.us ? 'You' : ring.other }));
+        el('small', { className: w?.by === ring.us ? 'us' : '', textContent: w ? ring.name(w.by) : 'Nobody' }));
     }
     return {
       ask: hard ? 'Name a country or territory' : 'Name a country, quickly', auto: true, names: hard ? allFlags : undefined,
@@ -49,8 +49,8 @@ export const blendDuel: Arena<Mash> = {
       },
     };
   },
-  recap: (q, { won, us, name }) => el('div', { className: 'recipe' }, mix(q), el('span', {}, ...PARTS.map((p) => {
+  recap: (q, { won, name }) => el('div', { className: 'recipe' }, mix(q), el('span', {}, ...PARTS.map((p) => {
     const w = won[p];
-    return el('em', { className: w ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(w?.id ?? q[p][0])}, ${!w ? 'nobody' : w.by === us ? 'you' : name(w.by)}` });
+    return el('em', { className: w ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(w?.id ?? q[p][0])}, ${w ? name(w.by) : 'nobody'}` });
   }))),
 };

@@ -1,4 +1,4 @@
-/* Ghost countries against a friend: who has which of the two points. */
+/* Ghost countries with friends: who has which of the two points. */
 #plate .prizes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; margin: 0 0 14px; }
 .prizes li { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .prizes em { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-weight: 640; }

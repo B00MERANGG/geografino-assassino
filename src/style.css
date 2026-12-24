@@ -744,7 +744,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .device p { margin: 0 0 16px; } .device::backdrop { background: #000a; }
 /* The message under the bar is light with dark writing there. */
 #app:has(.desktop) #toast { color: var(--paper); }
-/* A match against a friend */
+/* A match with friends */
 .room { margin: auto; font: 800 clamp(54px, 9vw, 104px)/1 'Archivo Variable', sans-serif; font-stretch: 72%; letter-spacing: .06em; color: var(--pen); }
 .leaf h3 { margin: 18px 0 0; font: italic 18px/1.3 var(--water); color: var(--soft); } .leaf h3 + .levels { margin-top: 8px; grid-template-columns: 1fr 1fr; } #plate .leaf h3 + .levels .level { padding: 11px 14px; }
 .leaf label { display: grid; gap: 2px; } .leaf label span { color: var(--soft); font-size: 14px; }

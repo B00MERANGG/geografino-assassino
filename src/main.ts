@@ -501,7 +501,7 @@ const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind ==
 /** The round of practice that is open: enough to have it back after a reload. */
 interface Practice { seed: string; region: Region; state?: unknown; ms: number; over: boolean }
 let practising: Practice | undefined;
-/** Playing against a friend, or about to. */
+/** Playing with friends, or about to. */
 let facing = false;
 
 function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practice) {
@@ -694,7 +694,6 @@ function refreshMenu() {
   const now = DAILY.has(mode) ? store.daily(mode, today()) : undefined;
   $('daily').hidden = !DAILY.has(mode);
   $('friend').hidden = !withFriends(mode);
-  $('friend').textContent = mode === 'soundings' ? 'With friends' : 'Against a friend';
   $('regionChoice').hidden = !needsSetup(mode);
   $('today').textContent = now?.over ? 'See today’s result' : now ? 'Go on with today’s round' : 'Today’s round';
   $('todayText').textContent = now?.over ? `Done: ${now.said}. A new one tomorrow.` : 'The same for everyone today, so you can compare with friends. You get one try.';

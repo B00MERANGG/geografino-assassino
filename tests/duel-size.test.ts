@@ -4,7 +4,7 @@ import { READY, Referee, madeOf, points } from '../src/duel';
 import { larger, ratio, rules } from '../src/duels/size';
 import { seeded } from '../src/random';
 
-describe('bigger or smaller against a friend', () => {
+describe('bigger or smaller with friends', () => {
   it('asks both the same ten pairs', () => {
     expect(madeOf(rules, rules.deal('pairs', seeded('x')))).toBe(madeOf(rules, rules.deal('pairs', seeded('x'))));
     expect(madeOf(rules, rules.deal('pairs', seeded('x')))).not.toBe(madeOf(rules, rules.deal('pairs', seeded('y'))));
@@ -31,10 +31,11 @@ describe('bigger or smaller against a friend', () => {
     }
   });
   it('plays a whole match with one try each', () => {
-    const r = new Referee(() => rules, { game: 'size', option: 'pairs', host: { id: 'a', name: 'Ann' } }, () => 'test');
-    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+    const r = new Referee(() => rules, { id: 'a', name: 'Ann' }, { game: 'size', option: 'pairs' }, () => 'test');
+    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
     const guess = (id: string, answer: string) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms: 1000 });
     r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
     pass(READY);
     rules.deal('pairs', seeded('test')).forEach((q, i) => {
       const yes = larger(q).id, no = q.find((c) => c.id !== yes)!.id;

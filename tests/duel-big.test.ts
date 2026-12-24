@@ -6,17 +6,18 @@ import { CONTINENTS, countries } from '../src/world';
 const REGIONS = ['World', ...CONTINENTS];
 const size = (r: string) => countries.filter((c) => r === 'World' || c.continent === r).length;
 const book = (id: string) => ({ type: typeRules, find: findRules } as Record<string, Rules<any>>)[id];
-const pass = (r: Referee, ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+const pass = (r: Referee, ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
 const guess = (r: Referee, id: string, answer: string, ms = 1) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms });
 const give = (r: Referee, id: string) => r.hear({ t: 'on', id, no: r.match.no, at: r.match.at, phase: r.match.phase });
 function started(game: string, option: string) {
-  const r = new Referee(book, { game, option, host: { id: 'a', name: 'Ann' } }, () => 'seed');
+  const r = new Referee(book, { id: 'a', name: 'Ann' }, { game, option }, () => 'seed');
   r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
   pass(r, READY);
   return r;
 }
 
-describe('name them all, against a friend', () => {
+describe('name them all, with friends', () => {
   it('has every country of the region as a prize', () => {
     for (const option of REGIONS) {
       const list = questionsOf(typeRules, { option, seed: 'x' });
@@ -76,7 +77,7 @@ describe('taking names while they are typed', () => {
   });
 });
 
-describe('find them, against a friend', () => {
+describe('find them, with friends', () => {
   it('asks ten different countries of the region, the same from the same seed', () => {
     for (const option of REGIONS) {
       const list = questionsOf(findRules, { option, seed: 'x' });

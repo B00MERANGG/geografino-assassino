@@ -28,7 +28,7 @@ const reload = (p: H.Peer) => { const n = gone(p); als.run(n, () => { const k = 
 const codeOf = (p: H.Peer) => /[A-Z]{4}/.exec(text(p).replace(/ABCD/g, ''))![0];
 async function match(kind: string) {
   start(A, kind); input(A, 0, 'Ann'); click(A, 'Open'); await wait(500); const code = codeOf(A);
-  start(B, kind, code); input(B, 0, 'Bo'); click(B, 'Join'); await wait(5700);
+  start(B, kind, code); input(B, 0, 'Bo'); click(B, 'Join'); await wait(1500); click(A, 'Start'); await wait(4200);
   return code;
 }
 const view = (p: H.Peer) => als.run(p, () => p.side.view());
@@ -51,19 +51,20 @@ describe('a match between two pages', () => {
     start(B, 'type', code); click(B, 'Join'); await wait(1500);
     expect(score()).toEqual(['0 : 1', '1 : 0']);
   });
-  it('gives the seat of somebody who is gone for good to the next one', async () => {
+  it('lets the next one in while somebody is gone', async () => {
     const code = await match('type'), C = H.peer('C');
     gone(B); await wait(12000);
-    start(C, 'type', code); input(C, 0, 'Cy'); click(C, 'Join'); await wait(5000);
+    start(C, 'type', code); input(C, 0, 'Cy'); click(C, 'Join'); await wait(1500);
     expect(text(C)).toContain('type 0 PLAY');
-    expect(view(A).of).toBe('you : Cy');
+    expect(text(A)).toContain('Cy');
+    
   });
   it('waits for a host whose page is asleep', async () => {
     start(A, 'flags'); input(A, 0, 'Ann'); click(A, 'Open'); await wait(500);
     const code = codeOf(A); A.frozen = true;
     start(B, 'flags', code); click(B, 'Join'); await wait(30000);
     expect(text(B)).toContain('keeps trying');
-    A.frozen = false; await wait(6000);
+    A.frozen = false; await wait(2000); click(A, 'Start'); await wait(4000);
     expect(text(B)).toContain('flags 0 PLAY');
   });
   it('survives a guest who reloads while the host sleeps', async () => {
@@ -128,14 +129,44 @@ describe('a match between two pages', () => {
     expect(text(A)).toContain('Bo left the room');
     input(B, 1, code); click(B, 'Join'); await wait(1500);
     expect([text(A), text(B)].some((t) => t.includes('left the room'))).toBe(false);
-    click(A, 'Clock detective'); await wait(500); click(B, 'Play that'); await wait(4000);
+    click(A, 'Clock detective'); await wait(4500);
     expect(text(B)).toContain('clock 0 PLAY');
     expect(A.scenes.at(-1)).toBe('clock:false');
   });
-  it('starts no other game that only one of the two wanted', async () => {
-    await match('type'); for (const x of 'abcdef') say(A, x); await wait(9000);
-    click(B, 'Rematch'); click(A, 'Clock detective'); await wait(3000);
-    expect(text(B)).toContain('You against Ann');
-    expect(has(B, 'Play that')).toBe(true);
+  it('leaves it to the one who opened the room when the next match starts', async () => {
+    await match('type'); for (const x of 'abcdef') say(A, x); await wait(23000);
+    click(B, 'Clock detective'); await wait(3000);
+    expect(text(A)).toContain('Bo wants to play Clock detective');
+    expect(text(B)).toContain('Waiting for Ann to start');
+    click(A, 'Play that'); await wait(4500);
+    expect([text(A), text(B)].every((t) => t.includes('clock 0 PLAY'))).toBe(true);
+  });
+  it('goes on without the one who opened the room, and takes them back', async () => {
+    await match('type'); say(A, 'a'); await wait(600);
+    const old = A; A = gone(A); await wait(3000); say(B, 'b'); await wait(11000); // sent while nobody was there to hear it
+    expect(old.frozen).toBe(true);
+    expect(view(B).score).toBe('1 : 1');
+    expect(text(B)).toContain('connection to Ann is gone');
+    als.run(A, () => { const k = kept()!; start(A, k.game, k.code); }); await wait(2500);
+    expect(score()).toEqual(['1 : 1', '1 : 1']);
+    say(A, 'c'); await wait(700);
+    expect(score()).toEqual(['2 : 1', '1 : 2']);
+  });
+  it('plays with four, of whom the first one leaves', async () => {
+    start(A, 'flags'); input(A, 0, 'Ann'); click(A, 'Open'); await wait(500);
+    const code = codeOf(A), more = ['Bo', 'Cy', 'Di'].map((n) => { const p = H.peer(n); start(p, 'flags', code); input(p, 0, n); click(p, 'Join'); return p; });
+    await wait(1500); expect(text(more[2])).toContain('4 of 10 are here');
+    click(A, 'Start'); await wait(4200);
+    say(more[1], 'a'); await wait(700);
+    expect(text(more[0])).toContain('Cy');
+    for (const p of [A, ...more]) click(p, 'ready'); await wait(500);
+    als.run(A, () => A.side.close()); await wait(700);
+    say(more[2], 'b'); await wait(700);
+    expect(more.map((p) => view(p).score)).toEqual(['0', '1', '1']);
+    for (const p of more) click(p, 'ready'); await wait(500);
+    say(more[2], 'c'); await wait(700); for (const p of more) click(p, 'ready'); await wait(500);
+    expect(more.map((p) => /Di won|You won/.exec(text(p))?.[0])).toEqual(['Di won', 'Di won', 'You won']);
+    click(more[0], 'Play again'); await wait(4200);
+    expect(more.every((p) => text(p).includes('flags 0 PLAY'))).toBe(true);
   });
 });

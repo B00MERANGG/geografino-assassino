@@ -39,7 +39,7 @@ export interface SideHost {
   stats(): void;
   /** Where the questions come from: the day, or chance. */
   draw: Draw;
-  /** A match against a friend: the code of their room, or '' to open one. */
+  /** A match with friends: the code of their room, or '' to open one. */
   friend?: string;
   versus(): void;
   /** Go to the room with this code, for this game. */
@@ -116,7 +116,7 @@ export function startSide(kind: RoundKind | Mode, host: SideHost): Side {
     case 'blend': return blender(host);
     case 'ghosts': return ghosts(host);
     case 'clock': return detective(host);
-    case 'type': case 'find': throw new Error('Only against a friend');
+    case 'type': case 'find': throw new Error('Only with friends');
     default: return quiz(kind, host);
   }
 }

@@ -7,7 +7,7 @@ import { seeded } from '../src/random';
 const deal = (seed: string) => rules.deal(clockDuel.options({ region: 'World' })[0].id, seeded(seed));
 const measure = (q: City, a: string) => rules.measure!(q, a);
 
-describe('clock detective against a friend', () => {
+describe('clock detective with friends', () => {
   it('gives both the same five cities, and other ones in the next match', () => {
     expect(clockDuel.options({ region: 'World' })).toHaveLength(1);
     for (let i = 0; i < 30; i++) {
@@ -29,11 +29,12 @@ describe('clock detective against a friend', () => {
     for (const a of ['', ',', '1', '1,', '1,2,3', 'a,b', 'NaN,NaN', '181,0', '-180.1,0', '0,90.5', '1e1,2', ' 1,2', '0x1,2', 'Infinity,0']) expect(measure(CITIES[0], a), a).toBeNaN();
   });
   it('plays a whole match', () => {
-    const r = new Referee((id) => (id === 'clock' ? rules : undefined), { game: 'clock', option: 'now', host: { id: 'a', name: 'Ann' } }, () => 'test');
-    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) r.tick(50); };
+    const r = new Referee((id) => (id === 'clock' ? rules : undefined), { id: 'a', name: 'Ann' }, { game: 'clock', option: 'now' }, () => 'test');
+    const pass = (ms: number) => { for (let t = 0; t < ms; t += 50) { r.hear({ t: 'ping', id: 'b', host: 'a' }); r.tick(50); } };
     const guess = (id: string, answer: string) => r.hear({ t: 'guess', id, no: r.match.no, at: r.match.at, answer, ms: 100 });
     const list = deal('test');
     r.hear({ t: 'hello', id: 'b', name: 'Bo' });
+    r.start();
     pass(READY);
     const [lon, lat] = list[0].at, near = writePin([lon, lat - 1]), far = writePin([lon, lat - 9]);
     guess('a', far);

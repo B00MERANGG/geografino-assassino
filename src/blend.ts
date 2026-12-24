@@ -273,7 +273,7 @@ export function blender(host: SideHost): Side {
         b.append(el('b', { textContent: LEVELS[l].name }), el('span', { textContent: LEVELS[l].text }), el('small', { textContent: best === undefined ? 'Not played yet' : `Best: ${best} / ${BLENDED}` }));
         return b;
       })),
-      ...(canMeet && host.draw.practice ? [button('Play against a friend', () => host.versus(), 'plain')] : [])], true);
+      ...(canMeet && host.draw.practice ? [button('Play with friends', () => host.versus(), 'plain')] : [])], true);
     host.refresh();
   }
   function start(l: Level) {

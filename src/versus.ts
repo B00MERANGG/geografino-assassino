@@ -1,22 +1,29 @@
-// The pages of a match against a friend: the door, the room and the result. The rules are in duel.ts, the games in duels/.
-import type { Arena, Ring, Stage } from './arena';
+// The pages of a match with friends: the door, the room and the result. The rules are in duel.ts, the games in duels/.
+import { colourOf, type Arena, type Ring, type Stage } from './arena';
 import { desk, type Desk } from './desk';
 import { el } from './dom';
-import { Referee, madeOf, newCode, offer, points, questionsOf, readCode, type Match, type Message, type Player, type Who } from './duel';
+import { MOST, Referee, VERSION, heirs, here, madeOf, newCode, newer, offer, points, present, questionsOf, readCode, type Match, type Message, type Who } from './duel';
 import { ARENAS } from './duels';
 import { GAMES, type GameId } from './menu';
 import { connect, type Line } from './online';
 import { button, plural, type Side, type SideHost } from './side';
 import { keepRoom, roomOf, seat, sit } from './seats';
 import { store } from './storage';
+import './versus.css';
 
 /** Kept until the room is left, so that reloading the page doesn't end the match. */
-interface Kept { code: string; me: Player; game: GameId; /** Only the referee has it. */ match?: Match; /** Your wrong answers to one question, and when it came up. */ tried?: { no: number; at: number; list: string[]; since: number } }
+interface Kept { code: string; me: { id: string; name: string }; game: GameId; match?: Match; /** Your wrong answers to one question, and when it came up. */ tried?: { no: number; at: number; list: string[]; since: number } }
 const KEY = 'geografino.duel';
 const keep = (k?: Kept) => keepRoom(KEY, k);
 export const kept = (): Kept | undefined => { const k = roomOf<Kept>(KEY); return k && k.game in ARENAS ? k : undefined; };
 
-const BEAT = 3000, LOST = 10000, KNOCKS = 8000, AGAIN = 900;
+/** The score goes round this often, and everybody else says this often that they are there. */
+const BEAT = 3000;
+/** Nothing from the referee for so long: the next in line takes over, each a little later than the one before. */
+const LOST = 9000, LINE = 2500;
+const KNOCKS = 8000, AGAIN = 900;
+const nth = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`;
+const rulesOf = (id: string) => ARENAS[id]?.rules;
 const nameOfGame = (id: string) => GAMES.find((g) => g.id === id)?.name ?? id;
 
 /** `invited`: the code of a friend's room, or nothing to choose what to do. */
@@ -25,8 +32,8 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   let game = first;
   let typed = invited ?? '';
   let line: Line | undefined, referee: Referee | undefined, match: Match | undefined, list: unknown[] = [];
-  let me: Player = { id: Math.random().toString(36).slice(2), name: store.name() }, code = '';
-  let left = 0, last = performance.now(), beat = 0, heard = 0, knocking = 0, closed = false, lost = false, hostGone = false;
+  let me = { id: Math.random().toString(36).slice(2), name: store.name() }, code = '';
+  let left = 0, last = performance.now(), beat = 0, heard = 0, followed = 0, knocking = 0, closed = false;
   /** By the clock on the wall, which goes on while the page reloads. */
   let shownAt = 0;
   /** Messages to the referee that may have got lost: sent again until the match shows them. */
@@ -34,12 +41,25 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   let drawn = '', tried: string[] = [], pending = new Set<string>(), sent = false;
   let stage: Stage | undefined, book: Desk | undefined, calls = 0;
   const arena = (): Arena => ARENAS[game]!;
-  const mine = (): Who => (referee ? 0 : 1);
-  const other = () => match?.players[1 - mine()]?.name ?? 'Your friend';
-  const over = () => match?.phase === 'over' || hostGone;
+  const mine = (): Who => match?.players.findIndex((p) => p.id === me.id) ?? -1;
+  const over = () => match?.phase === 'over';
+  /** The others in this match, also those who left. */
+  const rivals = () => match?.players.filter((p) => p.id !== me.id) ?? [];
+  /** Whom you are up against. */
+  const other = () => (rivals().length === 1 ? rivals()[0].name : 'anybody else');
+  const nameOf = (who: Who) => (who === mine() ? 'You' : match?.players[who]?.name ?? 'Somebody');
+  const boss = () => match?.players.find((p) => p.id === match!.host)?.name ?? 'your friend';
+  /** "Bo", "Bo and Cy" or "3 people". */
+  const all = (names: string[]) => (names.length > 2 ? `${names.length} people` : names.join(' and '));
+  /** Nothing from the referee. */
+  const quiet = () => !referee && !!heard && performance.now() - heard > LOST - 3000;
+  /** Everybody else lost their connection. */
+  const alone = () => !!match && match.phase !== 'lobby' && present(match).length < 2 && match.players.some((p) => p.away);
+  const trouble = () => (line && !line.up ? 'No connection. This page keeps trying.' : quiet() ? `Waiting for ${boss()}…`
+    : alone() ? `The connection to ${all(match!.players.filter((p) => p.away).map((p) => p.name))} is gone. They can still come back.` : '');
   const misses = () => Math.max(match?.wrong[mine()] ?? 0, tried.length);
-  const can = () => match?.phase === 'play' && !hostGone && misses() < arena().rules.tries && (left > 0 || !arena().rules.time(list[match.at], match.option)) && !match.on[mine()] && !match.given[match.at]?.[mine()] && !sent;
-  const remember = () => { if (code) keep({ code, me, game, ...(referee && match ? { match: referee.match } : {}), ...(match ? { tried: { no: match.no, at: match.at, list: tried, since: shownAt } } : {}) }); };
+  const can = () => match?.phase === 'play' && mine() >= 0 && misses() < arena().rules.tries && (left > 0 || !arena().rules.time(list[match.at], match.option)) && !match.on[mine()] && !match.given[match.at]?.[mine()] && !sent;
+  const remember = () => { if (code) keep({ code, me, game, ...(match ? { match: referee?.match ?? { ...match, left }, tried: { no: match.no, at: match.at, list: tried, since: shownAt } } : {}) }); };
 
   /** The notebook, for the pages around the match and for the games that happen in it. */
   function table(): Desk {
@@ -65,7 +85,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     endStage();
     keep();
     line?.close();
-    line = undefined; referee = undefined; match = undefined; knocking = 0; outbox = []; drawn = ''; lost = hostGone = false; heard = 0;
+    line = undefined; referee = undefined; match = undefined; knocking = heard = followed = 0; outbox = []; drawn = '';
   }
   function door(problem = '') {
     if (problem) invited = undefined; // then show everything there is to do
@@ -84,13 +104,13 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     for (const i of [name, room]) i.onkeydown = (e) => { if (e.key === 'Enter' && (i === room || invited)) join(); };
     const joining = el('div', { className: 'join' }, el('label', {}, el('span', { textContent: 'Room code' }), room), button('Join', join, invited ? 'solid' : 'plain'));
     const a = arena(), cover = !invited && a.cover?.(host);
-    table().open([el('p', { className: 'step', textContent: 'Against a friend' }), cover || el('div', { className: 'room words' }, invited ? invited : nameOfGame(game))], [
+    table().open([el('p', { className: 'step', textContent: 'With friends' }), cover || el('div', { className: 'room words' }, invited ? invited : nameOfGame(game))], [
       el('h2', { textContent: invited ? 'You are invited' : nameOfGame(game) }),
       ...(problem ? [el('p', { className: 'problem', textContent: problem })] : []),
       // An invitation doesn't say which game it is for; the room does.
-      el('p', { textContent: invited ? 'A friend wants to play against you. Write your name and join.' : a.invite }),
+      el('p', { textContent: invited ? 'Your friends want to play with you. Write your name and join.' : `${a.invite} For 2 to ${MOST} people.` }),
       el('label', { className: 'who' }, el('span', { textContent: 'Your name' }), name),
-      ...(invited ? [joining] : [el('h3', { textContent: 'Open a room' }), choices(game, (option) => { named(); void open(option); }), el('h3', { textContent: 'Or join your friend' }), joining])], true);
+      ...(invited ? [joining] : [el('h3', { textContent: 'Open a room' }), choices(game, (option) => { named(); void open(option); }), el('h3', { textContent: 'Or join your friends' }), joining])], true);
     host.refresh();
   }
   const choices = (id: string, choose: (option: string) => void) => el('div', { className: 'levels' }, ...ARENAS[id]!.options(host).map((o) => {
@@ -102,23 +122,24 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     code = c;
     const call = ++calls;
     try {
-      const l = await connect(c, (m) => { if (call === calls) hear(m as Message); }, () => { if (!closed && !lost && call === calls) draw(); });
+      const l = await connect(c, (m) => { if (call === calls) hear(m as Message); }, () => { if (!closed && call === calls) { if (line?.up) greet(); drawn = ''; draw(); } });
       if (closed || call !== calls) return l.close(); // left in the meantime
       line = l;
+      greet();
     } catch (e) { console.warn(e); if (call === calls && !closed) door('The connection did not work. Check your internet and try again.'); }
   }
+  function greet() { if (referee) tell(); else line?.send({ t: 'hello', ...me } satisfies Message); }
   async function open(option: string, from?: Match) {
-    referee = new Referee((id) => ARENAS[id]?.rules, from ?? { game, option, host: me });
+    referee = new Referee(rulesOf, me, from ?? { game, option });
     code = code || newCode();
-    if (from) heard = performance.now(); // they were here a moment ago
+    sit(code, me.id);
     take(referee.match);
     if (!referee) return; // it could not be read any more
     await dial(code);
   }
   async function enter(c: string) {
     knocking = performance.now();
-    typed = c;
-    code = c;
+    typed = code = c;
     me.id = seat(c) ?? me.id;
     sit(c, me.id);
     keep({ code: c, me, game, tried: kept()?.tried });
@@ -126,31 +147,32 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     knock('One moment.');
     host.refresh();
     await dial(c);
-    line?.send({ t: 'hello', ...me } satisfies Message);
   }
 
   let knocked = '';
   function knock(text: string) {
     if (knocked === text && plate.querySelector('.knock')) return;
     knocked = text;
-    table().open([el('p', { className: 'step', textContent: 'Against a friend' }), el('div', { className: 'room' }, code)], [el('h2', { textContent: 'Looking for the room' }), el('p', { className: 'knock', textContent: text }),
+    table().open([el('p', { className: 'step', textContent: 'With friends' }), el('div', { className: 'room' }, code)], [el('h2', { textContent: 'Looking for the room' }), el('p', { className: 'knock', textContent: text }),
       button('Cancel', () => { invited = undefined; door(); }, 'plain')], false);
   }
 
   // ---- Messages ----------------------------------------------------------------------
   const tell = () => { if (referee) { line?.send({ t: 'match', match: referee.match } satisfies Message); beat = performance.now(); } };
-  /** To the referee, who may be here. */
   /** Whether the referee has dealt with a message. */
   function arrived(m: Message, now: Match): boolean {
+    const us = now.players.findIndex((p) => p.id === me.id);
+    if (us < 0) return true;
     if (m.t === 'guess') {
-      if (m.no !== now.no || m.at !== now.at || now.phase !== 'play' || now.given[now.at]?.[1] || now.missed[1].includes(m.answer)) return true;
+      if (m.no !== now.no || m.at !== now.at || now.phase !== 'play' || typeof now.given[now.at]?.[us] === 'string' || now.missed[us]?.includes(m.answer)) return true;
       const prize = arena().rules.judge(list[now.at], m.answer);
       return prize !== undefined && !!now.won[now.at]?.[prize];
     }
-    if (m.t === 'on') return m.no !== now.no || m.at !== now.at || m.phase !== now.phase || now.on[1] || (m.next ?? '') !== offer(now) && now.phase === 'over';
-    if (m.t === 'pick') return m.no !== now.no || now.phase !== 'over' || now.gone !== undefined || !!now.next;
+    if (m.t === 'on') return m.no !== now.no || m.at !== now.at || m.phase !== now.phase || now.on[us] || (m.next ?? '') !== offer(now) && now.phase === 'over';
+    if (m.t === 'pick') return m.no !== now.no || now.phase !== 'over' || !!now.next;
     return true;
   }
+  /** To the referee, who may be here. */
   function say(m: Message): boolean {
     if (!referee) {
       if (m.t !== 'match') outbox.push(m);
@@ -165,28 +187,41 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     if (closed || !m || typeof m !== 'object' || (m.t === 'match' && !(m.match && Array.isArray(m.match.players) && Array.isArray(m.match.won) && Array.isArray(m.match.missed)))) return;
     step(); // a hidden tab has slow timers, but messages come through
     if ((m as { t: string }).t === 'party') { const c = code; code = ''; keepRoom('geografino.party', { code: c, me }); return host.meet('soundings', c); } // the room of an expedition
-    if (m.t === 'full') { if (m.to === me.id) door('This room already has two players.'); return; }
-    // Only what comes from the other player shows that they are still there.
-    if (m.t === 'match' ? !referee : match?.players.some((p) => p.id === m.id && p.id !== me.id)) {
+    if (m.t === 'full') { if (m.to === me.id && !match) door(`This room is full: ${MOST} people is the most.`); return; }
+    if (m.t === 'match') {
+      const next = m.match;
+      if (next.v !== VERSION) { if (!match || next.term === undefined) differ(); return; }
+      if (referee) return meet(next);
+      if (!next.players.some((p) => p.id === me.id && !p.gone)) { if (match && next.term >= match.term && performance.now() - posted > AGAIN) { posted = performance.now(); greet(); } return; }
+      if (match && !newer(next, match)) return;
       heard = performance.now();
-      if (lost) { lost = false; drawn = ''; draw(); }
+      if (next.host !== me.id) return take(next);
+      referee = new Referee(rulesOf, me, next); // it was handed over to us
+      take(referee.match);
+      return tell();
     }
-    if (referee) {
-      const { changed, full } = referee.hear(m, lost);
-      if (full) line?.send({ t: 'full', to: full } satisfies Message);
-      if (changed) { heard = performance.now(); lost = false; take(referee.match); tell(); }
-      return;
-    }
-    if (m.t === 'bye' && match && m.id === match.players[0].id) { hostGone = true; drawn = ''; return draw(true); }
-    if (m.t !== 'match' || !m.match.players.some((p) => p.id === me.id) || (match && m.match.n < match.n)) return;
-    hostGone = false;
-    take(m.match);
+    if (!referee) return;
+    if (m.t === 'ping' && m.host === me.id) followed = performance.now();
+    const { changed, full } = referee.hear(m);
+    if (full) line?.send({ t: 'full', to: full } satisfies Message);
+    if (changed) { take(referee.match); tell(); }
   }
+  /** Two people keep the score: the one that others go by is right, or else the newest. */
+  function meet(next: Match) {
+    if (next.host === me.id) return;
+    if (!newer(next, referee!.match)) return tell();
+    if (performance.now() - followed < LOST && next.players.length > 2) { referee!.match.term = next.term + 1; return tell(); }
+    referee = undefined;
+    match = undefined;
+    heard = performance.now();
+    if (next.players.some((p) => p.id === me.id)) take(next);
+    greet();
+  }
+  /** Two versions of the game can't play each other. */
+  function differ() { leave(); door('You have different versions of the game. Everybody reloads the page, then try again.'); }
   /** The newest state of the match. */
   function take(next: Match) {
     const old = match;
-    /** Two versions of the game can't play each other. */
-    const differ = () => { leave(); door('You two have different versions of the game. Both reload the page, then try again.'); };
     let dealt = list;
     if (!(next.game in ARENAS)) return differ();
     if (next.seed && (!old || old.no !== next.no)) {
@@ -228,10 +263,10 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       if (before[prize]) continue;
       if (w.by === mine()) { good = true; continue; }
       const what = a.prize?.(list[now.at], prize, w.id);
-      if (what) theirs.push(what);
+      if (what) theirs.push(`${nameOf(w.by)} got ${what}`);
     }
     if (good) host.flash(true);
-    if (theirs.length) host.toast(`${other()} got ${theirs.join(' and ')}`, 2400);
+    if (theirs.length) host.toast(theirs.join('. '), 2400);
   }
 
   // ---- The match ---------------------------------------------------------------------
@@ -247,9 +282,11 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       get can() { return live() && can(); },
       get other() { return other(); },
       get us() { return mine(); },
+      get players() { return match!.players.length; },
+      name: nameOf,
       get won() { return match?.won[at] ?? {}; },
-      get missed() { return live() && match!.phase !== 'play' ? match!.missed[1 - mine()] : []; },
-      get given() { return match?.given[at] ?? [null, null]; },
+      get missed() { return live() && match!.phase !== 'play' ? match!.missed : []; },
+      get given() { return match?.given[at] ?? []; },
       get tried() { return tried; },
       get left() { return Math.max(0, arena().rules.tries - misses()); },
       get clock() { return left; },
@@ -266,7 +303,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
         if (prize !== undefined) {
           const taken = match!.won[at]?.[prize];
           if (taken) {
-            if (!quiet) { host.flash(false); host.toast(taken.by === mine() ? 'You already have that one' : `${other()} already has that one`); }
+            if (!quiet) { host.flash(false); host.toast(taken.by === mine() ? 'You already have that one' : `${nameOf(taken.by)} already has that one`); }
             return 'taken';
           }
           if (pending.has(prize)) return 'again'; // on its way to the referee
@@ -285,16 +322,27 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       },
       on,
       foot(task) {
-        const m = match!, shown = m.phase !== 'play', { rules } = arena(), out = misses() >= rules.tries, going = m.on[mine()], given = sent || !!m.given[at]?.[mine()];
+        const m = match!, us = mine(), shown = m.phase !== 'play', { rules } = arena(), out = misses() >= rules.tries, going = m.on[us], given = sent || typeof m.given[at]?.[us] === 'string';
         const tries = rules.tries === 1 ? ' One try.' : rules.tries < 10 ? ` ${plural(rules.tries - misses(), 'wrong guess', 'wrong guesses')} left.` : '';
-        const text = lost ? `The connection to ${other()} is gone. They can still come back.`
-          : shown ? (going ? `Waiting for ${other()}.` : at + 1 < list.length ? 'The next one comes by itself.' : 'The result comes by itself.')
-            : out ? `${rules.tries === 1 ? 'That was wrong.' : 'No guesses left.'} ${other()} can still go on.` : given ? `Waiting for ${other()}.` : going ? `You are done with this one. ${other()} can still go on.` : `${m.on[1 - mine()] ? `${other()} gave up. ` : ''}${task}${tries}`;
-        if (lost) return [el('p', { className: 'problem', textContent: text }), button('Stop and see the result', stop, 'plain')];
-        return [el('p', { className: 'task', textContent: text }), ...(going || (!shown && (out || given)) ? [] : [shown ? button('I’m ready', on, 'plain') : surrender()])];
+        /** The others who are still busy with it. */
+        const busy = m.players.filter((p, i) => i !== us && here(p) && !m.on[i] && (shown || (m.wrong[i] < rules.tries && typeof m.given[at]?.[i] !== 'string'))).map((p) => p.name);
+        const quit = shown ? [] : m.players.filter((p, i) => i !== us && here(p) && m.on[i]).map((p) => p.name);
+        const wait = busy.length ? `Waiting for ${all(busy)}.` : 'One moment.', go = busy.length ? ` ${all(busy)} can still go on.` : '';
+        const text = shown ? (going ? wait : at + 1 < list.length ? 'The next one comes by itself.' : 'The result comes by itself.')
+          : out ? `${rules.tries === 1 ? 'That was wrong.' : 'No guesses left.'}${go}` : given ? wait : going ? `You are done with this one.${go}` : `${quit.length ? `${all(quit)} gave up. ` : ''}${task}${tries}`;
+        const bad = trouble(), table = standings();
+        if (bad) return [...table, el('p', { className: 'problem', textContent: bad }), ...(alone() && referee ? [button('Stop and see the result', stop, 'plain')] : [])];
+        return [el('p', { className: 'task', textContent: text }), ...(going || (!shown && (out || given)) ? [] : [shown ? button('I’m ready', on, 'plain') : surrender()]), ...table];
       },
     };
   }
+  /** Everybody's points, for as long as there are more than two; the header has the score of two. */
+  function standings(): HTMLElement[] {
+    const m = match!, p = points(m);
+    if (m.players.length < 3) return [];
+    return [el('ul', { className: 'standings' }, ...m.players.map((q, i) => ({ q, i })).sort((a, b) => p[b.i] - p[a.i]).map(({ q, i }) => el('li', { className: [i === mine() ? 'us' : '', here(q) ? '' : 'away'].join(' ') }, square(i), el('span', { textContent: nameOf(i) }), el('b', { textContent: String(p[i]) }))))];
+  }
+  const square = (who: Who) => { const i = el('i'); i.style.background = colourOf(who); return i; };
   /** A match without a time limit may be an hour's work: one stray click must not end it. */
   let sure = 0;
   function surrender() {
@@ -310,40 +358,45 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     }, 'plain');
   }
   function on() { if (match) say({ t: 'on', id: me.id, no: match.no, at: match.at, phase: match.phase, next: offer(match) }); }
-  /** Without the other one there is nothing to wait for. */
-  function stop() {
-    if (referee) { referee.stop(); take(referee.match); tell(); } else { hostGone = true; drawn = ''; draw(true); }
-  }
+  /** Without the others there is nothing to wait for. */
+  function stop() { if (referee) { referee.stop(); take(referee.match); tell(); } }
   function draw(turn = false) {
     if (closed || !match) return;
-    const m = match, key = JSON.stringify([{ ...m, n: 0, left: 0 }, hostGone, lost, tried.length, sent, line?.up]);
+    const m = match, key = JSON.stringify([{ ...m, n: 0, left: 0 }, tried.length, sent, trouble()]);
     if (key === drawn && !turn) return host.refresh();
     drawn = key;
-    if (over()) { endStage(); scene(false); result(turn); } else if (m.phase === 'lobby') { scene(false); room(); } else if (m.phase === 'ready') {
+    if (over()) { endStage(); scene(false); result(turn); } else if (m.phase === 'lobby') { scene(false); room(turn); } else if (m.phase === 'ready') {
       scene(false);
       table().open([el('p', { className: 'step', textContent: `Room ${code}` }), el('div', { className: 'room' }, 'Ready?')],
-        [el('h2', { textContent: `You against ${other()}` }), el('p', { textContent: `${nameOfGame(game)}, ${arena().optionName(m.option)}.` }), el('p', { textContent: arena().brief(list) })], turn);
+        [el('h2', { textContent: rivals().length === 1 ? `You against ${other()}` : `${m.players.length} players` }), el('p', { textContent: `${nameOfGame(game)}, ${arena().optionName(m.option)}.` }), el('p', { textContent: arena().brief(list) })], turn);
     } else stage?.draw(turn);
     host.refresh();
   }
-  function room() {
-    const link = `${location.origin}${location.pathname}#duel=${code}`, share = button('Send the link', async () => {
+  function room(turn: boolean) {
+    const m = match!, touch = matchMedia('(pointer: coarse)').matches, count = present(m).length, bad = trouble();
+    const link = `${location.origin}${location.pathname}#duel=${code}`, share = button(touch ? 'Send the link' : 'Copy the link', async () => {
       try {
-        if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text: `${nameOfGame(game)}, you against me:`, url: link });
+        if (navigator.share && touch) return await navigator.share({ text: `${nameOfGame(game)}, come and play:`, url: link });
         await navigator.clipboard.writeText(link);
         share.textContent = 'Link copied';
-      } catch (e) { if ((e as Error).name !== 'AbortError') host.toast(`Tell your friend the code: ${code}`, 4000); }
-    });
-    if (!matchMedia('(pointer: coarse)').matches) share.textContent = 'Copy the link';
-    table().open([el('p', { className: 'step', textContent: `${nameOfGame(game)}, ${arena().optionName(match!.option)}` }), el('div', { className: 'room' }, code)], [
-      el('h2', { textContent: 'Waiting for your friend' }),
-      el('p', { textContent: 'Send them the link, or tell them the four letters. The match starts as soon as they join, so keep this page open.' }),
-      ...(line && !line.up ? [el('p', { className: 'problem', textContent: 'Connecting…' })] : []),
-      share, button('Close the room', () => { invited = undefined; typed = ''; door(); }, 'plain')], true);
+      } catch (e) { if ((e as Error).name !== 'AbortError') host.toast(`Tell your friends the code: ${code}`, 4000); }
+    }, count < 2 ? 'solid' : 'plain');
+    table().open([el('p', { className: 'step', textContent: `${nameOfGame(game)}, ${arena().optionName(m.option)}` }), el('div', { className: 'room' }, code), share], [
+      el('h2', { textContent: count < 2 ? 'Waiting for your friends' : `${count} of ${MOST} are here` }),
+      ...(bad ? [el('p', { className: 'problem', textContent: bad })] : []),
+      el('ul', { className: 'company' }, ...m.players.map((p, i) => el('li', { className: p.away ? 'away' : '' }, square(i), el('b', { textContent: p.name }),
+        el('small', { textContent: [p.id === me.id ? 'you' : '', p.id === m.host ? 'opened the room' : '', p.away ? 'lost connection' : ''].filter(Boolean).join(', ') })))),
+      ...(!referee ? [el('p', { textContent: `${boss()} starts the match.` })]
+        : count < 2 ? [el('p', { textContent: 'Send them the link, or tell them the four letters, and keep this page open.' })]
+          : [button('Start', () => { if (referee!.start()) { take(referee!.match); tell(); } })]),
+      button(referee && count < 2 ? 'Close the room' : 'Leave the room', quit, 'plain')], turn);
   }
+  function quit() { leave(); invited = undefined; typed = ''; door(); }
   let choosing = '';
   function result(turn: boolean) {
-    const m = match!, p = points(m), [us, them] = [p[mine()], p[1 - mine()]], gone = hostGone || m.gone !== undefined, going = m.on[mine()], theirs = m.on[1 - mine()];
+    const m = match!, p = points(m), us = mine(), going = m.on[us], bad = trouble(), enough = present(m).length > 1;
+    const order = m.players.map((q, i) => ({ q, i })).filter(({ q }) => !q.late).sort((a, b) => p[b.i] - p[a.i]), top = order.filter(({ i }) => p[i] === p[order[0].i]).map(({ i }) => i);
+    const two = order.length === 2, played = order.some(({ i }) => i === us);
     const wish = m.next && !(m.next.game === m.game && m.next.option === m.option) ? `${nameOfGame(m.next.game)}, ${ARENAS[m.next.game]?.optionName(m.next.option) ?? ''}` : '';
     const pickNext = (id: string, option: string) => { choosing = ''; say({ t: 'pick', id: me.id, no: m.no, game: id, option }); };
     const redraw = () => { drawn = ''; draw(); };
@@ -351,14 +404,21 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       const some = ARENAS[g.id]!.options(host);
       return button(g.name, () => { if (some.length === 1) pickNext(g.id, some[0].id); else { choosing = g.id; redraw(); } }, 'plain');
     }));
-    const next = gone ? [] : going ? [el('p', { textContent: `Waiting for ${other()} to want ${wish || 'a rematch'} too.` })]
-      : [...(theirs ? [el('p', { textContent: `${other()} wants ${wish ? `to play ${wish}` : 'a rematch'}.` })] : []), button(theirs && wish ? 'Play that' : 'Rematch', on)];
-    const more = gone ? [] : choosing ? [el('h3', { textContent: nameOfGame(choosing) }), choices(choosing, (o) => pickNext(choosing, o)), button('Back', () => { choosing = ''; redraw(); }, 'plain')] : [el('h3', { textContent: 'Or play something else together' }), others];
+    const keen = m.players.filter((q, i) => i !== us && here(q) && m.on[i]).map((q) => q.name), wants = keen.length ? [el('p', { textContent: `${all(keen)} ${keen.length > 1 ? 'want' : 'wants'} to play ${wish || 'again'}.` })] : [];
+    const next = !enough ? [] : referee ? [...wants, ...(wish ? [button('Play that', on), button('The same again', () => pickNext(m.game, m.option), 'plain')] : [button('Play again', on)])]
+      : [...wants, ...(going ? [el('p', { textContent: `Waiting for ${boss()} to start.` })] : [button(wish ? 'Play that' : 'Play again', on)])];
+    const more = !enough ? [] : choosing ? [el('h3', { textContent: nameOfGame(choosing) }), choices(choosing, (o) => pickNext(choosing, o)), button('Back', () => { choosing = ''; redraw(); }, 'plain')] : [el('h3', { textContent: 'Or play something else together' }), others];
+    const left = m.players.filter((q) => q.gone).map((q) => q.name);
+    const winner = !played ? `${all(top.map(nameOf))} won the match.` : top.length > 1 ? (two ? 'A draw.' : `${top.includes(us) ? all(['You', ...top.filter((i) => i !== us).map(nameOf)]) : all(top.map(nameOf))} share first place.`) : top[0] === us ? 'You won the match.' : `${nameOf(top[0])} won the match.`;
+    const place = (i: number) => 1 + order.filter((o) => p[o.i] > p[i]).length;
     table().open([
-      el('p', { className: 'step', textContent: `You against ${other()}` }), el('div', { className: 'big' }, `${us} : ${them}`),
-      el('p', { textContent: gone ? `${hostGone || m.gone === undefined ? other() : m.players[m.gone].name} left the room.` : lost ? `The connection to ${other()} is gone. They can still come back.` : us > them ? 'You won the match.' : us < them ? `${other()} won the match.` : 'A draw.' }),
-      ...next, button('Leave the room', () => { leave(); invited = undefined; typed = ''; door(); }, 'plain'), ...more],
-      list.slice(0, m.won.length).map((q, i) => arena().recap(q, { won: m.won[i] ?? {}, given: m.given[i] ?? [null, null], us: mine(), host, name: (w) => m.players[w]?.name ?? 'Your friend' })), turn);
+      el('p', { className: 'step', textContent: two && played ? `You against ${nameOf(order.find(({ i }) => i !== us)!.i)}` : `${nameOfGame(game)}, ${order.length} players` }),
+      ...(two && played ? [el('div', { className: 'big' }, `${p[us]} : ${p[order.find(({ i }) => i !== us)!.i]}`), el('p', { textContent: winner })]
+        : [el('h2', { textContent: winner.replace(/ the match\.$|\.$/, '') }), el('ol', { className: 'company ranks' }, ...order.map(({ q, i }) => el('li', { className: i === us ? 'us' : '' }, el('em', { textContent: String(place(i)) }), square(i), el('b', { textContent: nameOf(i) }), el('small', { textContent: `${plural(p[i], 'point')}${q.gone ? ', left' : ''}` }))))]),
+      ...(!enough && left.length && !bad ? [el('p', { textContent: `${all(left)} left the room.` })] : []),
+      ...(bad ? [el('p', { className: 'problem', textContent: bad })] : []),
+      ...next, button('Leave the room', quit, 'plain'), ...more],
+      list.slice(0, m.won.length).map((q, i) => arena().recap(q, { won: m.won[i] ?? {}, given: m.given[i] ?? [], us, players: m.players.length, host, name: (w) => (w === us ? 'you' : nameOf(w)) })), turn);
   }
 
   let stepping = false;
@@ -376,31 +436,52 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       return;
     }
     if (!match) return;
+    if (referee) {
+      // Away for longer than anybody waits: somebody else has the score by now, and will say so.
+      if (passed > LOST) { followed = 0; line?.send({ t: 'hello', ...me } satisfies Message); }
+      if (referee.tick(passed)) { take(referee.match); tell(); } else left = referee.match.left;
+      if (now - beat > BEAT) { remember(); tell(); }
+      return;
+    }
     const free = match.phase === 'play' && !arena().rules.time(list[match.at], match.option);
-    if (referee) { if (referee.tick(passed)) { take(referee.match); tell(); } else left = referee.match.left; } else left = free ? left + passed : Math.max(0, left - passed);
-    if (!match) return;
+    left = free ? left + passed : Math.max(0, left - passed);
     if (outbox.length && line?.up && now - posted > AGAIN) { posted = now; for (const m of outbox) line.send(m); }
-    if (now - beat > BEAT) { beat = now; remember(); if (referee) tell(); else line?.send({ t: 'ping', id: me.id } satisfies Message); }
-    const alone = match.phase === 'lobby' || hostGone || match.gone !== undefined;
-    if (!alone && !lost && heard && now - heard > LOST) { lost = true; draw(); }
+    if (now - beat > BEAT) { beat = now; remember(); line?.send({ t: 'ping', id: me.id, host: match.host } satisfies Message); }
+    const place = heirs(match).findIndex((p) => p.id === me.id);
+    if (passed > LOST) heard = now; // we were asleep, not they
+    else if (heard && line?.up && place >= 0 && now - heard > LOST + place * LINE) succeed(); else if (trouble()) draw();
+  }
+  /** Nobody hears from the referee any more, so that is us now. */
+  function succeed() {
+    referee = new Referee(rulesOf, me, { ...match!, left });
+    const waiting = outbox;
+    outbox = [];
+    for (const m of waiting) referee.hear(m);
+    take(referee.match);
+    tell();
   }
   const beatTimer = setInterval(step, 100);
   window.addEventListener('pagehide', remember);
-  function leave() { if (line && match) line.send({ t: 'bye', id: me.id } satisfies Message); }
+  function leave() {
+    if (!line || !match) return;
+    if (!referee) return line.send({ t: 'bye', id: me.id } satisfies Message);
+    if (referee.hand()) line.send({ t: 'match', match: referee.match } satisfies Message);
+  }
 
   const before = kept();
   if (before && (!invited || invited === before.code)) {
     ({ code, me, game } = before);
-    if (before.match) void open(before.match.option, before.match); else void enter(before.code);
+    // Whoever was the referee goes on with it, unless somebody else took over; they will hear about that.
+    if (before.match?.host === me.id && before.match.v === VERSION) void open(before.match.option, before.match); else void enter(before.code);
   } else door();
   return {
     get kind() { return game; },
     get names() { return stage?.names; },
     view() {
-      const m = match, going = m && m.phase !== 'lobby', p = going ? points(m) : [0, 0], playing = !!stage && can();
+      const m = match, us = mine(), going = m && m.phase !== 'lobby' && us >= 0, p = going ? points(m) : [], two = p.length === 2, playing = !!stage && can();
       const free = m?.phase === 'play' && !arena().rules.time(list[m.at], m.option);
       return {
-        score: going ? `${p[mine()]} : ${p[1 - mine()]}` : '', of: going ? `you : ${other()}` : '', over: false,
+        score: !going ? '' : two ? `${p[us]} : ${p[1 - us]}` : String(p[us]), of: !going ? '' : two ? `you : ${other()}` : `${p[us] === 1 ? 'point' : 'points'}${p.some((n) => n) ? `, ${nth(1 + p.filter((n) => n > p[us]).length)} of ${p.length}` : ''}`, over: false,
         clock: !going || over() ? undefined : left, up: free, noClock: !going || over(),
         calm: m?.phase !== 'play',
         // The box stays when there is nothing to answer, or a phone would put its keyboard away before every question.

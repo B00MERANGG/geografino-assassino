@@ -1,6 +1,6 @@
-// The two big games against a friend, both on the map: name them all, where every country is a point, and find them.
+// The two big games with friends, both on the map: name them all, where every country is a point, and find them.
 import './big.css';
-import type { Arena, Ring } from '../arena';
+import { colourOf, type Arena, type Ring } from '../arena';
 import { el } from '../dom';
 import type { Rules } from '../duel';
 import { TRIES } from '../game';
@@ -15,8 +15,6 @@ const inRegion = (region: string) => countries.filter((c) => region === 'World' 
 const nameOf = (id: string) => byId.get(id)?.name ?? id;
 const regionName = (id: string) => (id === 'World' ? 'The whole world' : id);
 const options = ({ region }: Pick<SideHost, 'region'>) => [{ id: region, name: 'Open a room', text: regionName(region) }];
-/** The colours of the two (US and THEM in arena.ts), but lighter, so that the dark names stand out on them. */
-const US = '#5a9896', THEM = '#d0725f';
 
 /** The task line and the button. A new button only when it says something else, or a click on it could fall between two. */
 function footer(ring: Ring, task: string) {
@@ -78,8 +76,8 @@ export const typeDuel: Arena<All> = {
   onMap: true,
   options,
   optionName: regionName,
-  invite: 'You both name countries on the same map. Whoever names one first gets it, and there is no time limit.',
-  brief: ([q]) => `${q.ids.length} countries, a point each. Take your time: it ends when all are named, or when you both give up.`,
+  invite: 'Everybody names countries on the same map. Whoever names one first gets it, and there is no time limit.',
+  brief: ([q]) => `${q.ids.length} countries, a point each. Take your time: it ends when all are named, or when everybody gives up.`,
   play(ring) {
     const { host, q } = ring, { map } = host, { us } = ring, all = new Set(q.ids), pool = q.ids.map((id) => byId.get(id)!);
     /** Whose colour is on the map, so that only what changed is painted. */
@@ -87,7 +85,7 @@ export const typeDuel: Arena<All> = {
     const open = (id: string) => all.has(id) && !painted.has(id);
     const names = new Names(open);
     const count = (colour: string) => { const b = el('b'), name = el('span'), box = el('div', {}, b, name); box.style.setProperty('--c', colour); return { b, name, box }; };
-    const [mine, theirs, rest] = [US, THEM, 'transparent'].map(count);
+    const [mine, theirs, rest] = [colourOf(us), 'transparent', 'transparent'].map(count);
     const title = el('h2', { textContent: 'Name them all' }), lands = el('p', { className: 'lands' }), lately = el('p', { className: 'lately' });
     const foot = footer(ring, 'Whoever names it first gets it.');
     host.plate.replaceChildren(el('p', { className: 'step', textContent: regionName(ring.option) }), title,
@@ -102,17 +100,17 @@ export const typeDuel: Arena<All> = {
           const before = painted.get(id);
           if (before === by) continue;
           painted.set(id, by);
-          map.paint(id, by === us ? US : THEM, { animate: !first });
-          if (before === us) host.toast(`${ring.other} was faster: ${nameOf(id)}`, 2400);
+          map.paint(id, colourOf(by), { animate: !first });
+          if (before === us) host.toast(`${ring.name(by)} was faster: ${nameOf(id)}`, 2400);
         }
         const left = pool.filter((c) => !ring.won[c.id]);
         mine.b.textContent = String(got); mine.name.textContent = 'You';
-        theirs.b.textContent = String(won.length - got); theirs.name.textContent = ring.other;
+        theirs.b.textContent = String(won.length - got); theirs.box.style.setProperty('--c', ring.players === 2 ? colourOf(1 - us) : 'var(--soft)'); theirs.name.textContent = ring.players === 2 ? ring.other : 'all the others';
         rest.b.textContent = String(left.length); rest.name.textContent = ring.shown ? 'missed' : 'left';
         const some = CONTINENTS.map((k) => [k, left.filter((c) => c.continent === k).length] as const).filter(([, n]) => n);
         lands.textContent = ring.option === 'World' && some.length ? `${ring.shown ? 'Missed' : 'Left'}: ${some.map(([k, n]) => `${k} ${n}`).join(', ')}` : '';
-        const last = won.filter(([, w]) => w.by !== us).slice(-3).reverse().map(([id]) => nameOf(id));
-        lately.textContent = ring.shown ? (left.length ? 'The missed ones are on the map.' : '') : last.length ? `${ring.other} named ${last.join(', ')}` : '';
+        const last = won.filter(([, w]) => w.by !== us).slice(-3).reverse(), one = new Set(last.map(([, w]) => w.by)).size === 1;
+        lately.textContent = ring.shown ? (left.length ? 'The missed ones are on the map.' : '') : !last.length ? '' : one ? `${ring.name(last[0][1].by)} named ${last.map(([id]) => nameOf(id)).join(', ')}` : `Just named: ${last.map(([id, w]) => `${nameOf(id)} (${ring.name(w.by)})`).join(', ')}`;
         foot.draw();
         if (ring.shown && !ended) {
           ended = true;
@@ -132,24 +130,24 @@ export const typeDuel: Arena<All> = {
           host.clearInput();
           names.took(text);
           host.flash(false);
-          return host.toast(!all.has(c.id) ? `${c.name} is not in this round` : by === us ? `You already have ${c.name}` : `${ring.other} already has ${c.name}`, 2200);
+          return host.toast(!all.has(c.id) ? `${c.name} is not in this round` : by === us ? `You already have ${c.name}` : `${ring.name(by!)} already has ${c.name}`, 2200);
         }
         if (ring.answer(c.id, c.name, true) === 'no') return;
         host.clearInput();
         names.took(text);
         if (host.matcher.match(text, () => false).type === 'none') host.toast(`${c.name}, close enough`);
-        // Yours at once, so that naming feels quick. In a close call the referee may still give it to the friend.
-        if (!ring.won[c.id]) { painted.set(c.id, us); map.paint(c.id, US, { animate: true }); }
+        // Yours at once, so that naming feels quick. In a close call the referee may still give it to somebody else.
+        if (!ring.won[c.id]) { painted.set(c.id, us); map.paint(c.id, colourOf(us), { animate: true }); }
         map.showFound(c);
       },
       click(hit) {
         const c = hit?.country, w = c && ring.won[c.id];
         if (!c) return;
-        if (w) host.toast(`${c.name}, named by ${w.by === us ? 'you' : ring.other}`); else if (ring.shown && all.has(c.id)) host.toast(`${c.name}, missed by both of you`);
+        if (w) host.toast(`${c.name}, named by ${w.by === us ? 'you' : ring.name(w.by)}`); else if (ring.shown && all.has(c.id)) host.toast(`${c.name}, missed by everybody`);
       },
     };
   },
-  recap(q, { won, us, name }) {
+  recap(q, { won, us, name, players }) {
     const of = (who: number) => Object.entries(won).filter(([, w]) => w.by === who).map(([id]) => id);
     const list = (title: string, ids: string[], colour: string) => {
       const box = el('details', { open: ids.length > 0 && ids.length <= 50 }, el('summary', {}, el('i'), `${title}: ${ids.length}`), el('p', { textContent: ids.map(nameOf).join(', ') || 'None' }));
@@ -157,7 +155,7 @@ export const typeDuel: Arena<All> = {
       return box;
     };
     return el('div', { className: 'named' }, el('h2', { textContent: `${Object.keys(won).length} of ${q.ids.length} named` }),
-      list('You', of(us), US), list(name(us ? 0 : 1), of(1 - us), THEM), list('Missed by both', q.ids.filter((id) => !won[id]), 'transparent'));
+      ...[us, ...Array.from({ length: players }, (_, i) => i).filter((i) => i !== us)].map((who) => list(who === us ? 'You' : name(who), of(who), colourOf(who))), list('Missed by everybody', q.ids.filter((id) => !won[id]), 'transparent'));
   },
 };
 
@@ -181,7 +179,7 @@ export const findDuel: Arena<Sought> = {
   onMap: true,
   options,
   optionName: regionName,
-  invite: 'You both look for the same country on the map. The first to find it gets the point.',
+  invite: 'Everybody looks for the same country on the map. The first to find it gets the point.',
   brief: (list) => `${list.length} countries, 20 seconds each. ${TRIES} wrong ones and you are out of that round.`,
   play(ring) {
     const { host, q } = ring, { map } = host, country = byId.get(q.id)!, all = new Set(inRegion(ring.option).map((c) => c.id));
@@ -206,8 +204,8 @@ export const findDuel: Arena<Sought> = {
         if (ring.shown && !ended) {
           ended = true;
           for (const id of ring.tried) map.mark(id, undefined);
-          const by = ring.won[q.id]?.by, colour = by === ring.us ? US : THEM;
-          said.textContent = by === undefined ? 'Nobody found it. Here it is.' : by === ring.us ? 'You found it first.' : `${ring.other} found it first.`;
+          const by = ring.won[q.id]?.by, colour = colourOf(by ?? 0);
+          said.textContent = by === undefined ? 'Nobody found it. Here it is.' : by === ring.us ? 'You found it first.' : `${ring.name(by)} found it first.`;
           said.style.setProperty('--c', by === undefined ? 'transparent' : colour);
           if (by === undefined) map.mark(q.id, 'missed'); else map.paint(q.id, colour, { animate: true });
           map.selected = q.id;
@@ -232,10 +230,10 @@ export const findDuel: Arena<Sought> = {
       close() { ended = true; },
     };
   },
-  recap(q, { won, us, name }) {
+  recap(q, { won, name }) {
     const by = won[q.id]?.by, row = el('div', { className: 'where' }, el('i'), el('b', { textContent: nameOf(q.id) }),
-      el('span', { textContent: by === undefined ? 'nobody' : by === us ? 'you' : name(by) }));
-    row.style.setProperty('--c', by === undefined ? 'transparent' : by === us ? US : THEM);
+      el('span', { textContent: by === undefined ? 'nobody' : name(by) }));
+    row.style.setProperty('--c', by === undefined ? 'transparent' : colourOf(by));
     return row;
   },
 };

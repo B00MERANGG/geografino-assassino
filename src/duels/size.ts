@@ -1,6 +1,6 @@
-// Bigger or smaller against a friend: ten pairs, one try each, and the first right one gets the point.
+// Bigger or smaller with friends: ten pairs, one try each, and the first right one gets the point.
 import './size.css';
-import { US, type Arena } from '../arena';
+import { colourOf, type Arena } from '../arena';
 import { beam } from '../desk';
 import { el } from '../dom';
 import type { Rules } from '../duel';
@@ -36,10 +36,10 @@ export const sizeDuel: Arena<Pair> = {
   rules,
   options: () => [{ id: 'pairs', name: 'Open a room', text: 'Ten pairs, closer and closer in size' }],
   optionName: () => 'ten pairs',
-  invite: 'You both see the same two countries. The first to pick the larger one gets the point.',
+  invite: 'Everybody sees the same two countries. The first to pick the larger one gets the point.',
   brief(list) {
     for (const c of list.flat()) new Image().src = flagUrl(c); // so that nobody has to wait for one during the match
-    return `${list.length} pairs, a point for each. One try, so a wrong pick leaves it to your friend.`;
+    return `${list.length} pairs, a point for each. One try, so a wrong pick leaves it to the others.`;
   },
   cover: () => beam(''),
   play(ring) {
@@ -55,18 +55,20 @@ export const sizeDuel: Arena<Pair> = {
       if (how === 'wrong') host.flash(false);
       mark();
     }
-    /** Your choice is seen at once, your friend's only with the answer. */
+    /** Your choice is seen at once, those of the others only with the answer. */
     function mark() {
-      const theirs = !ring.shown ? undefined : ring.won.point && ring.won.point.by !== ring.us ? large.id : ring.missed[0];
+      const theirs = Array.from({ length: ring.shown ? ring.players : 0 }, (_, who) => (who === ring.us ? undefined : ring.won.point?.by === who ? large.id : ring.missed[who]?.[0]));
       pans.forEach((b, i) => {
         const c = q[i], own = mine === c.id;
         b.classList.toggle('mine', own);
         b.classList.toggle('yes', ring.shown && c === large);
         b.classList.toggle('no', own && c !== large);
         b.disabled = !ring.can || (!!mine && !own);
-        b.lastElementChild!.textContent = [...(own ? ['You'] : []), ...(theirs === c.id ? [ring.other] : [])].join(' and ');
+        b.lastElementChild!.textContent = who(own, theirs.flatMap((id, i) => (id === c.id ? [ring.name(i)] : [])));
       });
     }
+    /** "You and Bo", or "You and 4 others". */
+    const who = (own: boolean, names: string[]) => (names.length > 2 ? `${own ? 'You and ' : ''}${names.length} ${own ? 'others' : 'people'}` : [...(own ? ['You'] : []), ...names].join(own && names.length > 1 ? ', ' : ' and '));
     function open(turn: boolean) {
       const tip = !shown ? '' : large === q[0] ? 'left' : 'right';
       if (shown) pans.forEach((b, i) => {
@@ -74,7 +76,7 @@ export const sizeDuel: Arena<Pair> = {
         b.querySelector('span')!.textContent = area(q[i]);
       });
       const row = el('div', { className: `pans match ${tip}` }, ...pans);
-      row.style.setProperty('--us', US);
+      row.style.setProperty('--us', colourOf(ring.us));
       ring.table.open([el('p', { className: 'step', textContent: `Pair ${ring.at + 1} of ${ring.count}` }), el('h2', { textContent: shown ? `${large.name} is larger` : 'Which is larger?' }), beam(tip), row],
         [...(shown ? [first(ring), el('p', { textContent: 'Both drawn at the same scale.' })] : [el('p', { textContent: `By area, lakes included. ${tap() === 'Tap' ? 'Tap one' : 'Click one, or press ← or →'}.` })]), under], turn);
     }
