@@ -293,7 +293,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     const wish = m.next && !(m.next.game === m.game && m.next.option === m.option) ? `${nameOfGame(m.next.game)}, ${ARENAS[m.next.game]?.optionName(m.next.option) ?? ''}` : '';
     const pickNext = (id: string, option: string) => { choosing = ''; say({ t: 'pick', id: me.id, no: m.no, game: id, option }); };
     const redraw = () => { drawn = ''; draw(); };
-    const others = el('div', { className: 'others' }, ...GAMES.filter((g) => g.id in ARENAS).map((g) => {
+    const others = el('div', { className: 'elsewhere' }, ...GAMES.filter((g) => g.id in ARENAS).map((g) => {
       const some = ARENAS[g.id]!.options(host);
       return button(g.name, () => { if (some.length === 1) pickNext(g.id, some[0].id); else { choosing = g.id; redraw(); } }, 'plain');
     }));

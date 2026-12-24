@@ -10,8 +10,15 @@ export interface Draw {
   random: Random;
   /** So many from a list. */
   deal<T>(list: readonly T[], count: number): T[];
+  /** Not the round of the day. */
+  practice?: boolean;
 }
-export const practice: Draw = { random: Math.random, deal: (list, count) => shuffle(list).slice(0, count) };
+/** The seed is kept until the round is left, so that reloading the page brings the same questions back. */
+export const practiceOf = (seed: string): Draw => {
+  const random = seeded(seed);
+  return { practice: true, random, deal: (list, count) => shuffle(list, random).slice(0, count) };
+};
+export const newSeed = () => Math.random().toString(36).slice(2);
 
 /** Lists go round in a fixed order, so nothing comes back until all the rest has been asked. */
 export function drawOf(kind: RoundKind, day: string): Draw {

@@ -5,7 +5,7 @@ import './style.css';
 import { Game, TRIES, clock, type Mode, type Region } from './game';
 import { WorldMap, type Hit } from './map';
 import { BLENDED, blendRecord } from './blend';
-import { DAILY, copyButton, drawOf, practice } from './daily';
+import { DAILY, copyButton, drawOf, newSeed, practiceOf } from './daily';
 import { el } from './dom';
 import { HAUNTED } from './ghosts';
 import { Matcher } from './match';
@@ -432,8 +432,8 @@ setInterval(() => {
   showTime();
   if (++ticks % 20 === 0) save();
 }, 250);
-window.addEventListener('pagehide', () => { save(); keepDaily(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.addEventListener('pagehide', () => { save(); keepDaily(); remember(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); remember(); } });
 
 store.onTaken(() => {
   if (game?.status !== 'playing') return;
@@ -463,36 +463,41 @@ function load(g: Game) {
 
 /** Some games draw country shapes, which take a moment to arrive on a slow connection. */
 let shapesReady = false;
-let waiting: GameId | undefined, waitingDaily = false, waitingFriend: string | undefined;
+let waiting: { kind: GameId; open(): void } | undefined;
 const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind === 'outline';
 
-function openSide(kind: GameId, ofTheDay = false, friend?: string) {
+/** The round of practice that is open: enough to have it back after a reload. */
+interface Practice { seed: string; region: Region; state?: unknown; ms: number; over: boolean }
+let practising: Practice | undefined;
+
+function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practice) {
   waiting = undefined;
   // A room can turn to any game, so it needs the map as well.
   if (!shapesReady && (needsShapes(kind) || friend !== undefined)) {
-    waiting = kind;
-    waitingDaily = ofTheDay;
-    waitingFriend = friend;
+    waiting = { kind, open: () => openSide(kind, ofTheDay, friend, back) };
     if (menu.open) { board.record(kind, 'Loading…'); $('best').textContent = 'Loading…'; } else toast('Loading the map…', 60000);
     return;
   }
   if (kind === 'soundings' && !tripReady()) {
-    waiting = kind;
+    const mine = waiting = { kind, open: () => openSide(kind) };
     if (menu.open) board.record(kind, 'Loading…');
     void prepareTrip().then(() => {
-      if (waiting !== kind) return;
+      if (waiting !== mine) return;
       openSide(kind);
       refreshMenu();
       menu.close();
     }, () => {
-      if (waiting === kind) waiting = undefined;
+      if (waiting !== mine) return;
+      waiting = undefined;
+      app.classList.remove('opening');
       refreshMenu();
       toast('The questions could not be loaded. Check your connection and try again.', 8000);
     });
     return;
   }
   keepDaily();
-  if (isBig(kind)) remember(); else remember(kind, ofTheDay);
+  practising = !ofTheDay && friend === undefined && kind !== 'soundings' ? back ?? { seed: newSeed(), region: settings.region, ms: 0, over: false } : undefined;
+  app.classList.remove('opening');
   side?.close();
   if (game?.status === 'playing') { game.pause(); save(); }
   typer.reset();
@@ -503,10 +508,10 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string) {
   app.classList.add('side');
   scene(kind, friend === undefined && onMap(kind));
   app.classList.toggle('trekking', kind === 'soundings');
-  const day = today(), saved = ofTheDay ? store.daily(kind, day) : undefined;
+  const day = today(), saved: { state?: unknown; ms: number; over: boolean; said?: string } | undefined = ofTheDay ? store.daily(kind, day) : back?.state ? back : undefined;
   daily = ofTheDay && !isBig(kind) ? { kind, day, said: saved?.said } : undefined;
   const host = {
-    map, matcher, plate: $('plate'), region: ofTheDay ? 'World' as const : settings.region, draw: daily ? drawOf(daily.kind, day) : practice, saved: saved?.state, ending, toast, refresh, colour: (c: Pick<Country, 'continent'>) => themes[themeName()].continents[c.continent],
+    map, matcher, plate: $('plate'), region: ofTheDay ? 'World' as const : practising?.region ?? settings.region, draw: daily ? drawOf(daily.kind, day) : practiceOf(practising?.seed ?? newSeed()), saved: saved?.state, ending, toast, refresh, colour: (c: Pick<Country, 'continent'>) => themes[themeName()].continents[c.continent],
     flash: (good: boolean, colour?: string, mute?: boolean) => flash(good ? 'good' : 'bad', colour, mute),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
@@ -526,12 +531,13 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string) {
     if (!saved) throw e;
     // What was kept of this round is damaged, or from an older version of the game: begin it again.
     console.warn(e);
-    daily!.said = undefined;
+    if (daily) daily.said = undefined;
     watch.start();
-    s = startSide(kind, { ...quiet, saved: undefined, draw: drawOf(daily!.kind, day) });
+    s = startSide(kind, { ...quiet, saved: undefined, draw: daily ? drawOf(daily.kind, day) : practiceOf(practising?.seed ?? newSeed()) });
   }
   ready = true;
   side = s;
+  remember();
   refresh();
   focusInput();
 }
@@ -555,22 +561,25 @@ function ending(squares: string, said: string): HTMLElement[] {
 }
 
 /** So that reloading the page comes back to the same game. */
-function remember(kind?: RoundKind, ofTheDay = false) {
-  try { if (kind) sessionStorage.setItem('geografino.open', ofTheDay ? `${kind}|daily` : kind); else sessionStorage.removeItem('geografino.open'); } catch { /* blocked storage */ }
+interface Open { /** The front page, with this game at the front. */ menu?: GameId; kind?: GameId; daily?: boolean; practice?: Practice }
+function remember() {
+  const open: Open = {
+    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily,
+    practice: side && practising ? { ...practising, state: side.state?.(), ms: watch.ms(), over: side.view().over } : undefined,
+  };
+  try { sessionStorage.setItem('geografino.open', JSON.stringify(open)); } catch { /* blocked storage */ }
 }
-function remembered(): [RoundKind, boolean] | undefined {
+function remembered(): Open {
   try {
-    const [kind, day] = sessionStorage.getItem('geografino.open')?.split('|') ?? [];
-    const game = GAMES.find((g) => g.id === kind && !isBig(g.id));
-    return game && [game.id as RoundKind, day === 'daily'];
-  } catch { return undefined; }
+    const open = JSON.parse(sessionStorage.getItem('geografino.open') ?? '{}') as Open, known = (id?: GameId) => GAMES.some((g) => g.id === id);
+    return { ...open, menu: known(open.menu) ? open.menu : undefined, kind: known(open.kind) ? open.kind : undefined };
+  } catch { return {}; }
 }
 
 function closeSide() {
   keepDaily();
-  remember();
   side?.close();
-  side = daily = undefined;
+  side = daily = practising = undefined;
   input.value = '';
   $('plate').hidden = true;
   $('plate').replaceChildren();
@@ -612,6 +621,10 @@ const board = new Board($('board'), themes[themeName()], (id) => {
   $('setup').hidden = false;
   $(DAILY.has(id) ? 'today' : 'start').focus({ preventScroll: true });
 });
+/** The game at the front of the front page. */
+let inFront: GameId = settings.mode;
+board.onShow = (id) => { inFront = id; };
+board.onDay = () => { refreshMenu(); toast('Midnight: a new day of games'); };
 const closeSetup = () => { if ($('setup').hidden) return false; $('setup').hidden = true; board.focus(); return true; };
 $('closeSetup').onclick = closeSetup;
 
@@ -653,6 +666,8 @@ function refreshMenu() {
   }
   const played = store.played();
   board.setPlayed(played);
+  const rounds = GAMES.filter((g) => DAILY.has(g.id) || g.id === 'soundings').map((g) => g.id), trip = store.trip();
+  board.setLeft(rounds.filter((id) => (id === 'soundings' ? !(trip?.day === today() && trip.results.length >= STOPS) : !store.daily(id, today())?.over)), rounds.length);
   for (const g of GAMES) board.record(g.id, [store.daily(g.id, today())?.over ? `Today: ${store.daily(g.id, today())!.said}` : '', bestText(g.id) || (played.has(g.id) ? '' : 'Not played yet')].filter(Boolean).join('. '));
   const running = underway() && isBig(mode);
   $('resumeSaved').hidden = !running;
@@ -672,14 +687,14 @@ function newVisit() {
     return true;
   } catch { return false; }
 }
-function openMenu() {
+function openMenu(front?: GameId) {
   if (!side && game && game.status === 'playing') { game.pause(); save(); }
   side?.pause?.(true);
   watch.hold(true);
   $('setup').hidden = true;
   refreshMenu();
   menu.showModal();
-  board.run(true, greet ? 'soundings' : settings.mode);
+  board.run(true, front ?? (greet ? 'soundings' : settings.mode), !!front);
   greet = false;
   board.focus();
   layout();
@@ -720,7 +735,7 @@ $('today').onclick = () => startChosen(true);
 $('friend').onclick = () => { store.saveSettings(settings); openSide(settings.mode, false, ''); refreshMenu(); if (!waiting) menu.close(); };
 $('cancelMenu').onclick = () => menu.close();
 $('resumeSaved').onclick = () => { if (side) closeSide(); menu.close(); };
-$('menuButton').onclick = openMenu;
+$('menuButton').onclick = () => openMenu();
 const passport = $<HTMLDialogElement>('passport');
 function showPassport() {
   fillPassport(passport, (id) => { if (!menu.open) openMenu(); board.aim(id); board.focus(); });
@@ -812,8 +827,11 @@ function acceptInvite(): boolean {
 window.addEventListener('hashchange', acceptInvite);
 if (acceptInvite()) { /* straight to the room */ } else if (greet) openMenu();
 else if (kept()) openSide(kept()!.game, false, kept()!.code);
-else if (reopen) openSide(...reopen);
-else if (!saved || (game!.status !== 'over' && !game!.found.size)) openMenu();
+else if (reopen.menu) openMenu(reopen.menu);
+else if (reopen.kind && !isBig(reopen.kind)) {
+  openSide(reopen.kind, !!reopen.daily, undefined, reopen.practice);
+  if (waiting) app.classList.add('opening');
+} else if (!saved || (game!.status !== 'over' && !game!.found.size && reopen.kind !== game!.mode)) openMenu();
 else if (game!.status === 'over') showResults();
 
 // Tapping a button of a game takes the cursor out of the answer, and with it the keyboard of a phone.
@@ -835,7 +853,7 @@ new ResizeObserver(layout).observe($('bar'));
     }
     shapesReady = true;
     void prepareTrip().catch(() => {}); // so that the trip starts at once
-    if (waiting && waiting !== 'soundings') { const kind = waiting; toast('', 0); openSide(kind, waitingDaily, waitingFriend); refreshMenu(); menu.close(); }
+    if (waiting && waiting.kind !== 'soundings') { toast('', 0); waiting.open(); refreshMenu(); menu.close(); }
   } catch (e) {
     console.error(e);
     toast('The map could not be loaded. Check your connection and reload.', 60000);

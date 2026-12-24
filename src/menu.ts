@@ -250,6 +250,17 @@ export class Board {
   private panel: HTMLElement;
   private fact = el('button', { type: 'button', className: 'fact', title: 'Show me where' });
   private played = new Set<string>();
+  /** Today's rounds that are still to be played, and how long until there are new ones. */
+  private rounds = el('div', { className: 'dailies' });
+  private until = el('time');
+  private notesToday = el('div', { className: 'notes' }, this.rounds, this.fact);
+  private todo: GameId[] = [];
+  private clockTimer?: ReturnType<typeof setInterval>;
+  private day = today();
+  /** Midnight passed while the front page was open. */
+  onDay?: () => void;
+  /** Another game came to the front. */
+  onShow?: (id: GameId) => void;
   private count = el('button', { type: 'button', className: 'tally' });
   private play = el('button', { type: 'button', className: 'play', textContent: 'Play' });
 
@@ -282,7 +293,7 @@ export class Board {
     nav.setAttribute('aria-label', 'Games');
     this.fact.onclick = () => this.showFact();
     this.count.onclick = () => this.fresh();
-    root.prepend(this.canvas, this.ring, this.stems, lamps, panel, nav, this.fact, this.count);
+    root.prepend(this.canvas, this.ring, this.stems, lamps, panel, nav, this.notesToday, this.count);
 
     this.globe = new WorldMap(this.canvas, palette);
     this.globe.orb = 200;
@@ -340,6 +351,29 @@ export class Board {
     const next = [...TOUR.slice(i + 1), ...TOUR.slice(0, i + 1)].find((g) => !this.played.has(g.id));
     if (next) this.aim(next.id);
   }
+  /** Which rounds of today are still to be played, of so many. */
+  setLeft(left: GameId[], of: number) {
+    this.todo = left;
+    const names = left.map((id) => GAMES.find((g) => g.id === id)!);
+    this.rounds.replaceChildren(
+      el('button', { type: 'button', className: 'many', disabled: !left.length, onclick: () => this.nextLeft(), textContent: left.length ? `${left.length} of ${of} daily games left` : 'All of today’s games played' }),
+      el('p', { className: 'names' }, ...names.flatMap((g, i) => [...(i ? [', '] : []), el('button', { type: 'button', textContent: g.name, onclick: () => this.aim(g.id) })])),
+      el('p', { className: 'until' }, 'New ones in ', this.until));
+    this.countDown();
+    if (this.open) this.layout();
+  }
+  /** Go through the ones that are left, from west to east. */
+  private nextLeft() {
+    const i = TOUR.findIndex((g) => g.id === this.now), next = [...TOUR.slice(i + 1), ...TOUR.slice(0, i + 1)].find((g) => this.todo.includes(g.id));
+    if (next) this.aim(next.id);
+  }
+  private countDown() {
+    const now = new Date(), day = today(now);
+    if (day !== this.day) { this.day = day; this.showFactOf(); this.onDay?.(); }
+    const s = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime()) / 1000));
+    this.until.textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n, i) => (i ? String(n).padStart(2, '0') : n)).join(':');
+  }
+  private showFactOf() { this.fact.replaceChildren(el('i', { textContent: 'Bet you didn’t know' }), el('span', { textContent: factOf(today()).text })); } // a new one every day
   focus() { this.play.focus({ preventScroll: true }); }
 
   /** Bring a game to the front. */
@@ -366,6 +400,7 @@ export class Board {
 
   private show(id: GameId) {
     this.now = id;
+    this.onShow?.(id);
     const g = GAMES.find((q) => q.id === id)!;
     this.root.style.setProperty('--c', g.colour);
     this.name.textContent = g.name;
@@ -425,9 +460,9 @@ export class Board {
     // Beside the panel on a wide screen, above it on a phone. The name runs around the top.
     const tall = w < 760 && h > w;
     // Today's fact has a column of its own on a wide screen; otherwise it goes above the game.
-    const wide = w >= 1100, home = wide ? this.root : this.panel;
-    if (this.fact.parentElement !== home) { if (wide) home.append(this.fact); else home.prepend(this.fact); }
-    const side = tall ? 0 : Math.min(400, w * 0.36), foot = tall ? 305 + this.fact.offsetHeight : 0, right = wide ? Math.min(250, w * 0.17) : 0;
+    const wide = w >= 1100, home = wide || (h <= 560 && w > h) ? this.root : this.panel;
+    if (this.notesToday.parentElement !== home) { if (home === this.root) home.append(this.notesToday); else home.prepend(this.notesToday); }
+    const side = tall ? 0 : Math.min(400, w * 0.36), foot = tall ? 305 + this.notesToday.offsetHeight : 0, right = wide ? Math.min(250, w * 0.17) : 0;
     const R = Math.max(70, Math.min((w - side - right) / 2.66, (h - foot - 24) / 2.5));
     const x = side + (w - side - right) / 2, y = 12 + R * 1.38 + Math.max(0, (h - foot - 24 - R * 2.5) / 2);
     this.centre = [x, y];
@@ -448,14 +483,18 @@ export class Board {
     this.ring.replaceChildren(line, rail, svg('text', { 'font-size': R * 0.2, 'letter-spacing': R * 0.008 }, words));
   }
 
-  run(on: boolean, id?: GameId) {
+  /** `still`: after a reload the globe stands where it stood. */
+  run(on: boolean, id?: GameId, still = false) {
     this.open = on;
     clearInterval(this.timer);
+    clearInterval(this.clockTimer);
     if (!on) return;
-    this.fact.replaceChildren(el('i', { textContent: 'Bet you didn’t know' }), el('span', { textContent: factOf(today()).text })); // a new one every day
+    this.clockTimer = setInterval(() => this.countDown(), 1000);
+    this.countDown();
+    this.showFactOf();
     this.layout();
     const g = GAMES.find((q) => q.id === (id ?? this.now))!;
-    this.aim(g.id, [((g.at[0] - 130 + 540) % 360) - 180, 12]); // the globe swings round as the page opens
+    if (still) this.aim(g.id, [g.at[0], g.at[1] * 0.72]); else this.aim(g.id, [((g.at[0] - 130 + 540) % 360) - 180, 12]); // the globe swings round as the page opens
     this.showScene();
   }
 }

@@ -1,11 +1,11 @@
 // Flag blender: made-up flags, each with the pattern of one country, the colours of another and the emblem of a third.
 import { TRIES } from './game';
 import { el } from './dom';
-import { shuffle, type Random } from './random';
+import { seeded, shuffle, type Random } from './random';
 import { allFlags, button, flagUrl, placeById, plural, readCountry, readFlag, type Side, type SideHost } from './side';
 import { store } from './storage';
 import { finishRound, watch } from './watch';
-import { practice } from './daily';
+import { newSeed } from './daily';
 import { desk } from './desk';
 import { canMeet } from './online';
 import { byId } from './world';
@@ -252,13 +252,16 @@ export function blender(host: SideHost): Side {
   let got: Partial<Record<Part, string>>[] = []; // what was found in every flag so far
   let picture: HTMLElement;
   const table = desk(plate);
-  const saved = host.saved as { level?: Level; got: typeof got; named: typeof named; tried: string[]; wrong: number; left: number; settled: boolean; over: boolean; made?: string } | undefined;
+  const saved = host.saved as { level?: Level; got: typeof got; named: typeof named; tried: string[]; wrong: number; left: number; settled: boolean; over: boolean; made?: string; seed?: string; before?: string[] } | undefined;
   /** Which flags these were: after an update of the game the day may have others. */
   const made = () => rounds.map((m) => PARTS.map((p) => m[p][0]).join('-')).join();
+  /** For a round of practice, to deal the same one again after a reload. */
+  let seed = '', before: string[] = [];
   const deal = (l: Level) => {
-    if (host.draw !== practice) return blends(l, host.draw.random);
+    if (!host.draw.practice) return blends(l, host.draw.random);
     lately[l] = lately[l].slice(-300);
-    return blends(l, host.draw.random, lately[l]);
+    before = [...lately[l]];
+    return blends(l, seeded(seed), lately[l]);
   };
 
   function choose() {
@@ -270,11 +273,12 @@ export function blender(host: SideHost): Side {
         b.append(el('b', { textContent: LEVELS[l].name }), el('span', { textContent: LEVELS[l].text }), el('small', { textContent: best === undefined ? 'Not played yet' : `Best: ${best} / ${BLENDED}` }));
         return b;
       })),
-      ...(canMeet && host.draw === practice ? [button('Play against a friend', () => host.versus(), 'plain')] : [])], true);
+      ...(canMeet && host.draw.practice ? [button('Play against a friend', () => host.versus(), 'plain')] : [])], true);
     host.refresh();
   }
   function start(l: Level) {
     level = l;
+    seed = newSeed();
     watch.start(); // choosing a level is not playing yet
     rounds = deal(l);
     got = [];
@@ -324,13 +328,14 @@ export function blender(host: SideHost): Side {
     table.open([
       el('p', { className: 'step', textContent: 'Flags you took apart' }), el('div', { className: 'big' }, String(total), el('small', { textContent: ` / ${BLENDED}` })),
       el('p', { textContent: `${LEVELS[level!].name}. Your best: ${best} / ${BLENDED}` }),
-      ...(host.draw === practice ? [button(`${rounds.length} more flags`, () => { over = false; total = 0; start(level!); })] : []),
+      ...(host.draw.practice ? [button(`${rounds.length} more flags`, () => { over = false; total = 0; start(level!); })] : []),
       ...host.ending(got.map((g) => PARTS.map((p) => (g[p] ? '🟩' : '🟥')).join('')).join(' '), `${total} / ${BLENDED}, ${LEVELS[level!].name.toLowerCase()}`)],
       rounds.map((m, i) => el('div', { className: 'recipe' }, mix(m), el('span', {}, ...PARTS.map((p) => el('em', { className: got[i][p] ? '' : 'wrong', textContent: `${LABEL[p]}: ${nameOf(got[i][p] ?? m[p][0])}${got[i][p] ? '' : ', missed'}` }))))), true);
     host.refresh();
   }
   if (saved?.level) {
     level = saved.level;
+    if (host.draw.practice) { seed = saved.seed ?? newSeed(); lately[level] = saved.before ?? []; }
     rounds = deal(level);
     if (saved.made !== made()) throw new Error('These are not the flags of the saved round');
     got = saved.got;
@@ -369,6 +374,6 @@ export function blender(host: SideHost): Side {
     },
     pause(on) { if (!on) last = performance.now(); },
     close() {},
-    state: () => ({ level, got, named, tried, wrong, left, settled, over, made: made() }),
+    state: () => ({ level, got, named, tried, wrong, left, settled, over, made: made(), ...(host.draw.practice ? { seed, before } : {}) }),
   };
 }

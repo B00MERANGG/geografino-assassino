@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blends } from '../src/blend';
-import { DAILY, drawOf, practice } from '../src/daily';
+import { DAILY, drawOf, newSeed, practiceOf } from '../src/daily';
 import { routePair, sizePair, type RoundKind } from '../src/rounds';
 import { countries } from '../src/world';
 
@@ -28,7 +28,7 @@ describe('rounds of the day', () => {
     expect(new Set(hidden).size).toBe(countries.length);
   });
   it('leave practice rounds to chance', () => {
-    const rounds = Array.from({ length: 5 }, () => practice.deal(countries, 10).map((c) => c.id).join());
+    const rounds = Array.from({ length: 5 }, () => practiceOf(newSeed()).deal(countries, 10).map((c) => c.id).join());
     expect(new Set(rounds).size).toBe(5);
     expect(new Set(rounds[0].split(',')).size).toBe(10);
   });
