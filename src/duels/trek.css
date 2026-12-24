@@ -1,0 +1,37 @@
+/* The expedition against a friend: the second car, and the box to type in that never goes away. */
+.land .rival .car { fill: #b9493a; }
+.land .track.rival { stroke: #b9493a; opacity: .75; }
+.land .rival text { font: 700 17px var(--water); fill: #8f2f22; stroke-width: 4px; }
+.trek.two .reply { display: grid; }
+.trek.two .question { max-height: calc(100% - 190px); }
+.trek.two .pips .done { background: #dda945; }
+.trek .plain { display: block; height: 40px; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+#plate .question .task { margin: 2px 0 0; } #plate .question .problem { margin-top: 6px; color: #a8392b; font-weight: 640; }
+.trek.two .log .us { font-weight: 700; } #plate .trek.two .log { margin: 8px 0 6px; }
+.trek.two .log i { align-self: start; margin-top: 20px; }
+/* Where your friend is, when that is off the page. */
+.ahead { position: absolute; right: 0; top: calc(62% + 40px); height: 34px; padding: 0 22px 0 12px; line-height: 34px; background: #b9493a; color: #fff6e0; font-weight: 640; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+.ahead.behind { right: auto; left: 0; padding: 0 12px 0 22px; clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); }
+.trip-stop em i { display: inline-block; width: 11px; height: 11px; margin-right: 7px; box-shadow: inset 0 0 0 1px #24180f66; }
+.trip-stop > div { min-width: 0; flex: 1; } .trip-stop em { font-weight: 450; }
+.trip-stop summary { font-weight: 450; font-size: 14px; }
+.leaf .big.far { font-size: clamp(36px, 4.2vw, 56px); white-space: nowrap; }
+@media (max-width: 700px) {
+  .trek.two header { grid-template-columns: 1fr auto; } #plate .trek.two .pips { display: none; }
+  .trek.two .gone span { display: inline; font-size: 13px; }
+  .trek.two .question { max-height: calc(100% - 150px); }
+  .trek.two .log b { font-size: 17px; }
+}
+.cramped .trek.two .question .plain { height: 32px; }
+.trek.two .gone { white-space: nowrap; }
+/* Little room below: a phone on its side, or with its keyboard open. */
+@media (max-height: 520px) {
+  .trek.two header { padding: 8px 12px; grid-template-columns: 1fr auto; } #plate .trek.two .pips { display: none; }
+  .trek.two .question { top: 58px; max-height: calc(100% - 136px); padding: 9px 18px 10px; }
+  .page #plate .trek.two .question h2 { font-size: 21px; margin-bottom: 2px; } .page #plate .trek.two .question .step { margin-bottom: 2px; }
+  #plate .trek.two .log { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; margin: 2px 0; } .trek.two .log li { padding: 4px 0; } .trek.two .log li small + b + small { display: none; }
+  .trek.two .question .plain { height: 30px; } #plate .trek.two .question .trivia { display: none; }
+  .trek.two .reply { bottom: 10px; } .trek.two .ahead { top: auto; bottom: 74px; }
+  .leaf .big.far { font-size: 34px; }
+}
+@media (max-width: 480px) and (max-height: 520px) { #plate .trek.two .log { grid-template-columns: 1fr; } .trek.two .log em small { display: none; } .trek.two .log i { margin-top: 3px; } }

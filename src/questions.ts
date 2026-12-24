@@ -20,7 +20,7 @@ WSM TON VUT SLB ATG DMA VCT KNA COM STP TLS PLW NRU KIR MHL FSM TUV`.split(/\s+/
 const fameRank = new Map(FAME.map((id, i) => [id, i]));
 
 /** One right answer. `flag` is the country whose flag flies over the camp. */
-export interface Reply { id: string; name: string; keys: string[]; flag?: string; note?: string }
+export interface Reply { id: string; name: string; keys: string[]; flag?: string; note?: string; /** Its other names. */ also?: string[] }
 /** `answers` runs from the one everybody says to the one nobody thinks of. */
 export interface Prompt { topic: Topic; kind: string; text: string; answers: Reply[]; byHand?: number }
 export const TOPICS = ['names', 'maps', 'capitals', 'territories', 'landmarks', 'nature', 'lore'] as const;
@@ -28,7 +28,7 @@ export type Topic = (typeof TOPICS)[number];
 
 const GENERIC = /^(the|mount|mt|lake|river|gulf of|bay of|strait of|sea of|isle of|temple of|palace of|museum of) | (museum|palace|river|desert|bridge|tower|castle|islands?|falls|sea|cathedral|mosque|temple|national park|canal|mountains|strait|lake|gulf|bay)$/i;
 /** "Mount Etna" and "etna", "the Louvre" and "louvre museum" are the same thing. */
-const plain = (text: string) => normalize(text.trim().replace(/^the /i, '').replace(GENERIC, ''));
+export const plain = (text: string) => normalize(text.trim().replace(/^the /i, '').replace(GENERIC, ''));
 
 /** "Gouda cheese" is Gouda. */
 const bare = (text: string) => text.trim().replace(/ cheese$/i, '');
@@ -54,7 +54,7 @@ function parse(text: string, flag?: string): Reply[] {
   return text.split(';').map((s) => s.trim()).filter(Boolean).map((s) => {
     const [names, own] = s.split('@');
     const all = names.split('|').map((n) => n.trim());
-    return { id: all[0], name: all[0], flag: own?.trim() || flag, keys: [...new Set(all.flatMap((n) => [normalize(n), plain(n)]))].filter(Boolean) };
+    return { id: all[0], name: all[0], ...(all.length > 1 ? { also: all.slice(1) } : {}), flag: own?.trim() || flag, keys: [...new Set(all.flatMap((n) => [normalize(n), plain(n)]))].filter(Boolean) };
   });
 }
 

@@ -42,7 +42,7 @@ export interface SideHost {
   friend?: string;
   versus(): void;
   /** In a match: which game is on, and whether the map or the notebook is in view. */
-  scene(kind: RoundKind | Mode, onMap: boolean): void;
+  scene(kind: RoundKind | Mode, onMap: boolean, /** The game draws the whole page, bar included. */ own?: boolean): void;
   /** What `state()` said when this round of the day was left. */
   saved?: unknown;
   /** For the end screen of a round of the day: the result to copy. Nothing after a practice round. */

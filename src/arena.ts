@@ -14,6 +14,12 @@ export interface Arena<Q = any> {
   rules: Rules<Q>;
   /** Played on the map, with the panel beside it. The others get the notebook, `ring.table`. */
   onMap?: boolean;
+  /** Fills the page by itself, with a place of its own to type. */
+  own?: boolean;
+  /** What the score is counted in, when it isn't points. */
+  unit?: string;
+  /** Fetch what these questions need. Starts while the two get ready; the match is drawn again when it is there. */
+  prepare?(list: Q[]): Promise<void>;
   /** The kinds of match somebody can open: a button each. `id` becomes `Match.option`. */
   options(host: Pick<SideHost, 'region'>): { id: string; name: string; text: string }[];
   /** The name of an option from another player's match. */
@@ -66,6 +72,8 @@ export interface Ring<Q = any> {
   /** Your friend's name. */
   readonly other: string;
   readonly us: Who;
+  /** How the match stands, by player. The question being played doesn't count yet in games that count more than points. */
+  readonly score: [number, number];
   /** Who got what so far, by prize. */
   readonly won: Match['won'][number];
   /** What both answered, in games where the closest wins. Don't show your friend's before `shown`. */

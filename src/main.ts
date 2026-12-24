@@ -494,7 +494,7 @@ function load(g: Game) {
 /** Some games draw country shapes, which take a moment to arrive on a slow connection. */
 let shapesReady = false;
 /** The game that opens as soon as it can. `asked`: in the menu, so closing the menu calls it off. */
-let waiting: { kind: GameId; asked: boolean; open(): void } | undefined;
+let waiting: { kind: GameId; asked: boolean; /** For its questions, not for the map. */ trip?: boolean; open(): void } | undefined;
 const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind === 'outline';
 
 /** The round of practice that is open: enough to have it back after a reload. */
@@ -511,8 +511,8 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
     if (menu.open) { board.record(kind, 'Loading…'); $('best').textContent = 'Loading…'; } else toast('Loading the map…', 60000);
     return;
   }
-  if (kind === 'soundings' && !tripReady()) {
-    const mine = waiting = { kind, asked: menu.open, open: () => openSide(kind) };
+  if (kind === 'soundings' && friend === undefined && !tripReady()) {
+    const mine = waiting = { kind, asked: menu.open, trip: true, open: () => openSide(kind) };
     if (menu.open) board.record(kind, 'Loading…');
     void prepareTrip().then(() => {
       if (waiting !== mine) return;
@@ -541,8 +541,7 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
   $('plate').hidden = false;
   store.play(kind);
   app.classList.add('side');
-  scene(kind, friend === undefined && onMap(kind));
-  app.classList.toggle('trekking', kind === 'soundings');
+  scene(kind, friend === undefined && onMap(kind), friend === undefined && kind === 'soundings');
   const day = today(), saved: { state?: unknown; ms: number; over: boolean; said?: string } | undefined = ofTheDay ? store.daily(kind, day) : back?.state ? back : undefined;
   daily = ofTheDay && !isBig(kind) ? { kind, day, said: saved?.said } : undefined;
   const host = {
@@ -578,9 +577,10 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
 }
 
 /** Which game is on, and whether the map or a page is in view. */
-function scene(kind: GameId, mapped: boolean) {
+function scene(kind: GameId, mapped: boolean, own = false) {
   const changed = app.classList.contains('page') === mapped;
   app.classList.toggle('page', !mapped);
+  app.classList.toggle('trekking', own);
   $('plate').dataset.kind = app.dataset.kind = kind;
   if (changed && side) layout();
 }
@@ -652,7 +652,7 @@ const needsSetup = (id: GameId) => isBig(id) || id === 'capitals' || id === 'fla
 const board = new Board($('board'), themes[themeName()], (id) => {
   settings.mode = id;
   store.saveSettings(settings);
-  if (!needsSetup(id) && !DAILY.has(id)) return startChosen();
+  if (!needsSetup(id) && !DAILY.has(id) && !(canMeet && canDuel(id))) return startChosen();
   refreshMenu();
   $('setup').hidden = false;
   $(DAILY.has(id) ? 'today' : 'start').focus({ preventScroll: true });
@@ -695,7 +695,8 @@ function refreshMenu() {
   $('regionChoice').hidden = !needsSetup(mode);
   $('today').textContent = now?.over ? 'See today’s result' : now ? 'Go on with today’s round' : 'Today’s round';
   $('todayText').textContent = now?.over ? `Done: ${now.said}. A new one tomorrow.` : 'The same for everyone today, so you can compare with friends. You get one try.';
-  $('start').textContent = DAILY.has(mode) ? 'Practice' : 'Start';
+  const trip = store.trip();
+  $('start').textContent = DAILY.has(mode) ? 'Practice' : mode !== 'soundings' ? 'Start' : trip?.day === today() && trip.results.length >= STOPS ? 'See today’s trip' : 'Today’s trip';
   $('start').className = DAILY.has(mode) ? 'text' : 'solid';
   // The Flags game has more to it than countries.
   for (const radio of document.querySelectorAll<HTMLInputElement>('#regionChoice input')) {
@@ -704,7 +705,7 @@ function refreshMenu() {
   }
   const played = store.played();
   board.setPlayed(played);
-  const rounds = GAMES.filter((g) => DAILY.has(g.id) || g.id === 'soundings').map((g) => g.id), trip = store.trip();
+  const rounds = GAMES.filter((g) => DAILY.has(g.id) || g.id === 'soundings').map((g) => g.id);
   board.setLeft(rounds.filter((id) => (id === 'soundings' ? !(trip?.day === today() && trip.results.length >= STOPS) : !store.daily(id, today())?.over)), rounds.length);
   for (const g of GAMES) board.record(g.id, [store.daily(g.id, today())?.over ? `Today: ${store.daily(g.id, today())!.said}` : '', bestText(g.id) || (played.has(g.id) ? '' : 'Not played yet')].filter(Boolean).join('. '));
   const running = underway() && isBig(mode);
@@ -881,7 +882,7 @@ else if (kept()) {
   openSide(kept()!.game, false, kept()!.code);
   if (waiting) app.classList.add('opening');
 } else if (reopen.menu) openMenu(reopen.menu);
-else if (reopen.kind && (reopen.daily || reopen.kind === 'soundings') && reopen.day !== today()) openMenu(reopen.kind); // a new day: its round begins when the player says so
+else if (reopen.kind && (reopen.daily || (reopen.kind === 'soundings' && !reopen.friend)) && reopen.day !== today()) openMenu(reopen.kind); // a new day: its round begins when the player says so
 else if (reopen.kind && (!isBig(reopen.kind) || reopen.friend)) {
   openSide(reopen.kind, !!reopen.daily, reopen.friend ? '' : undefined, reopen.practice);
   if (waiting) app.classList.add('opening');
@@ -907,7 +908,7 @@ new ResizeObserver(layout).observe($('bar'));
     }
     shapesReady = true;
     void prepareTrip().catch(() => {}); // so that the trip starts at once
-    if (waiting && waiting.kind !== 'soundings') { toast('', 0); waiting.open(); refreshMenu(); menu.close(); }
+    if (waiting && !waiting.trip) { toast('', 0); waiting.open(); refreshMenu(); menu.close(); }
   } catch (e) {
     console.error(e);
     waiting = undefined;

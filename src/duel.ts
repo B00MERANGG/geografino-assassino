@@ -25,6 +25,8 @@ export interface Rules<Q = unknown> {
   judge(q: Q, answer: string): string | undefined;
   /** Only for games in which the closest wins: both answer once, unseen by the other, and the smaller number gets the first prize. NaN for no answer at all. */
   measure?(q: Q, answer: string): number;
+  /** Only with `measure`: what an answer is worth, when the match goes to the higher sum instead of the most questions. */
+  worth?(q: Q, answer: string): number;
 }
 
 export interface Match {
@@ -82,6 +84,12 @@ export const points = (m: Pick<Match, 'won'>): [number, number] => {
   const all = m.won.flatMap((w) => Object.values(w).map((x) => x.by));
   return [all.filter((by) => by === 0).length, all.filter((by) => by === 1).length];
 };
+/** How the match stands: the questions won, or the sum of what the answers were worth. The question being played is left out, or it would tell. */
+export function scoreOf<Q>(rules: Rules<Q>, list: Q[], m: Pick<Match, 'won' | 'given' | 'phase' | 'at'>): [number, number] {
+  if (!rules.worth) return points(m);
+  const sum = (who: Who) => m.given.slice(0, m.phase === 'play' ? m.at : undefined).reduce((n, g, i) => n + (g[who] === null || !list[i] ? 0 : rules.worth!(list[i], g[who])), 0);
+  return [sum(0), sum(1)];
+}
 /** Without vowels, so that no words come up, and without letters that look like others. */
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const newCode = (random = Math.random) => Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
