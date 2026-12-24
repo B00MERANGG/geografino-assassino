@@ -2,7 +2,7 @@
 // The rules are in crowd.ts. Everybody has a copy of the score, and one of them keeps it.
 import { answerList, dot, nameOf } from './answers';
 import './convoy.css';
-import { HEARTS, Keeper, MADE, MOST, READ, SECONDS, alive, askOf, heirs, legOf, living, newer, row, type Leg, type Note, type Party, type Seat } from './crowd';
+import { HEARTS, Keeper, MADE, MOST, READ, SECONDS, alive, askOf, barOf, heirs, legOf, living, newer, row, type Leg, type Note, type Party, type Seat } from './crowd';
 import { desk, type Desk } from './desk';
 import { el } from './dom';
 import { newCode, readCode } from './duel';
@@ -41,6 +41,15 @@ function hearts(n: number, of: number): HTMLElement {
   all.setAttribute('role', 'img');
   all.setAttribute('aria-label', plural(n, 'heart', 'hearts'));
   return all;
+}
+/** How full the bar for the next heart is. It grows from where it was; `heart`: it was filled up and begins again. */
+function fuel(s: Seat, before: number | undefined, heart: boolean): HTMLElement {
+  const is = (s.fuel ?? 0) / barOf(s), i = el('i', { className: heart ? 'again' : '' }), bar = el('span', { className: 'fuel' }, i);
+  i.style.setProperty('--is', String(is));
+  i.style.setProperty('--was', String(before ?? is));
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', `Next heart: ${Math.floor(is * 100)}%`);
+  return bar;
 }
 const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
 const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -267,7 +276,7 @@ export function convoy(host: SideHost, invited?: string): Side {
       el('div', { className: 'dials' },
         dial('Hearts', String(p.hearts), p.hearts > HEARTS.least ? () => change(p.hearts - 1, p.seconds) : undefined, p.hearts < HEARTS.most ? () => change(p.hearts + 1, p.seconds) : undefined),
         dial('Time to answer', `${p.seconds} s`, p.seconds > SECONDS.least ? () => change(p.hearts, p.seconds - SECONDS.step) : undefined, p.seconds < SECONDS.most ? () => change(p.hearts, p.seconds + SECONDS.step) : undefined)),
-      el('p', { className: 'small', textContent: 'Take turns on one question, and never repeat an answer. Out of time costs a heart. The rarest answers win one back.' }),
+      el('p', { className: 'small', textContent: 'Take turns on one question, and never repeat an answer. Out of time costs a heart. Every answer fills your bar, a rare one much faster, and a full bar is an extra heart.' }),
       ...(!keeper ? [el('p', { textContent: `${boss()} starts the expedition.` })] : here < 2 ? [] : !ready ? [el('p', { textContent: 'One moment, the questions are on their way.' })] : [button('Start', () => { keeper!.start(); take(keeper!.party); tell(); })]),
       button(keeper && here < 2 ? 'Close the room' : 'Leave the room', out, 'plain')], turn);
   }
@@ -403,15 +412,18 @@ export function convoy(host: SideHost, invited?: string): Side {
       if (s.id === me.id) return task.replaceChildren(el('b', { textContent: 'Your turn' }), outbox ? ' ' : '. Say one that nobody said yet.');
       task.replaceChildren(el('b', { textContent: s.name }), s.away ? ' lost the connection' : text ? ' is typing ' : ' is thinking', ...(text ? [el('q', { textContent: text })] : []));
     }
+    const bars = new Map<string, number>();
     function draw() {
       const p = party!, l = legOf(p), prompt = list(), us = mine(), shown = p.phase === 'shown', on = living(p).length;
       const now = `${p.no}.${p.legs.length}.${p.turn}.${l.said.length}.${p.phase}`, turned = now !== was, fresh = `${p.no}.${p.legs.length}` !== was.split('.').slice(0, 2).join('.');
+      const last = l.said[l.said.length - 1];
       root.dataset.stage = shown ? 'told' : 'ask';
       count.textContent = String(on);
       of.textContent = on === 1 ? 'car left' : 'cars left';
       seats.replaceChildren(...p.seats.map((s, i) => ({ s, i })).filter(({ s }) => !s.watching).map(({ s, i }) => {
         const li = el('li', { className: [i === us ? 'us' : '', !alive(s) ? 'out' : '', s.away ? 'away' : '', p.phase === 'play' && p.turn === i ? 'now' : '', shown && l.loser === i ? 'hit' : ''].join(' ') },
-          smallCar(PAINT[i % PAINT.length]), el('span', { className: 'name', textContent: i === us ? 'You' : s.name }), alive(s) ? hearts(s.hearts, p.hearts) : el('small', { textContent: s.gone ? 'left' : 'out' }));
+          smallCar(PAINT[i % PAINT.length]), el('span', { className: 'name', textContent: i === us ? 'You' : s.name }), alive(s) ? hearts(s.hearts, Math.max(s.hearts, p.hearts)) : el('small', { textContent: s.gone ? 'left' : 'out' }), ...(alive(s) ? [fuel(s, turned ? bars.get(s.id) : undefined, turned && !fresh && last?.by === i && !!last.heart)] : []));
+        bars.set(s.id, (s.fuel ?? 0) / barOf(s));
         if (p.phase === 'play' && p.turn === i) li.setAttribute('aria-current', 'true');
         return li;
       }));
@@ -457,6 +469,7 @@ export function convoy(host: SideHost, invited?: string): Side {
         if (shown && was && l.loser !== undefined) play('late');
         if (myTurn()) { ticked = 0; if (was) play('turn'); if (!touch()) box.focus({ preventScroll: true }); note.textContent = ''; told = ''; }
         else if (shown || !playing) { offer = undefined; note.textContent = box.value = ''; }
+        if (news && s?.heart && s.by === us) note.textContent = 'Your bar was full: one more heart';
         if (fresh) card.scrollTop = 0;
       }
       was = now;

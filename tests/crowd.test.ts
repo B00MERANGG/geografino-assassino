@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AWAY, Keeper, MOST, READ, SHOWN, alive, askOf, enough, isGold, legOf, living, newer, row, type Party } from '../src/crowd';
+import { AWAY, Keeper, MOST, READ, SHOWN, alive, askOf, barOf, enough, legOf, living, newer, row, type Party } from '../src/crowd';
 import { asks, prepareAsks, promptOf } from '../src/party';
 import { reward } from '../src/questions';
 import { seeded } from '../src/random';
@@ -15,7 +15,7 @@ const free = (p: Party) => list(p).answers.filter((a) => !legOf(p).said.some((s)
 const say = (k: Keeper, answer: string, by = k.party.turn) => k.hear({ t: 'say', id: k.party.seats[by].id, no: k.party.no, at: k.party.legs.length - 1, k: legOf(k.party).said.length, answer }).changed;
 /** Time passes and everybody is still there, unless named. */
 const wait = (k: Keeper, ms: number, silent: string[] = []) => { for (; ms > 0; ms -= 500) { for (const s of k.party.seats) if (!s.gone && !silent.includes(s.id)) k.hear({ t: 'ping', id: s.id, host: k.party.host }); k.tick(Math.min(500, ms)); } };
-const plain = (p: Party) => free(p).find((a) => !isGold(reward(list(p), a.id)))!.id;
+const plain = (p: Party) => free(p)[0].id;
 
 describe('an expedition with up to ten people', () => {
   beforeAll(() => prepareAsks([...asks]));
@@ -61,16 +61,39 @@ describe('an expedition with up to ten people', () => {
     expect(k.party.seats[1 - who].hearts).toBe(2);
     expect(legOf(k.party)).toMatchObject({ loser: 1 - who, gaveUp: true });
   });
-  it('gives a heart back for the rarest answers, but never more than at the start', () => {
+  it('fills a bar with every answer, the rarer the more, and a full one is always a heart more', () => {
     const k = room(2);
     k.start();
-    const gold = () => free(k.party).reverse()[0].id, who = k.party.turn;
-    say(k, gold());
-    expect(k.party.seats[who].hearts).toBe(3);
+    const who = k.party.turn, seat = () => k.party.seats[who], easy = free(k.party)[0].id, km = reward(list(k.party), easy);
+    say(k, easy);
+    expect([seat().fuel, seat().hearts, k.party.seats[1 - who].fuel]).toEqual([km, 3, undefined]);
     say(k, plain(k.party));
-    k.party.seats[who].hearts = 1;
-    const next = free(k.party).reverse()[0];
-    expect(isGold(reward(list(k.party), next.id)) ? say(k, next.id) && k.party.seats[who].hearts : 2).toBe(2);
+    const first = barOf(seat());
+    seat().fuel = first - 50;
+    const rare = free(k.party).reverse()[0].id, far = reward(list(k.party), rare);
+    say(k, rare);
+    expect([seat().hearts, seat().fuel, legOf(k.party).said[2].heart]).toEqual([4, far - 50, true]); // above what they began with
+    expect(barOf(seat())).toBeGreaterThan(first);
+    // And it begins empty in the next game.
+    k.party.phase = 'over';
+    k.again();
+    k.start();
+    expect(k.party.seats.every((s) => !s.fuel && !s.won && s.hearts === 3)).toBe(true);
+  });
+  it('ends after a while, also when everybody plays well', () => {
+    for (const n of [2, 4, 10]) for (const seed of 'abc') {
+      const k = room(n, seed), r = seeded(seed + n);
+      k.start();
+      for (let i = 0; k.party.phase !== 'over' && i < 9000; i++) {
+        if (k.party.phase !== 'play') { wait(k, SHOWN); continue; }
+        const open = free(k.party), all = list(k.party).answers.length;
+        // The more has been said, the harder it is to think of another one.
+        if (r() < 0.03 + 0.5 * (1 - open.length / all) + legOf(k.party).said.length * 0.006) k.hear({ t: 'pass', id: k.party.seats[k.party.turn].id, no: k.party.no, at: k.party.legs.length - 1, k: legOf(k.party).said.length });
+        else say(k, open[Math.floor(r() ** 2 * open.length)].id);
+      }
+      expect(k.party.phase).toBe('over');
+      expect(k.party.legs.length, `${n} people`).toBeLessThan(n * 14);
+    }
   });
   it('goes on until one is left, for every number of people', () => {
     for (let n = 2; n <= MOST; n++) for (let g = 0; g < 4; g++) {

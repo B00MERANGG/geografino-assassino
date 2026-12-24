@@ -39,7 +39,7 @@ const EXACT: Record<string, string> = {
   'A dish that one country is famous for': 'Name a dish that a country is famous for',
   'A drink that comes from somewhere': 'Name a drink that a country is famous for',
   'A dance that comes from somewhere': 'Name a dance that a country is famous for',
-  'A piece of clothing that belongs to one place': 'Name a piece of clothing that a country is famous for',
+  'A piece of clothing that belongs to one place': 'Name a piece of traditional clothing that a country is famous for',
   'A cheese': 'Name a cheese. Any cheese!',
   'A conqueror or ruler of an empire': 'Name someone who ruled or conquered an empire',
   'A language with more than 50 million speakers': 'Name a language that more than 50 million people speak',

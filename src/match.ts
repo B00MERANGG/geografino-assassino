@@ -32,6 +32,7 @@ export function typos(a: string, b: string, most: number): number {
       row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
     }
+    if (Math.min(...row) > most && Math.min(...last) > most) return 3; // it only gets worse
     before = last; last = row;
   }
   return last[b.length] <= most ? last[b.length] : 3;

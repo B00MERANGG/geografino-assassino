@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { countries } from '../src/world';
-import { dailyPrompts, fill, forgive, prompts, rank, read, reward, type Prompt } from '../src/questions';
+import { fill, forgive, prompts, rank, read, reward, type Prompt } from '../src/questions';
 
 const of = (kind: string) => prompts.find((p) => p.kind === kind)!;
-const long = () => prompts.filter((p) => p.byHand !== undefined);
+const long = () => prompts.filter((p) => p.byHand !== undefined && p.topic !== 'cities');
 beforeAll(() => fill(prompts));
 
 describe('the long lists of landmarks', () => {
@@ -16,12 +16,6 @@ describe('the long lists of landmarks', () => {
   it('has a landmark in every single country', () => {
     const seen = new Set(prompts.filter((p) => p.topic === 'landmarks').flatMap((p) => p.answers.map((a) => a.flag)));
     expect(countries.filter((c) => !seen.has(c.id)).map((c) => c.name)).toEqual([]);
-  });
-  it('asks about well-known places two days out of three, and repeats none for two months', () => {
-    const asked = Array.from({ length: 60 }, (_, i) => dailyPrompts(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)).find((p) => p.topic === 'landmarks')!);
-    expect(new Set(asked).size).toBe(60);
-    const far = asked.filter((p) => /Turkmen|Zambia|Kosovo|Caribbean|Africa$|Yemen|Qatar|Jordan|Kenya|Central|Pacific/.test(p.kind)).length;
-    expect(far).toBeLessThanOrEqual(20);
   });
   it('takes the usual names, in more than one language', () => {
     const spain = of('Something to see in Spain').answers;

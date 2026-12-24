@@ -23,6 +23,11 @@
 .seats .now { border-color: var(--ink); background: #f2c649; } .seats .us .name { text-decoration: underline; text-underline-offset: 3px; }
 .seats .out { opacity: .45; } .seats .out .small-car { filter: grayscale(1); } .seats .away .name { font-style: italic; opacity: .6; }
 .seats small { font-size: 13px; line-height: 1.1; color: var(--soft); }
+/* The next heart: every answer fills it, the rarer the more. */
+.fuel { grid-column: 1 / -1; display: block; width: 100%; height: 7px; margin-top: 4px; border: 1.5px solid var(--ink); background: #fffaf0; overflow: hidden; }
+.fuel i { display: block; height: 100%; background: #c9402f; transform: scaleX(var(--is)); transform-origin: 0 0; animation: fuel .6s ease-out; } .fuel i.again { animation: refuel 1.1s ease-out; }
+@keyframes fuel { from { transform: scaleX(var(--was)); } }
+@keyframes refuel { from { transform: scaleX(var(--was)); } 45%, 60% { transform: scaleX(1); background: #f2c649; } 61% { transform: scaleX(0); } }
 .seats .hit { animation: nudge .3s 2; } .seats .hit .heart path { fill: #7a2418; }
 #plate .crowd .task { color: var(--ink); min-height: 1.5em; } .crowd .task q { font: italic 700 18px var(--water); } .crowd .problem { color: #a8392b; }
 #plate .crowd .said { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 10px 0 2px; padding: 9px 0 0; border-top: 1px solid #24180f33; list-style: none; max-height: 92px; overflow-y: auto; font-size: 15px; }
@@ -61,4 +66,4 @@
 }
 @media (max-height: 520px) and (min-width: 600px) { #plate .seats[data-many=yes] { grid-template-columns: repeat(10, 1fr); } .seats[data-many=yes] li { grid-template-columns: 1fr; justify-items: center; } .seats[data-many=yes] .small-car { display: none; } .seats[data-many=yes] .name { max-width: 100%; font-size: 12px; } }
 @media (max-height: 520px) and (max-width: 599px) { .seats .small-car { display: none; } .seats li { padding: 1px 3px; } }
-@media (prefers-reduced-motion: reduce) { .land .one.now .body, .seats .hit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .land .one.now .body, .seats .hit, .fuel i, .fuel i.again { animation: none; } }

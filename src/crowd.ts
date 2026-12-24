@@ -2,7 +2,7 @@
 // One of them keeps the score for all, and everybody has a copy, so that another can go on when that one disappears.
 // No page and no network in here, so that it can be tested.
 import { asks, promptOf, type Ask } from './party';
-import { RANKS, rank, reward, type Prompt } from './questions';
+import { reward, type Prompt } from './questions';
 import { shuffle, type Random } from './random';
 
 export const MOST = 10, HEARTS = { least: 1, most: 10, usual: 3 }, SECONDS = { least: 5, most: 60, step: 5, usual: 15 };
@@ -19,6 +19,8 @@ const AWAY_TURN = 3000;
 
 export interface Seat {
   id: string; name: string; hearts: number;
+  /** The bar for the next heart, in km, and how many bars were filled before. */
+  fuel?: number; won?: number;
   /** 1 for the first one out. */
   out?: number;
   /** Nothing heard for a while; they may come back. */
@@ -28,7 +30,7 @@ export interface Seat {
   /** Came in the middle: plays along next time. */
   watching?: boolean;
 }
-export interface Said { by: number; id: string; /** It won a heart back. */ heart?: boolean }
+export interface Said { by: number; id: string; /** It filled the bar: one more heart. */ heart?: boolean }
 /** One question: which, and what happened. `out`: who drove no farther. */
 export interface Leg { q: number; said: Said[]; loser?: number; gaveUp?: boolean; out?: number[] }
 export interface Party {
@@ -67,8 +69,9 @@ export const alive = (s: Seat | undefined) => !!s && s.hearts > 0 && !s.gone && 
 export const living = (p: Party) => p.seats.filter(alive);
 /** Whether `a` is the newer news of the two. */
 export const newer = (a: Party, b: Party) => a.term !== b.term ? a.term > b.term : a.host !== b.host ? a.host > b.host : a.n >= b.n;
-/** The best colour there is wins a heart back. */
-export const isGold = (km: number) => rank(km) === RANKS[0];
+/** Every answer fills the bar of who gave it, the rarer the more: 100 to 1,000 km. A full bar is a heart more, also above what they began with.
+ * Every next bar is longer, or a party of good players would never end. */
+export const barOf = (s: Seat) => 4000 + 2000 * (s.won ?? 0);
 /** So many answers a question needs for so many people. */
 export const enough = (players: number) => Math.max(12, players * 2);
 /** The first in line to go on with the score when the one who has it is gone. */
@@ -118,7 +121,9 @@ export class Keeper {
     const list = this.book(askOf(leg));
     if (!list?.answers.some((a) => a.id === m.answer) || leg.said.some((s) => s.id === m.answer)) return no;
     const said: Said = { by: i, id: m.answer! };
-    if (isGold(reward(list, said.id)) && seat.hearts < p.hearts) { seat.hearts++; said.heart = true; }
+    const fuel = (seat.fuel ?? 0) + reward(list, said.id), bar = barOf(seat);
+    seat.fuel = fuel;
+    if (fuel >= bar) { seat.fuel = fuel - bar; seat.won = (seat.won ?? 0) + 1; seat.hearts++; said.heart = true; }
     leg.said.push(said);
     if (leg.said.length === list.answers.length) this.show(); else this.pass();
     return yes();

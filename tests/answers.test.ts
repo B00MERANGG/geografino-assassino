@@ -12,14 +12,14 @@ describe('answers people really give', () => {
     for (const [text, coin] of Object.entries({ 'US dollar': 'Dollar', Euros: 'Euro', pesos: 'Peso', 'Japanese yen': 'Yen', 'swiss francs': 'Franc', 'pound sterling': 'Pound' })) expect(named(kind, text), text).toBe(coin);
   });
   it('takes in a wide question what a narrow one knows', async () => {
-    await fill(prompts);
+    await fill(prompts.filter((p) => p.topic !== 'cities'));
     const wide = { 'A cheese': ['Gouda cheese', 'Beaufort'], 'An island that isn’t a country': ['Naxos', 'Maui', 'Aruba', 'La Gomera'], 'A lake': ['Lake Braies', 'Hallstatt'],
       'A mountain that isn’t in the Himalayas': ['Dent Blanche', 'Säntis', 'Mauna Loa'], 'A river at least 1,000 km long': ['São Francisco', 'Fraser', 'Kama'],
       'A country or empire that no longer exists': ['Papal States', 'Qing Dynasty', 'Portuguese Empire'], 'A region with its own government inside a bigger country': ['Texas', 'Bavaria', 'Flanders'],
       'Name a country that starts with C': ['Congo', 'Côte d’Ivoire'], 'Name a country that starts with E': ['East Timor'] };
     for (const [kind, texts] of Object.entries(wide)) for (const t of texts) expect(named(kind, t), `${kind}: ${t}`).toBeTruthy();
     expect(named('A river at least 1,000 km long', 'Thames')).toBeUndefined();
-  });
+  }, 20000); // it reads all the long lists
   it('knows who speaks German and who pays with euros', () => {
     const of = (kind: string, text: string) => prompts.find((p) => p.kind === kind && p.text.includes(text))!.answers.map((a) => a.id);
     expect(of('language', 'German')).toEqual(expect.arrayContaining(['DEU', 'AUT', 'CHE', 'LIE', 'LUX', 'BEL']));

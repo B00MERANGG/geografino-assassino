@@ -4,7 +4,7 @@ import type { RoundKind } from './rounds';
 
 export interface Settings { mode: Mode | RoundKind; region: Region; projection: Projection; theme?: 'light' | 'dark' }
 /** Today's expedition. */
-export interface Trip { day: string; results: { id?: string; km: number; /** Time it took to answer. */ ms?: number }[]; /** Time left for the open question, so that leaving doesn't win more. */ left?: number }
+export interface Trip { day: string; /** Its questions, word for word. */ asked?: string[]; results: { id?: string; km: number; /** Time it took to answer. */ ms?: number }[]; /** Time left for the open question, so that leaving doesn't win more. */ left?: number }
 /** Today's round of one game, finished or not. `state` belongs to the game itself. */
 export interface DailyRound { day: string; state: unknown; ms: number; over: boolean; /** The result in words. */ said?: string }
 export interface Best { found: number; total: number; ms: number; /** Mistakes; unknown for scores from before these were counted. */ wrong?: number }

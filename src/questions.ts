@@ -1,10 +1,12 @@
-// The questions of the daily expedition: countries, capitals, territories, landmarks, nature and lore.
+// The lists behind the questions of the expedition. Which of them are asked is in selection.ts.
+import cities from './data/cities.json';
 import long from './data/landmarks.json';
 import { batch1 } from './batch-1';
 import { typos } from './match';
 import { soundsLike } from './alike';
 import { normalize } from './normalize';
 import { seeded, shuffle } from './random';
+import { THEMES, asked, type Theme } from './selection';
 import { ask } from './wording';
 import { countries, type Continent, type Country } from './world';
 
@@ -23,8 +25,9 @@ const fameRank = new Map(FAME.map((id, i) => [id, i]));
 export interface Reply { id: string; name: string; keys: string[]; flag?: string; note?: string; /** Its other names. */ also?: string[] }
 /** `answers` runs from the one everybody says to the one nobody thinks of. */
 export interface Prompt { topic: Topic; kind: string; text: string; answers: Reply[]; byHand?: number }
-export const TOPICS = ['names', 'maps', 'capitals', 'territories', 'landmarks', 'nature', 'lore'] as const;
-export type Topic = (typeof TOPICS)[number];
+/** Up to the end of December 2026 there was one question from each of these. */
+const OLD_TOPICS = ['names', 'maps', 'capitals', 'territories', 'landmarks', 'nature', 'lore'] as const;
+export type Topic = (typeof OLD_TOPICS)[number] | Theme;
 
 const GENERIC = /^(the|mount|mt|lake|river|gulf of|bay of|strait of|sea of|isle of|temple of|palace of|museum of) | (museum|palace|river|desert|bridge|tower|castle|islands?|falls|sea|cathedral|mosque|temple|national park|canal|mountains|strait|lake|gulf|bay)$/i;
 /** "Mount Etna" and "etna", "the Louvre" and "louvre museum" are the same thing. */
@@ -306,45 +309,95 @@ for (const a of money) {
 }
 
 // ---- Long lists of landmarks, made by scripts/landmarks.mjs. Each has a file of its own, fetched when it is asked. ----
-interface Long { also: Record<string, string>; more: [name: string, note: string, flag: string, keys: string][] }
-const longFiles = import.meta.glob<Long>('./data/landmarks/*.json', { import: 'default' });
-const longOf = new Map(Object.entries<string>(long.files));
+interface Long { also?: Record<string, string>; /** So many of them are famous. */ known?: number; more: [name: string, note: string, flag: string, keys: string][] }
+const longFiles = import.meta.glob<Long>(['./data/landmarks/*.json', './data/cities/*.json'], { import: 'default' });
+const longOf = new Map([...Object.entries<string>(long.files).map(([k, f]) => [k, `landmarks/${f}`] as const), ...Object.entries<string>(cities).map(([k, f]) => [k, `cities/${f}`] as const)]);
 for (const [text] of long.fresh as string[][]) prompts.push({ topic: 'landmarks', kind: text, text: ask(text), answers: [] });
+
+// ---- Easier questions, asked since the end of December 2026 ----
+/** What there was before, for trips that were begun with it. */
+const before = [...prompts];
+const letters = (c: Country) => c.name.normalize('NFD').replace(/[^A-Za-z]/g, '');
+for (const e of ['o', 'n', 'e', 's']) where('names', 'ending', `A country that ends in “${e}”`, (c) => letters(c).endsWith(e));
+for (const [n, word] of [[5, 'five'], [6, 'six'], [7, 'seven']] as const) where('names', 'ending', `A country with exactly ${word} letters`, (c) => letters(c).length === n || (n === 6 && c.id === 'TUR'), (c) => (n === 6 && c.id === 'TUR' ? { ...asCountry(c), name: 'Turkey' } : asCountry(c)));
+for (const l of 'FHJKWYZ') where('names', 'letter', `A country with the letter ${l} in its name`, (c) => letters(c).toUpperCase().includes(l));
+const km2 = (id: string) => countries.find((c) => c.id === id)!.km2;
+for (const [id, name] of [['IND', 'India'], ['MEX', 'Mexico'], ['ESP', 'Spain']]) where('names', 'size', `A country bigger than ${name}`, (c) => c.km2 > km2(id));
+where('names', 'size', 'A country smaller than Cyprus', (c) => c.km2 < km2('CYP'));
+where('maps', 'landlocked', 'A landlocked country', (c) => c.landlocked);
+where('maps', 'island', 'A country with sea on every side', (c) => !c.borders.length);
+where('capitals', 'club', 'The capital of a country in the European Union', (c) => prompts.find((p) => p.text === 'Name a country in the European Union')!.answers.some((a) => a.id === c.id), asCapital);
+where('capitals', 'words', 'A capital city with more than one word in its name', (c) => /[ -]/.test(c.capital.split(' / ')[0]), asCapital);
+own('nature', 'A Spanish island', `Mallorca|Majorca; Ibiza; Tenerife; Menorca|Minorca; Gran Canaria; Lanzarote; Fuerteventura; Formentera; La Palma; La Gomera|Gomera; El Hierro|Hierro; La Graciosa|Graciosa; Cabrera; Tabarca;
+  Cíes Islands|Islas Cíes|Cíes; Dragonera|Sa Dragonera; Es Vedrà; Lobos|Isla de Lobos; Ons; Columbretes|Columbretes Islands; Arousa|Isla de Arosa|Illa de Arousa; Alborán; Sálvora; Alegranza; Montaña Clara; Cortegada`, 'ESP');
+own('nature', 'A Caribbean island', `Cuba@CUB; Jamaica@JAM; Puerto Rico@USA; Bahamas|The Bahamas@BHS; Barbados@BRB; Hispaniola|Dominican Republic|Haiti@DOM; Aruba@NLD; Trinidad|Trinidad and Tobago@TTO; Martinique@FRA; Curaçao@NLD;
+  Guadeloupe@FRA; Saint Lucia|St Lucia@LCA; Antigua|Antigua and Barbuda@ATG; Grenada@GRD; Dominica@DMA; Saint Vincent|St Vincent|Saint Vincent and the Grenadines@VCT; Saint Kitts|St Kitts|Saint Kitts and Nevis@KNA`);
+own('nature', 'A Mediterranean island', `Sicily|Sicilia@ITA; Crete@GRC; Cyprus@CYP; Malta@MLT; Sardinia|Sardegna@ITA; Corsica|Corse@FRA; Ibiza@ESP; Santorini|Thira@GRC; Mallorca|Majorca@ESP; Rhodes@GRC; Mykonos@GRC; Menorca|Minorca@ESP;
+  Djerba|Jerba@TUN; Gozo@MLT; Formentera@ESP; Hvar@HRV; Kerkennah|Kerkennah Islands@TUN; Krk@HRV; Brač@HRV; Korčula@HRV; Vis@HRV; Pag@HRV; Rab@HRV; Cres@HRV; Lošinj@HRV; Mljet@HRV; Lastovo@HRV; Comino@MLT; Arwad@SYR; Bozcaada|Tenedos@TUR;
+  Gökçeada|Imbros@TUR; Porquerolles@FRA; Port-Cros@FRA; Zembra@TUN; La Galite|Galite@TUN; Sainte-Marguerite@FRA; Cabrera@ESP; Tabarca@ESP; Šolta@HRV; Ugljan@HRV; Dugi Otok@HRV`);
+own('nature', 'A river in France', `Seine; Loire; Rhône; Rhine|Rhin; Garonne; Dordogne; Marne; Meuse; Moselle; Saône; Somme; Lot; Oise; Tarn; Isère; Charente; Durance; Ardèche; Adour; Var; Cher; Allier; Vienne; Yonne; Aisne; Indre; Sarthe; Mayenne; Orne; Vilaine;
+  Doubs; Drôme; Hérault; Aude; Ain; Eure; Creuse; Aveyron; Corrèze; Vézère; Verdon; Gard|Gardon; Scheldt|Escaut; Aube; Loir; Meurthe; Ill; Rance; Blavet; Sèvre Nantaise; Sambre; Gironde`, 'FRA');
+own('nature', 'A river in the United Kingdom', `Thames; Severn; Mersey; Tyne; Trent; Clyde; Avon; Humber; Tees; Cam; Tweed; Wear; Tay; Dee; Don; Spey; Wye; Exe; Tamar; Medway; Ouse|Great Ouse; Derwent; Forth; Taff; Aire; Lagan; Bann; Foyle; Ribble; Usk; Ness;
+  Wharfe; Irwell; Cherwell; Test; Stour; Nene; Dart; Eden; Itchen; Teifi; Towy|Tywi; Conwy; Welland; Witham; Swale; Nidd; Lune`, 'GBR');
+own('nature', 'A river in the United States', `Mississippi; Colorado; Missouri; Hudson; Rio Grande|Río Bravo; Ohio; Potomac; Columbia; Yukon; Tennessee; Arkansas; Delaware; Sacramento; Snake; Red River; Charles; Susquehanna; Connecticut; Yellowstone; Platte; Savannah;
+  Saint Lawrence|St Lawrence; Niagara; Chicago; Detroit; Illinois; Wisconsin; Alabama; Kansas; Cumberland; Pecos; Brazos; Gila; Wabash; James; Willamette; San Joaquin; Allegheny; Monongahela; Shenandoah; Roanoke; Humboldt; Klamath; Green River|Green; Trinity;
+  Suwannee; Kennebec; Penobscot; Merrimack; Canadian River|Canadian; Cimarron; Milk River|Milk`, 'USA');
+mix('A Caribbean island', ['A Caribbean island that isn’t an independent country']);
+mix('A Mediterranean island', ['A Greek island', 'An Italian island'], (a) => !/^(Isola Bella|Isola Madre|Monte Isola)$/.test(a.name));
+
+// ---- Cities, made by scripts/cities.mjs ----
+for (const text of Object.keys(cities)) prompts.push({ topic: 'cities', kind: text, text: ask(text), answers: [] });
+
+function cityNote(name: string, id: string) {
+  const c = countries.find((x) => x.id === id)!, main = c.capital.split(' / ');
+  return c.capitalKeys.includes(normalize(name)) ? `${main.length > 1 ? 'A capital' : 'The capital'} of ${c.name}` : c.name;
+}
+/** Every name there is. The long lists come in as they are fetched, so that nobody waits for all of them at once. */
+const everything = new Set<string>();
+const keep = (list: Reply[]) => { for (const a of list) for (const k of a.keys) everything.add(k); };
 
 /** Fetch what is missing from these questions. The answers written by hand come first; the rest follow, most famous first. */
 export async function fill(list: Prompt[]): Promise<void> {
   await Promise.all(list.map(async (p) => {
     const file = p.kind.includes(' ') && p.byHand === undefined ? longOf.get(p.kind) : undefined;
     if (!file) return;
-    const { also, more } = await longFiles[`./data/landmarks/${file}.json`]();
+    const { also = {}, known: famous, more } = await longFiles[`./data/${file}.json`]();
     if (p.byHand !== undefined) return; // asked for twice at once
-    p.byHand = p.answers.length;
+    p.byHand = famous ? Math.min(famous, Math.floor(more.length / 2)) : p.answers.length;
     for (const a of p.answers) if (also[a.id]) a.keys.push(...also[a.id].split('|'));
     const known = new Set(p.answers.flatMap((a) => a.keys));
-    for (const [name, note, flag, keys] of more) if (![normalize(name), ...keys.split('|')].some((k) => known.has(k))) p.answers.push({ id: name, name, note, flag, keys: [normalize(name), ...(keys ? keys.split('|') : [])] });
-    everything = undefined;
+    for (const [name, note, flag, keys] of more) if (![normalize(name), ...keys.split('|')].some((k) => known.has(k))) p.answers.push({ id: name, name, note: note || (famous ? cityNote(name, flag) : ''), flag, keys: [normalize(name), ...(keys ? keys.split('|') : [])] });
+    keep(p.answers);
   }));
 }
 
-/** The landmarks everybody has a chance with, and those of countries that few people know much about. */
-const farAway = new Set((long.fresh as string[][]).filter(([, how]) => how === 'far').map(([text]) => text));
-const landmarks = (far: boolean) => prompts.filter((p) => p.topic === 'landmarks' && farAway.has(p.kind) === far);
+const byText = new Map(prompts.map((p) => [p.text, p]));
+const byTheme = THEMES.map((t) => [t, asked[t].map((text) => byText.get(text)!)] as const);
+const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5);
 
-/** Seven questions, one from every topic. The same for everyone on a day. Every topic goes round in a fixed order, so a question only comes back after all the others. */
+/** Seven questions, one from every theme. The same for everyone on a day. Every theme goes round in a fixed order, so a question only comes back after all the others. */
 export function dailyPrompts(day: string): Prompt[] {
-  const n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5);
-  return shuffle(TOPICS.map((t) => {
-    // Every third day it is a country that few people know much about.
-    const far = n % 3 === 2, all = t === 'landmarks' ? landmarks(far) : prompts.filter((p) => p.topic === t);
-    const i = t !== 'landmarks' ? n : far ? Math.floor(n / 3) : n - Math.floor(n / 3);
-    return shuffle(all, seeded(t))[i % all.length];
+  const n = dayNumber(day);
+  return shuffle(byTheme.map(([t, all]) => shuffle(all, seeded(t))[n % all.length]), seeded(`expedition ${day}`));
+}
+/** The questions of a trip that was begun on `day`: the ones it was begun with, also when the game has been given others since.
+ * A trip from before the questions were kept with it had the older ones. */
+export function tripPrompts(day: string, texts?: string[]): Prompt[] {
+  if (texts) {
+    const list = texts.map((t) => byText.get(t));
+    return list.length === STOPS && list.every((p) => p !== undefined) ? list : dailyPrompts(day);
+  }
+  const n = dayNumber(day), far = n % 3 === 2, farAway = new Set((long.fresh as string[][]).filter(([, how]) => how === 'far').map(([text]) => text));
+  return shuffle(OLD_TOPICS.map((t) => {
+    const all = before.filter((p) => p.topic === t && (t !== 'landmarks' || farAway.has(p.kind) === far));
+    return shuffle(all, seeded(t))[(t !== 'landmarks' ? n : far ? Math.floor(n / 3) : n - Math.floor(n / 3)) % all.length];
   }), seeded(`expedition ${day}`));
 }
 
-let everything: Set<string> | undefined;
+let hand = false;
 /** Whether `text` is the exact name of something: an answer to any question, a country or a capital. */
 export function isName(text: string): boolean {
-  everything ??= new Set([...prompts.flatMap((p) => p.answers.flatMap((a) => a.keys)), ...countries.flatMap((c) => [...c.keys, ...c.capitalKeys])]);
+  if (!hand) { hand = true; for (const p of prompts) if (p.byHand === undefined) keep(p.answers); for (const c of countries) for (const k of [...c.keys, ...c.capitalKeys]) everything.add(k); }
   return everything.has(normalize(text)) || everything.has(plain(text));
 }
 /** The answer that `text` misspells: one slip in five letters or more, two in nine or more, or spelled by ear. Never when it could be
@@ -363,6 +416,7 @@ export function forgive(answers: Reply[], text: string): Reply | undefined {
     if (n < best) { best = n; found = [a]; } else if (n === best && n < 3) found.push(a);
   }
   if (found.length) return found.length === 1 ? found[0] : undefined;
+  if (/^[^aeiouy]*$/.test(tries[0]) && /[a-z]/.test(tries[0])) return undefined; // a slip of the hand has no sound
   const names = answers.flatMap((a) => a.keys.map((k) => [k, a.id] as const));
   const heard = tries.map((t) => soundsLike(t, names)).find(Boolean);
   return answers.find((a) => a.id === heard);

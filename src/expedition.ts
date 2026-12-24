@@ -5,7 +5,7 @@ import { stamp } from './desk';
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
 import { rarest, scraps } from './rare';
-import { RANKS, STOPS, STOP_MS, FAR, FARTHEST, dailyPrompts, fill, forgive, isName, rank, read, reward, type Prompt, type Reply } from './questions';
+import { RANKS, STOPS, STOP_MS, FAR, FARTHEST, fill, forgive, isName, rank, read, reward, tripPrompts, dailyPrompts, type Prompt, type Reply } from './questions';
 import { streak, today } from './rounds';
 import { svg } from './shapes';
 import type { Side, SideHost } from './side';
@@ -17,10 +17,15 @@ import { finishRound } from './watch';
 
 let ready = '';
 /** Today's questions have long lists of answers, which have to be fetched before the trip starts. */
+/** Today's questions, or those of the trip that was already begun today. */
+function promptsOf(day: string): Prompt[] {
+  const trip = store.trip();
+  return trip?.day === day ? tripPrompts(day, trip.asked) : dailyPrompts(day);
+}
 export const tripReady = () => ready === today();
 export async function prepareTrip(): Promise<void> {
   const day = today();
-  await fill(dailyPrompts(day));
+  await fill(promptsOf(day));
   ready = day;
 }
 
@@ -29,7 +34,7 @@ export function expedition(host: SideHost): Side {
   const day = today();
   const saved = store.trip();
   const mine = saved?.day === day ? saved : undefined;
-  const list = dailyPrompts(day);
+  const list = promptsOf(day), asked = list.map((p) => p.text);
   const results: { id?: string; km: number; ms?: number }[] = mine?.results ?? [];
   let carried = mine?.left;
   let answered = false;
@@ -38,7 +43,7 @@ export function expedition(host: SideHost): Side {
   const over = () => results.length >= STOPS && !answered;
   const total = () => results.reduce((n, r) => n + r.km, 0);
   const far = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
-  const keepClock = () => { if (!answered && !over()) store.saveTrip({ day, results, left: remaining() }); };
+  const keepClock = () => { if (!answered && !over()) store.saveTrip({ day, asked, results, left: remaining() }); };
 
   const { world, me, camp } = makeRoad((km) => { gone.textContent = far(km); });
 
@@ -136,7 +141,7 @@ export function expedition(host: SideHost): Side {
     offer = undefined;
     const got = id ? reward(p, id) : 0;
     results.push({ id, km: got, ms: STOP_MS - left });
-    store.saveTrip({ day, results });
+    store.saveTrip({ day, asked, results });
     answered = true;
     typing = document.activeElement === box;
     box.blur();

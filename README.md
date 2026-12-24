@@ -12,7 +12,8 @@ ghost countries, clock detective. Without it: The expedition (daily, rare answer
   The `CRIMEA` setting at the top chooses how Crimea is shown.
 - `scripts/aliases.mjs` lists the extra spellings that are accepted.
 - `src/rounds.ts` has the rules of the smaller games, `src/side.ts` their screens.
-- `src/questions.ts` has the questions of the expedition. Answers are listed from the best known to the most obscure, which is our own
+- `src/selection.ts` says which questions the expedition asks: geography that everybody can say something about, with a long tail of rare answers. The lists of cities are made by `scripts/cities-fetch.mjs` and `scripts/cities.mjs` from Wikidata (CC0).
+- `src/questions.ts` has the lists behind the questions of the expedition. Answers are listed from the best known to the most obscure, which is our own
   guess and decides how far they get you. To add a question, copy a line. `FAME` ranks the countries.
   New questions come in monthly batches (`src/batch-1.ts` is the first). Every topic has at least 31, so a month never repeats.
   `src/wording.ts` turns each one into a clear request, such as “Name a landmark in Paris”.
