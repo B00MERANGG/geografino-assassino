@@ -158,6 +158,12 @@ export function hush() {
 export function hold(on: boolean) {
   if (on && !held) hush();
   held = on;
+  if (!ctx) return;
+  // The echo in the hall would ring on for seconds.
+  const t = ctx.currentTime;
+  out.gain.cancelScheduledValues(t);
+  out.gain.setValueAtTime(out.gain.value, t);
+  out.gain.linearRampToValueAtTime(on ? 0 : 1, t + (on ? 0.2 : 0.05));
 }
 
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>';
