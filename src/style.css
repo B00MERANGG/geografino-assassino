@@ -214,7 +214,7 @@ button .fill { fill: currentColor; stroke: none; }
 .guesses li:not(:has(button)) { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 #plate h3 { margin: 26px 0 4px; font-size: 17px; }
 /* ---- The expedition: a drive over a paper map ---- */
-.trekking #bar, .trekking #toast { display: none; }
+.trekking #bar, .trekking > #toast { display: none; }
 .page.trekking #plate { inset: 0; padding: 0; overflow: hidden; background: #2b2119; color: #24180f; }
 .trek { --card: #fbf4e0; --ink: #24180f; --soft: #6d5b46; --go: #1f6b66; position: absolute; inset: 0; overflow: hidden; color: var(--ink); }
 .trek button, .trek input { color: inherit; }

@@ -30,9 +30,12 @@ const GENERIC = /^(the|mount|mt|lake|river|gulf of|bay of|strait of|sea of|isle 
 /** "Mount Etna" and "etna", "the Louvre" and "louvre museum" are the same thing. */
 const plain = (text: string) => normalize(text.trim().replace(/^the /i, '').replace(GENERIC, ''));
 
+/** "Gouda cheese" is Gouda. */
+const bare = (text: string) => text.trim().replace(/ cheese$/i, '');
+
 /** The answer that `text` means, if any. No spelling correction. Plain "Congo" is the one that fits; where both do, it is the Republic. */
 export function read(answers: Reply[], text: string): Reply | undefined {
-  const key = normalize(text), short = plain(text);
+  const key = normalize(text), short = plain(bare(text));
   return answers.find((a) => a.keys.includes(key)) ?? (short ? answers.find((a) => a.keys.includes(short)) : undefined)
     ?? (CONGO.has(key) ? answers.find((a) => a.id === 'COD' && a.keys.includes('drcongo')) : undefined);
 }
@@ -65,8 +68,10 @@ const ids = (topic: Topic, kind: string, text: string, list: string) => { const 
 const own = (topic: Topic, text: string, answers: string, flag?: string) => add(topic, text, text, parse(answers, flag));
 
 // ---- Countries by name and size ----
+/** English names that start with another letter and are just as usual. */
+const SECOND: Record<string, string> = { COG: 'Congo', COD: 'Congo-Kinshasa', CIV: 'Côte d’Ivoire', TLS: 'East Timor' };
 for (const l of 'ABCEGILMNPRSTU') {
-  where('names', 'letter', `A country whose English name starts with ${l}`, (c) => c.name[0] === l);
+  where('names', 'letter', `A country whose English name starts with ${l}`, (c) => c.name[0] === l || !!SECOND[c.id]?.startsWith(l), (c) => (c.name[0] === l ? asCountry(c) : { ...asCountry(c), name: SECOND[c.id], keys: c.keys.filter((k) => k[0] === l.toLowerCase()) }));
   where('names', 'capital', `A country whose capital starts with ${l}`, (c) => capitalsOn(c, l).length > 0);
 }
 where('names', 'ending', 'A country whose English name ends in “land”', (c) => /land$/.test(c.name));
@@ -160,7 +165,7 @@ own('nature', 'A volcano', 'Vesuvius|Mount Vesuvius@ITA; Etna|Mount Etna@ITA; Kr
 own('nature', 'A desert', 'Sahara@DZA; Gobi@MNG; Kalahari@BWA; Atacama@CHL; Arabian Desert@SAU; Antarctica|Antarctic Desert|Antarctic; Mojave@USA; Namib@NAM; Sonoran Desert|Sonora@MEX; Thar|Great Indian Desert@IND; Naqab|Negev@PSE; Patagonian Desert|Patagonia@ARG; Empty Quarter|Rub al Khali@SAU; Sinai@EGY; Death Valley@USA; Great Victoria Desert@AUS; Taklamakan@CHN; Libyan Desert@LBY; Syrian Desert@SYR; Judaean Desert|Judean Desert; Karakum@TKM; Arctic|Arctic Desert; Chihuahuan Desert|Chihuahua@MEX; Nubian Desert@SDN; Wadi Rum@JOR; Simpson Desert|Simpson@AUS; Karoo@ZAF; Great Basin Desert|Great Basin@USA; Dasht-e Kavir@IRN; Danakil@ETH; Dasht-e Lut|Lut Desert|Lut@IRN; Kyzylkum@UZB; Great Sandy Desert@AUS; Gibson Desert|Gibson@AUS; Ténéré@NER; Tabernas@ESP; Cholistan@PAK; Tanami@AUS; Ogaden@ETH; Sechura@PER; White Desert@EGY; Ordos@CHN; Margo|Dasht-e Margo@AFG');
 own('nature', 'A river at least 1,000 km long', 'Nile@EGY; Amazon@BRA; Mississippi@USA; Danube@ROU; Ganges|Ganga@IND; Rhine@DEU; Yangtze@CHN; Congo@COD; Niger@NGA; Volga@RUS; Euphrates@IRQ; Tigris@IRQ; Yellow River|Huang He@CHN; Mekong@VNM; Indus@PAK; Colorado|Colorado River@USA; Loire@FRA; Amur@RUS; Zambezi@ZMB; Missouri@USA; Dnieper|Dnipro@UKR; Rio Grande|Río Bravo@MEX; Elbe@DEU; Orinoco@VEN; Tagus|Tajo|Tejo@PRT; Brahmaputra@IND; Blue Nile@ETH; Don@RUS; Lena@RUS; Ob@RUS; Yenisei|Yenisey@RUS; Vistula|Wisła@POL; Senegal@SEN; Paraná@ARG; Murray@AUS; Limpopo@MOZ; Orange River|Orange@ZAF; Yukon@USA; Ural@KAZ; White Nile@SSD; Columbia@USA; Dniester|Dnister@MDA; Darling@AUS; Irrawaddy|Ayeyarwady@MMR; Uruguay|Uruguay River@URY; Mackenzie@CAN; Volta@GHA; Ohio|Ohio River@USA; Saint Lawrence|St Lawrence@CAN; Amu Darya|Oxus@UZB; Syr Darya@KAZ; Okavango@BWA; Pearl River|Xi River@CHN; Irtysh@KAZ; Salween@MMR; Arkansas|Arkansas River@USA; Godavari@IND; Paraguay|Paraguay River@PRY; Ubangi@CAF; Tarim@CHN; Krishna@IND; Yamuna@IND; Tocantins@BRA; Shebelle@SOM; Kolyma@RUS; Magdalena|Magdalena River@COL; Pechora@RUS; Kızılırmak@TUR; Kasai@COD; Madeira@BRA; Draa@MAR; Snake River|Snake@USA');
 own('nature', 'A sea', 'Mediterranean Sea|Mediterranean; Black Sea; Red Sea; Dead Sea; Caribbean Sea|Caribbean; North Sea; Baltic Sea|Baltic; Caspian Sea|Caspian; Adriatic Sea|Adriatic; Aegean Sea|Aegean; Arabian Sea; South China Sea; Sea of Japan|East Sea; Ionian Sea|Ionian; Tyrrhenian Sea|Tyrrhenian; Coral Sea; Irish Sea; Yellow Sea; Bering Sea; Norwegian Sea; Sea of Marmara|Marmara; Aral Sea|Aral; Sargasso Sea|Sargasso; Tasman Sea|Tasman; Sea of Azov|Azov; Barents Sea|Barents; East China Sea; White Sea; Philippine Sea; Java Sea; Ligurian Sea|Ligurian; Sea of Okhotsk|Okhotsk; Celtic Sea; Greenland Sea; Kara Sea; Beaufort Sea; Weddell Sea; Ross Sea; Alboran Sea|Alboran; Andaman Sea; Celebes Sea|Sulawesi Sea; Timor Sea; Labrador Sea; Arafura Sea; Banda Sea; Sulu Sea; Laptev Sea; Chukchi Sea; East Siberian Sea; Wadden Sea; Solomon Sea; Bismarck Sea; Levantine Sea; Scotia Sea; Flores Sea; Molucca Sea; Lake Tiberias|Sea of Galilee@PSE; Amundsen Sea; Bellingshausen Sea; Balearic Sea; Libyan Sea; Sea of Crete|Cretan Sea; Camotes Sea; Halmahera Sea; Ceram Sea|Seram Sea; Pechora Sea; Lincoln Sea; Davis Sea; Salton Sea; Savu Sea');
-own('nature', 'A strait or a canal between seas', 'Suez Canal|Suez@EGY; Panama Canal|Panama@PAN; Strait of Gibraltar|Gibraltar@ESP; Bosphorus|Bosporus@TUR; Strait of Hormuz|Hormuz@IRN; English Channel|Channel|La Manche@GBR; Bering Strait@USA; Strait of Dover|Dover|Pas de Calais@FRA; Dardanelles|Hellespont|Çanakkale Strait@TUR; Bab-el-Mandeb|Bab al-Mandab@YEM; Strait of Malacca|Malacca@MYS; Strait of Magellan|Magellan@CHL; Taiwan Strait|Formosa Strait@TWN; Strait of Messina|Messina@ITA; Corinth Canal|Corinth@GRC; Kiel Canal|Kiel@DEU; Mozambique Channel@MOZ; Bass Strait|Bass@AUS; Cook Strait|Cook@NZL; Øresund|Oresund|The Sound@DNK; Drake Passage; Florida Strait|Straits of Florida@USA; Korea Strait|Tsushima Strait@KOR; Kerch Strait|Kerch; Strait of Sicily|Sicily|Strait of Tunis@TUN; Sunda Strait|Sunda@IDN; Palk Strait|Palk@LKA; Denmark Strait@ISL; Torres Strait|Torres@AUS; Skagerrak@NOR; Kattegat@DNK; Strait of Otranto|Otranto@ITA; Davis Strait|Davis@CAN; Hudson Strait|Hudson@CAN; Strait of Bonifacio|Bonifacio@FRA; Luzon Strait@PHL; Tatar Strait@RUS; Singapore Strait@SGP; Makassar Strait|Makassar@IDN; Lombok Strait|Lombok@IDN; Great Belt|Storebælt@DNK; Tsugaru Strait|Tsugaru@JPN; La Pérouse Strait|Soya Strait@JPN; Yucatán Channel|Yucatan@MEX; Windward Passage@CUB; Mona Passage@DOM; Foveaux Strait|Foveaux@NZL; Menai Strait|Menai@GBR; Nares Strait|Nares@CAN; Lynn Canal@USA');
+own('nature', 'A strait or a canal between seas', 'Suez Canal|Suez@EGY; Panama Canal|Panama@PAN; Strait of Gibraltar|Gibraltar@ESP; Bosphorus|Bosporus@TUR; Strait of Hormuz|Hormuz@IRN; English Channel|Channel|La Manche@GBR; Bering Strait@USA; Strait of Dover|Dover|Pas de Calais@FRA; Dardanelles|Hellespont|Çanakkale Strait@TUR; Bab-el-Mandeb|Bab al-Mandab@YEM; Strait of Malacca|Malacca@MYS; Strait of Magellan|Magellan@CHL; Taiwan Strait|Formosa Strait@TWN; Strait of Messina|Messina@ITA; Corinth Canal|Corinth@GRC; Kiel Canal|Kiel@DEU; Mozambique Channel@MOZ; Bass Strait|Bass@AUS; Cook Strait|Cook@NZL; Øresund|Oresund|The Sound@DNK; Drake Passage; Florida Strait|Straits of Florida@USA; Korea Strait|Tsushima Strait@KOR; Kerch Strait|Kerch; Strait of Sicily|Sicily|Strait of Tunis@TUN; Sunda Strait|Sunda@IDN; Palk Strait|Palk@LKA; Denmark Strait@ISL; Torres Strait|Torres@AUS; Skagerrak@NOR; Kattegat@DNK; Strait of Otranto|Otranto@ITA; Davis Strait|Davis@CAN; Hudson Strait|Hudson@CAN; Strait of Bonifacio|Bonifacio@FRA; Luzon Strait@PHL; Tatar Strait@RUS; Singapore Strait@SGP; Makassar Strait|Makassar@IDN; Lombok Strait|Lombok@IDN; Great Belt|Storebælt@DNK; Tsugaru Strait|Tsugaru@JPN; La Pérouse Strait|Soya Strait@JPN; Yucatán Channel|Yucatan@MEX; Windward Passage@CUB; Mona Passage@DOM; Foveaux Strait|Foveaux@NZL; Menai Strait|Menai@GBR; Nares Strait|Nares@CAN');
 own('nature', 'A famous waterfall', 'Niagara Falls|Niagara@CAN; Victoria Falls|Mosi-oa-Tunya@ZMB; Iguazu Falls|Iguazu|Iguaçu@BRA; Angel Falls|Salto Ángel@VEN; Yosemite Falls@USA; Rhine Falls@CHE; Gullfoss@ISL; Skógafoss@ISL; Plitvice|Plitvice Waterfalls@HRV; Seljalandsfoss@ISL; Horseshoe Falls@CAN; Dettifoss@ISL; Ban Gioc|Detian Falls@VNM; Ouzoud|Ouzoud Falls@MAR; Multnomah Falls|Multnomah@USA; Blue Nile Falls|Tis Abay@ETH; Kaieteur Falls|Kaieteur@GUY; Krimml Falls|Krimml@AUT; Murchison Falls|Murchison@UGA; Kuang Si|Kuang Si Falls@LAO; Tugela Falls|Tugela@ZAF; Reichenbach Falls|Reichenbach@CHE; Sutherland Falls|Sutherland@NZL; Jog Falls|Jog@IND; Huangguoshu@CHN; Epupa Falls|Epupa@NAM; Gocta@PER; Havasu Falls|Havasu@USA; Khone Falls|Khone Phapheng@LAO; Goðafoss|Godafoss@ISL; Dudhsagar@IND; Boyoma Falls|Stanley Falls@COD; Inga Falls@COD; Svartifoss@ISL; Kalandula Falls|Kalandula@AGO; Vøringsfossen@NOR; Baatara Gorge|Baatara@LBN; Seven Sisters@NOR; Nachi Falls|Nachi@JPN; Montmorency Falls|Montmorency@CAN; Vinnufossen@NOR');
 own('nature', 'A lake', 'Lake Victoria|Victoria@UGA; Lake Superior|Superior@USA; Lake Michigan|Michigan@USA; Lake Baikal|Baikal@RUS; Lake Titicaca|Titicaca@BOL; Lake Como|Como@ITA; Lake Geneva|Geneva|Lac Léman|Léman@CHE; Loch Ness@GBR; Lake Garda|Garda@ITA; Lake Ontario|Ontario@CAN; Lake Tanganyika|Tanganyika@TZA; Lake Erie|Erie@USA; Lake Huron|Huron@CAN; Lake Chad|Chad@TCD; Lake Malawi|Malawi|Lake Nyasa@MWI; Lake Bled|Bled@SVN; Caspian Sea|Caspian@KAZ; Dead Sea@JOR; Lake Tahoe|Tahoe@USA; Lake Van|Van@TUR; Lake Constance|Constance|Bodensee@DEU; Lake Ladoga|Ladoga@RUS; Aral Sea|Aral@KAZ; Great Salt Lake@USA; Lake Maggiore|Maggiore@ITA; Balaton|Lake Balaton@HUN; Lake Lucerne|Lucerne@CHE; Lake Ohrid|Ohrid@MKD; Lake Nasser|Nasser@EGY; Lake Volta|Volta@GHA; Lake Louise|Louise@CAN; Lake Annecy|Annecy@FRA; Lake Turkana|Turkana@KEN; Lake Onega|Onega@RUS; Windermere@GBR; Lake Zurich|Zurich@CHE; Great Bear Lake@CAN; Lake Maracaibo|Maracaibo@VEN; Lake Winnipeg|Winnipeg@CAN; Lake Nicaragua|Nicaragua@NIC; Lake Tana|Tana@ETH; Lake Natron|Natron@TZA; Lake Balkhash|Balkhash@KAZ; Lake Kariba|Kariba@ZMB; Lake Atitlán|Atitlan@GTM; Lake Urmia|Urmia@IRN; Issyk-Kul|Issyk Kul@KGZ; Lake Eyre|Eyre|Kati Thanda@AUS; Great Slave Lake@CAN; Loch Lomond@GBR; Vänern@SWE; Inle Lake|Inle@MMR; Lake Toba|Toba@IDN; Lake Sevan|Sevan@ARM; Lake Prespa|Prespa@ALB; Saimaa@FIN; Lake Kivu|Kivu@RWA; Lake Albert|Albert@UGA; Lake Assal|Assal@DJI; Tonlé Sap@KHM; Lake Hillier|Hillier@AUS; Lake Taupo|Taupo@NZL; Lake Edward|Edward@UGA; Qinghai Lake|Qinghai@CHN; Lake Poopó|Poopo@BOL; Khövsgöl|Lake Khovsgol|Khovsgol@MNG; Lake Vostok|Vostok; Crater Lake@USA; Lake Peipus|Peipus@EST; Lake Ichkeul|Ichkeul@TUN; Retba|Lake Retba|Pink Lake@SEN; Lake Iseo|Iseo@ITA; Vättern@SWE');
 own('nature', 'An island that isn’t a country', 'Greenland@DNK; Sicily@ITA; Bali@IDN; Corsica@FRA; Crete@GRC; Sardinia@ITA; Tasmania@AUS; Ibiza@ESP; Santorini@GRC; Mallorca|Majorca@ESP; Hawaii@USA; Manhattan@USA; Tenerife@ESP; Java@IDN; Sumatra@IDN; Borneo@IDN; Easter Island|Rapa Nui@CHL; Mykonos@GRC; Rhodes@GRC; Zanzibar@TZA; Puerto Rico@USA; Alcatraz@USA; Capri@ITA; Long Island@USA; Phuket@THA; Honshu@JPN; Okinawa@JPN; Corfu@GRC; Hokkaido@JPN; Lampedusa@ITA; Gran Canaria@ESP; Réunion|La Réunion@FRA; Martinique@FRA; Saint Helena|St Helena@GBR; Elba@ITA; Lanzarote@ESP; New Guinea@PNG; Baffin Island|Baffin@CAN; Fuerteventura@ESP; Bora Bora@FRA; Tahiti@FRA; Vancouver Island|Vancouver@CAN; Gotland@SWE; Madeira@PRT; Lesbos@GRC; Kos@GRC; Jeju|Jeju Island@KOR; Ithaca@GRC; Menorca|Minorca@ESP; Skye|Isle of Skye@GBR; Isle of Man@GBR; Isle of Wight@GBR; Luzon@PHL; Mindanao@PHL; Kyushu@JPN; Zealand@DNK; Socotra@YEM; Lombok@IDN; Djerba|Jerba@TUN; Komodo@IDN; Sulawesi@IDN; Hainan@CHN; Newfoundland@CAN; Hvar@HRV; Gozo@MLT; Nantucket@USA; Shikoku@JPN; Sakhalin@RUS; Palawan@PHL; Boracay@PHL; Svalbard|Spitsbergen@NOR; Tortuga@HTI; Pantelleria@ITA; Euboea@GRC; Patmos@GRC; Ellesmere Island|Ellesmere@CAN; Bornholm@DNK; Tierra del Fuego@ARG; Fraser Island|K’gari@AUS; Novaya Zemlya@RUS; Rügen@DEU; Kangaroo Island@AUS; Oléron|Île d’Oléron@FRA; Tristan da Cunha@GBR; Pemba@TZA; Öland@SWE; Victoria Island@CAN; Saaremaa@EST; Bioko@GNQ; Kerguelen@FRA; Kerkennah|Kerkennah Islands@TUN; Sumba@IDN; Flores@IDN; Halmahera@IDN');
@@ -198,6 +203,108 @@ ids('lore', 'club', 'A member of the Commonwealth', 'ATG AUS BHS BGD BRB BLZ BWA
 ids('lore', 'flag', 'A country whose flag is only red and white', 'AUT BHR CAN CHE DNK GEO IDN JPN LVA MCO PER POL QAT SGP TON TUN TUR');
 for (const [topic, text, answers, flag] of batch1) own(topic, text, answers, flag);
 
+// ---- Wide questions also take what the narrower ones know, and a few more by hand. ----
+const answersTo = (kind: string) => prompts.find((p) => p.kind === kind)!.answers;
+/** Spread `extra` over the rarer part of a question's answers; what is already there stays as it is. */
+function widen(kind: string, extra: Reply[]) {
+  const list = answersTo(kind), keys = new Set(list.flatMap((a) => a.keys)), fresh: Reply[] = [];
+  for (const a of extra) if (!a.keys.some((k) => keys.has(k))) { fresh.push({ ...a, keys: [...a.keys] }); for (const k of a.keys) keys.add(k); }
+  const place = new Map<Reply, number>([...list.map((a, i) => [a, i / list.length] as const), ...fresh.map((a, i) => [a, 0.4 + (0.6 * i) / fresh.length] as const)]);
+  list.push(...fresh);
+  list.sort((a, b) => place.get(a)! - place.get(b)!);
+}
+/** All the answers of narrower questions, the best known of each first. */
+const mix = (kind: string, from: string[], test = (_: Reply) => true) => widen(kind, from.flatMap((k) => answersTo(k).map((a, i, all) => [a, i / all.length] as const)).filter(([a]) => test(a)).sort((a, b) => a[1] - b[1]).map(([a]) => a));
+mix('An island that isn’t a country', ['A Caribbean island that isn’t an independent country', 'One of the main islands of Hawaii', 'A Greek island', 'An Italian island', 'One of the Canary Islands', 'An island of Indonesia']);
+widen('A lake', answersTo('A lake in Europe'));
+mix('A region with its own government inside a bigger country', ['A US state', 'A Canadian province or territory', 'An Australian state or territory', 'A German state', 'A region of Italy', 'A region of Spain',
+  'A Swiss canton', 'A state of India', 'A state of Brazil', 'A state of Mexico', 'An Austrian state', 'A province of Argentina', 'A state of Nigeria', 'A province of South Africa', 'A republic inside Russia',
+  'A state or federal territory of Malaysia', 'One of the United Arab Emirates', 'A French territory outside Europe', 'A British Overseas Territory'], (a) => !/Antarctic|Clipperton|Heard|Akrotiri|South Georgia|Indian Ocean/.test(a.name));
+widen('A region with its own government inside a bigger country', parse('Flanders@BEL; Wallonia@BEL; Brussels@BEL; Aruba@NLD; Curaçao@NLD; Sint Maarten@NLD; Puerto Rico@USA; Cook Islands@NZL; Niue@NZL; Republika Srpska@BIH; Somaliland@SOM; Crimea@UKR; Barbuda@ATG; Kosrae@FSM; Yap@FSM'));
+widen('A mountain that isn’t in the Himalayas', [...answersTo('A mountain in the Alps'), ...parse('Stromboli@ITA; Mauna Loa@USA; Cotopaxi@ECU; Krakatoa|Krakatau@IDN; Pinatubo|Mount Pinatubo@PHL; Merapi|Mount Merapi@IDN; Erebus|Mount Erebus; Tambora|Mount Tambora@IDN; Hekla@ISL; Mount Pelée|Pelée@FRA')]);
+widen('A river at least 1,000 km long', parse(`Kama@RUS; Benue@NGA; São Francisco@BRA; Fraser@CAN; Red River@VNM; Narmada@IND; Sutlej@PAK; Vaal@ZAF; Gambia@GMB; Tennessee@USA; Peace@CAN; Churchill@CAN; Purus@BRA; Xingu@BRA; Marañón@PER;
+  Ucayali@PER; Kura@AZE; Aras|Araks@ARM; Rio Negro@BRA; Pecos@USA; Brazos@USA; Gila@USA; Canadian River|Canadian@USA; Angara@RUS; Aldan@RUS; Vilyuy|Vilyui@RUS; Tobol@RUS; Ishim@RUS; Indigirka@RUS; Songhua|Sungari@CHN;
+  Han|Han River|Hanshui@CHN; Huai|Huai River@CHN; Ili@KAZ; Helmand@AFG; Chindwin@MMR; Kapuas@IDN; Orkhon@MNG; Murrumbidgee@AUS; Athabasca@CAN; Putumayo|Içá@COL; Japurá|Caquetá@BRA; Juruá@BRA; Araguaia@BRA; Mamoré@BOL; Napo@PER;
+  Essequibo@GUY; Pilcomayo@PRY; Lualaba@COD; Kafue@ZMB; Awash@ETH; Jubba|Juba@SOM; Cunene|Kunene@AGO; Ogooué|Ogowe@GAB; Chari@TCD; Daugava|Western Dvina@LVA`));
+widen('A country or empire that no longer exists', parse(`Portuguese Empire@PRT; French Empire|First French Empire|Napoleonic Empire@FRA; Dutch Empire@NLD; Qing Empire|Qing Dynasty|Qing@CHN; Kievan Rus|Kyivan Rus|Kievan Rus’@UKR; Golden Horde@RUS;
+  Papal States@ITA; Swedish Empire@SWE; Al-Andalus|Andalus@ESP; Zulu Kingdom|Zulu Empire@ZAF; Kingdom of Kush|Kush|Nubia@SDN; Kingdom of Aksum|Aksum|Axum|Aksumite Empire@ETH; Ghana Empire|Wagadu@MRT; Safavid Empire|Safavid Iran|Safavids@IRN;
+  Timurid Empire|Timurids@UZB; Maurya Empire|Mauryan Empire@IND; Gupta Empire@IND; Parthian Empire|Parthia@IRN; Sasanian Empire|Sassanid Empire|Sassanian Empire@IRN; Korean Empire|Joseon|Kingdom of Joseon@KOR; Ryukyu Kingdom|Ryukyu@JPN;
+  Kalmar Union@DNK; Crown of Aragon|Aragon@ESP; Crown of Castile|Castile@ESP; Kingdom of Kongo|Kongo Empire@AGO; Kingdom of Dahomey|Dahomey@BEN; Sokoto Caliphate|Sokoto@NGA; Zanzibar Sultanate|Sultanate of Zanzibar@TZA;
+  Kingdom of Hejaz|Hejaz@SAU; Kingdom of Sikkim|Sikkim@IND; Vijayanagara Empire|Vijayanagara@IND; Champa@VNM; Newfoundland|Dominion of Newfoundland@CAN; West Indies Federation@JAM;
+  Federal Republic of Central America|Central American Federation@GTM`));
+answersTo('A country or empire that no longer exists').find((a) => a.name === 'Prussia')!.keys.push('kingdomofprussia');
+widen('A cheese', parse('Beaufort@FRA; Neufchâtel@FRA; Coulommiers@FRA; Maasdam|Maasdammer@NLD; Quark@DEU; Ossau-Iraty@FRA; Fourme d’Ambert@FRA; Bocconcini@ITA'));
+widen('A dish that one country is famous for', parse('Shawarma@LBN; Nachos@MEX; Hot Dog@USA; Carbonara|Spaghetti alla Carbonara|Spaghetti Carbonara@ITA; Crêpe|Crepe|Crêpes|Crepes@FRA; Rendang@IDN'));
+widen('A conqueror or ruler of an empire', parse('Tiberius@ITA; Claudius@ITA; Nicholas II|Tsar Nicholas II@RUS'));
+
+// "US dollar", "pesos", "Japanese yen": the coin with its country in front, or more than one of them.
+const COINS = `Dollar: US American United_States Australian Canadian New_Zealand Singapore Singaporean Hong_Kong Taiwan New_Taiwan Jamaican Fijian Fiji Bahamian Barbados Barbadian Belize Bermudian Brunei Namibian Namibia Guyanese Liberian Surinamese Trinidad_and_Tobago Eastern_Caribbean East_Caribbean Solomon_Islands Cayman_Islands
+Pound: British Egyptian Sudanese South_Sudanese Syrian Lebanese Gibraltar Falkland_Islands English
+Yen: Japanese
+Rupee: Indian Pakistani Sri_Lankan Nepalese Nepali Mauritian Seychellois Seychelles
+Dinar: Kuwaiti Tunisian Algerian Iraqi Jordanian Libyan Bahraini Serbian
+Yuan: Chinese
+Franc: Swiss CFA West_African_CFA Central_African_CFA Congolese Rwandan Burundian Burundi Guinean Djiboutian Djibouti Comorian CFP
+Peso: Mexican Argentine Argentinian Chilean Colombian Cuban Dominican Philippine Uruguayan
+Riyal: Saudi Qatari Omani Iranian Yemeni
+Dirham: Emirati UAE Moroccan
+Rouble: Russian Belarusian
+Lira: Turkish
+Won: South_Korean North_Korean Korean
+Real: Brazilian
+Krona: Swedish Icelandic Norwegian Danish Faroese
+Rand: South_African
+Baht: Thai
+Zloty: Polish
+Dong: Vietnamese
+Forint: Hungarian
+Rupiah: Indonesian
+Ringgit: Malaysian
+Shilling: Kenyan Tanzanian Ugandan Somali
+Naira: Nigerian
+Koruna: Czech
+Leu: Romanian Moldovan
+Shekel: New
+Hryvnia: Ukrainian
+Cedi: Ghanaian
+Sol: Peruvian
+Birr: Ethiopian
+Taka: Bangladeshi
+Lek: Albanian
+Tenge: Kazakh Kazakhstani
+Lari: Georgian
+Kyat: Burmese Myanmar
+Dram: Armenian
+Riel: Cambodian
+Kip: Lao Laotian
+Manat: Azerbaijani Azerbaijan Turkmen Turkmenistan
+Guaraní: Paraguayan
+Quetzal: Guatemalan
+Som: Kyrgyz Kyrgyzstani Uzbek Uzbekistani
+Tögrög: Mongolian
+Colón: Costa_Rican
+Lempira: Honduran
+Córdoba: Nicaraguan
+Balboa: Panamanian
+Gourde: Haitian
+Kwanza: Angolan
+Kwacha: Zambian Malawian
+Pula: Botswana
+Denar: Macedonian
+Metical: Mozambican
+Ariary: Malagasy
+Leone: Sierra_Leonean
+Dalasi: Gambian
+Ouguiya: Mauritanian
+Escudo: Cape_Verdean
+Bolívar: Venezuelan
+Florin: Aruban`;
+const money = answersTo('A kind of money in use today'), adjectives = new Map(COINS.split('\n').map((l) => l.split(': ') as [string, string]));
+for (const a of money) {
+  const base = a.keys.filter((k) => !/francs?$/.test(k) || k === 'franc');
+  a.keys = [...new Set(['', ...(adjectives.get(a.name) ?? '').split(' ')].flatMap((adj) => base.map((k) => normalize(adj) + k)).concat(a.keys).flatMap((k) => (k.endsWith('s') ? [k] : [k, `${k}s`])))];
+}
+
 // ---- Long lists of landmarks, made by scripts/landmarks.mjs. Each has a file of its own, fetched when it is asked. ----
 interface Long { also: Record<string, string>; more: [name: string, note: string, flag: string, keys: string][] }
 const longFiles = import.meta.glob<Long>('./data/landmarks/*.json', { import: 'default' });
@@ -213,7 +320,8 @@ export async function fill(list: Prompt[]): Promise<void> {
     if (p.byHand !== undefined) return; // asked for twice at once
     p.byHand = p.answers.length;
     for (const a of p.answers) if (also[a.id]) a.keys.push(...also[a.id].split('|'));
-    for (const [name, note, flag, keys] of more) p.answers.push({ id: name, name, note, flag, keys: [normalize(name), ...(keys ? keys.split('|') : [])] });
+    const known = new Set(p.answers.flatMap((a) => a.keys));
+    for (const [name, note, flag, keys] of more) if (![normalize(name), ...keys.split('|')].some((k) => known.has(k))) p.answers.push({ id: name, name, note, flag, keys: [normalize(name), ...(keys ? keys.split('|') : [])] });
     everything = undefined;
   }));
 }
@@ -243,7 +351,7 @@ export function isName(text: string): boolean {
  * two answers, or when it is the right name of something else ("Niger" is not a slip for "Nigeria"). */
 export function forgive(answers: Reply[], text: string): Reply | undefined {
   if (isName(text)) return undefined;
-  const tries = [...new Set([normalize(text), plain(text)])];
+  const tries = [...new Set([normalize(text), plain(bare(text))])];
   let best = 3, found: Reply[] = [];
   for (const a of answers) {
     let n = 3;

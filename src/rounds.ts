@@ -90,13 +90,13 @@ export function isCapital(c: Country, text: string): boolean {
 
 /** So many in a row is a perfect round of Bigger or smaller. */
 export const STREAK = 30;
-/** Two countries whose sizes differ enough to be a fair question, closer together as the streak grows. */
-export function sizePair(streak: number, keep?: Country, random: Random = Math.random): [Country, Country] {
+/** Two countries whose sizes differ enough to be a fair question, closer together as the streak grows. `not` was in the last question. */
+export function sizePair(streak: number, keep?: Country, random: Random = Math.random, not?: Country): [Country, Country] {
   const most = Math.max(1.6, 12 / (1 + streak * 0.35));
   for (let i = 0; ; i++) {
     const a = keep ?? pick(countries, random), b = pick(countries, random);
     const ratio = Math.max(a.km2, b.km2) / Math.min(a.km2, b.km2);
-    if (a !== b && ratio >= 1.12 && (ratio <= most || i > 400)) return [a, b];
+    if (a !== b && b !== not && ratio >= 1.12 && (ratio <= most || i > 400)) return [a, b];
   }
 }
 

@@ -3,7 +3,7 @@ export const aliases = {
   ARE: ['UAE', 'Emirates', 'EAU', 'Emirats', 'الإمارات العربية المتحدة', 'الامارات'],
   AFG: ['افغانستان'],
   AGO: ['أنغولا'],
-  ATG: ['Antigua', 'Antigua et Barbuda'],
+  ATG: ['Antigua', 'Barbuda', 'Antigua et Barbuda'],
   BHR: ['Bahrein'],
   BHS: ['The Bahamas', 'جزر البهاما', 'باهاماس', 'الباهاماس'],
   BIH: ['Bosnia', 'Bosnie', 'Bosnia Herzegovina', 'BiH', 'البوسنة'],
@@ -48,7 +48,8 @@ export const aliases = {
   LIE: ['ليشتنشتاين', 'ليختنشتاين'],
   LKA: ['سري لانكا'],
   LCA: ['Sainte Lucie'],
-  LTU: ['لتوانيا'],
+  GRC: ['Hellas', 'Ellada'],
+  LTU: ['Lietuva', 'لتوانيا'],
   LUX: ['Luxemburg', 'لوكسمبورج'],
   MDA: ['مولدوفا', 'مولدافيا'],
   MDV: ['The Maldives', 'Les Maldives', 'جزر المالديف'],
@@ -110,6 +111,8 @@ export const languages = {
   MLI: ['Bambara', 'Fula', 'Songhai', 'Tamasheq', 'Soninke', 'Dogon', 'Bobo', 'Bozo', 'Hassaniya', 'Khassonké', 'Maninka', 'Minyanka', 'Senufo'],
   BFA: ['Mooré', 'Dioula', 'Fula', 'Bissa'],
   NER: ['Hausa'],
+  AUT: ['German'], CHE: ['German', 'French', 'Italian', 'Romansh'], MDA: ['Romanian'], DZA: ['Arabic', 'Berber'],
+  BLZ: ['English', 'Belizean Creole'], // Spanish is widely spoken, but not official
 };
 export const areas = { SRB: 77612, PSE: 26990 }; // without Kosovo, which has its own entry; the whole of Palestine
 /** Through French Guiana; and round the whole of Palestine. */
@@ -126,6 +129,7 @@ export const localCapitals = {
 
 /** Other accepted spellings of capitals, mostly French. */
 export const capitalAliases = {
+  ATG: ["St John's"], KIR: ['Tarawa'], PAN: ['Panama'],
   AFG: ['Kaboul'], ARE: ['Abou Dabi', 'Abou Dhabi'], ARM: ['Erevan'], AUT: ['Vienne'], AZE: ['Bakou'], BEL: ['Bruxelles'],
   BGD: ['Dacca'], BOL: ['La Paz'], CHE: ['Berne'], CHN: ['Pékin', 'Peking'], CIV: ['Abidjan'], CUB: ['La Havane'], CYP: ['Nicosie'],
   CZE: ['Praha'], DNK: ['Copenhague'], DOM: ['Saint-Domingue'], DZA: ['Alger'], EGY: ['Le Caire'], ETH: ['Addis Abeba'],

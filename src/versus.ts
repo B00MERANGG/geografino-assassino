@@ -253,6 +253,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       get other() { return other(); },
       get us() { return mine(); },
       get won() { return match?.won[at] ?? {}; },
+      get missed() { return live() && match!.phase !== 'play' ? match!.missed[1 - mine()] : []; },
       get given() { return match?.given[at] ?? [null, null]; },
       get tried() { return tried; },
       get left() { return Math.max(0, arena().rules.tries - misses()); },
@@ -290,7 +291,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       on,
       foot(task) {
         const m = match!, shown = m.phase !== 'play', { rules } = arena(), out = misses() >= rules.tries, going = m.on[mine()], given = sent || !!m.given[at]?.[mine()];
-        const tries = rules.tries < 10 ? ` ${plural(rules.tries - misses(), 'wrong guess', 'wrong guesses')} left.` : '';
+        const tries = rules.tries === 1 ? ' One try.' : rules.tries < 10 ? ` ${plural(rules.tries - misses(), 'wrong guess', 'wrong guesses')} left.` : '';
         const text = lost ? `The connection to ${other()} is gone. They can still come back.`
           : shown ? (going ? `Waiting for ${other()}.` : at + 1 < list.length ? 'The next one comes by itself.' : 'The result comes by itself.')
             : out ? `${rules.tries === 1 ? 'That was wrong.' : 'No guesses left.'} ${other()} can still go on.` : given ? `Waiting for ${other()}.` : going ? `Waiting for ${other()} to give up too.` : `${task}${tries}`;
@@ -392,7 +393,9 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       return {
         score: going ? `${p[mine()]} : ${p[1 - mine()]}` : '', of: going ? `you : ${other()}` : '', over: false,
         clock: !going || over() ? undefined : left, up: free, noClock: !going || over(),
-        ask: playing ? stage!.ask : undefined, auto: playing && !!stage!.auto,
+        calm: m?.phase !== 'play',
+        // The box stays when there is nothing to answer, or a phone would put its keyboard away before every question.
+        ask: playing ? stage!.ask : stage?.ask && !over() ? 'Wait for the next one' : undefined, auto: playing && !!stage!.auto,
       };
     },
     enter(text) { if (stage && can()) stage.enter?.(text); },

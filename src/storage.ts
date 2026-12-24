@@ -54,7 +54,11 @@ export const store = {
   quiet: () => read<boolean>('quiet') ?? false,
   saveQuiet: (q: boolean) => write('quiet', q),
   trip: () => read<Trip>('trip'),
-  saveTrip: (t: Trip) => write('trip', t),
+  /** Never over a later day, or over a trip that went further: another window may be ahead of this one. */
+  saveTrip(t: Trip) {
+    const old = read<Trip>('trip');
+    if (!old || (old.day === t.day ? old.results.length <= t.results.length : old.day < t.day)) write('trip', t);
+  },
   record: (key: string): number | undefined => read<Record<string, number>>('records')?.[key],
   /** Keep the better of the old record and `value`, and return it. */
   bump(key: string, value: number, lower = false): number {
@@ -73,18 +77,22 @@ export const store = {
     if (!all.includes(id)) write('played', [...all, id]);
     if (!days.includes(day)) write('days', [...days, day]);
   },
-  /** The days on which something was played, oldest first. */
   daily(kind: string, day: string): DailyRound | undefined { const r = read<Record<string, DailyRound>>('daily')?.[kind]; return r?.day === day ? r : undefined; },
-  saveDaily: (kind: string, r: DailyRound) => write('daily', { ...read<Record<string, DailyRound>>('daily'), [kind]: r }),
+  /** Never over a later day, or over the finished round: another window may be ahead of this one. */
+  saveDaily(kind: string, r: DailyRound) {
+    const all = read<Record<string, DailyRound>>('daily'), old = all?.[kind];
+    if (!old || (old.day === r.day ? r.over || !old.over : old.day < r.day)) write('daily', { ...all, [kind]: r });
+  },
+  /** The days on which something was played, oldest first. */
   days: (): string[] => read<string[]>('days') ?? [],
   name: () => read<string>('name') ?? '',
   saveName: (n: string) => write('name', n || undefined),
   log: (key: string): Log | undefined => read<Record<string, Log>>('log')?.[key],
   logs: (): Record<string, Log> => read<Record<string, Log>>('log') ?? {},
   rounds: (kind: string): Round[] => read<Record<string, Round[]>>('rounds')?.[kind] ?? [],
-  /** Keep a finished round. There is only one round of the day a day. */
+  /** Keep a finished round. There is only one round of the day a day; rounds of the two big games, which have `of`, all count. */
   keepRound(kind: string, r: Round) {
-    let all = [...this.rounds(kind).filter((x) => r.p || x.p || x.d !== r.d), r];
+    let all = [...this.rounds(kind).filter((x) => r.p || r.of !== undefined || x.p || x.d !== r.d), r];
     const extra = all.filter((x) => x.p).length - PRACTICE;
     if (extra > 0) { let n = 0; all = all.filter((x) => !x.p || ++n > extra); }
     write('rounds', { ...read<Record<string, Round[]>>('rounds'), [kind]: all });

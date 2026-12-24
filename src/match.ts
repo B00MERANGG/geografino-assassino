@@ -1,5 +1,6 @@
 import { soundsLike } from './alike';
 import { normalize } from './normalize';
+import { isPlace } from './places';
 
 export interface Answer { id: string; keys: string[] }
 
@@ -57,10 +58,10 @@ export class Matcher {
     return { type: 'hit', id, wait };
   }
 
-  /** The only country within one typo of the text, or else the only one that sounds like it. */
+  /** The only country within one typo of the text, or else the only one that sounds like it. Never when the text is the right name of another place. */
   fuzzy(text: string): string | undefined {
     const key = normalize(text);
-    if (key.length < TYPO_MIN_LENGTH) return undefined;
+    if (key.length < TYPO_MIN_LENGTH || (isPlace(key) && !this.owner.has(key))) return undefined;
     const ids = new Set<string>();
     for (const [k, id] of this.entries) {
       if (k.length >= TYPO_MIN_LENGTH && withinOneTypo(key, k)) ids.add(id);

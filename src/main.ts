@@ -39,6 +39,8 @@ const narrow = matchMedia('(max-width: 700px)');
 const settings: Settings = {
   mode: 'type', region: 'World', projection: 'globe', ...store.settings(),
 };
+if (!GAMES.some((g) => g.id === settings.mode)) settings.mode = 'type';
+if (settings.region !== 'World' && !CONTINENTS.includes(settings.region)) settings.region = 'World';
 const themeName = () => settings.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 const map = new WorldMap($<HTMLCanvasElement>('map'), themes[themeName()]);
@@ -64,6 +66,9 @@ function closeButton(onclick: () => void) {
 let toastTimer: ReturnType<typeof setTimeout>;
 function toast(text: string, ms = 1800) {
   if (!text) { clearTimeout(toastTimer); $('toast').classList.remove('on'); return; }
+  // The menu lies over the whole page, messages included.
+  const over = menu.open ? menu : app;
+  if ($('toast').parentElement !== over) over.append($('toast'));
   $('toast').textContent = text;
   $('toast').classList.add('on');
   clearTimeout(toastTimer);
@@ -133,26 +138,40 @@ input.addEventListener('input', () => {
   if (side) sideInput(side); else if (game?.status === 'playing') typer.input(input.value);
 });
 let sideTimer: ReturnType<typeof setTimeout>;
-/** The name that was just accepted, to drop the rest of a longer spelling ("egypt" + "e"). */
-let justTaken = { text: '', until: 0, enter: 0 };
+/** The name that was just accepted, and what came after it: the rest of a longer spelling is hidden ("egypt" + "e"). */
+let justTaken = { text: '', tail: '', until: 0, enter: 0 };
+/** Letters that were hidden and given back, in case they were the rest of the last name after all. */
+let spare = '';
 function sideInput(s: Side) {
   clearTimeout(sideTimer);
   const names = s.names ?? matcher;
-  if (performance.now() < justTaken.until && names.progress(justTaken.text + input.value) !== 'no') { input.value = ''; return; }
+  if (justTaken.text) {
+    const { text, tail, until } = justTaken, all = tail + input.value, now = performance.now();
+    if (input.value && now < until && names.progress(text + all) !== 'no') { justTaken.tail = all; justTaken.until = now + 700; input.value = ''; return; }
+    // It was a new word after all: give the hidden letters back.
+    const full = names.progress(text + tail) === 'full';
+    justTaken.text = '';
+    if (tail && now < until + 1300 && names.progress(all) !== 'no') { input.value = all; spare = full ? tail : ''; }
+  } else if (spare) {
+    const rest = input.value.slice(spare.length);
+    if (!input.value.startsWith(spare)) spare = '';
+    else if (names.progress(input.value) === 'no') { spare = ''; if (names.progress(rest) !== 'no') input.value = rest; }
+  }
   if (!s.view().auto) return;
   const text = input.value;
   const m = names.match(text, () => true);
   if (m.type !== 'hit') return;
   const take = () => {
     if (side !== s || menu.open || input.value !== text || !s.view().auto) return;
-    justTaken = { text, until: performance.now() + 700, enter: performance.now() + 1200 };
+    spare = '';
+    justTaken = { text, tail: '', until: performance.now() + 700, enter: performance.now() + 1200 };
     s.enter(text);
   };
   // "Niger" may still become "Nigeria".
   if (m.wait) sideTimer = setTimeout(take, 1100); else take();
 }
 input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (side) sideEnter(side); else typer.enter(); }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (e.repeat) return; if (side) sideEnter(side); else typer.enter(); }
 });
 function sideEnter(s: Side) {
   clearTimeout(sideTimer);
@@ -266,9 +285,12 @@ function closeCard() {
   map.redraw();
 }
 
+/** The player pressed Pause; then the menu doesn't start the clock again. */
+let byHand = false;
 function setPaused(paused: boolean) {
   if (side || !game || game.status === 'over') return;
-  if (paused) game.pause(); else { store.claim(); game.play(); }
+  byHand = paused;
+  if (paused) game.pause(); else { store.play(game.mode); store.claim(); game.play(); }
   if (paused) { input.blur(); closeCard(); }
   save();
   refresh();
@@ -407,9 +429,9 @@ function refreshSide(s: Side) {
 
 function showTime() {
   if (side) {
-    const { clock: left, up = false } = side.view();
+    const { clock: left, up = false, calm = false } = side.view();
     $('timer').textContent = left !== undefined ? clock(left, !up) : clock(watch.ms());
-    $('timer').classList.toggle('low', !up && left !== undefined && left <= 5000);
+    $('timer').classList.toggle('low', !up && !calm && left !== undefined && left <= 5000);
     return;
   }
   if (!game) return;
@@ -425,19 +447,26 @@ function keepDaily() {
   if (side && daily) store.saveDaily(daily.kind, { day: daily.day, state: side.state?.(), ms: watch.ms(), over: side.view().over, said: daily.said });
 }
 
-let ticks = 0;
+let ticks = 0, ticked = Date.now();
+/** Hidden pages tick once a minute at worst. A longer gap means that the computer or the phone was asleep. */
+const ASLEEP = 90000;
 setInterval(() => {
-  if (side) { showTime(); if (!menu.open) side.tick?.(); if (++ticks % 4 === 0) keepDaily(); return; }
+  const gap = Date.now() - ticked;
+  ticked += gap;
+  if (gap > ASLEEP) { watch.skip(gap); game?.sleep(gap); }
+  // A match goes on without you.
+  if (side) { showTime(); if (!menu.open || facing) side.tick?.(); if (++ticks % 4 === 0) keepDaily(); return; }
   if (game?.status !== 'playing') return;
   showTime();
   if (++ticks % 20 === 0) save();
 }, 250);
-window.addEventListener('pagehide', () => { save(); keepDaily(); remember(); });
+window.addEventListener('pagehide', () => { save(); side?.wrap?.(); keepDaily(); remember(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); remember(); } });
 
 store.onTaken(() => {
   if (game?.status !== 'playing') return;
   game.pause();
+  byHand = true;
   refresh();
   toast('Paused, because you are playing in another window', 5000);
 });
@@ -447,6 +476,7 @@ store.onTaken(() => {
 function load(g: Game) {
   game = g;
   slip = '';
+  byHand = false;
   typer.reset();
   hints.clear();
   closeCard();
@@ -463,7 +493,8 @@ function load(g: Game) {
 
 /** Some games draw country shapes, which take a moment to arrive on a slow connection. */
 let shapesReady = false;
-let waiting: { kind: GameId; open(): void } | undefined;
+/** The game that opens as soon as it can. `asked`: in the menu, so closing the menu calls it off. */
+let waiting: { kind: GameId; asked: boolean; open(): void } | undefined;
 const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind === 'outline';
 
 /** The round of practice that is open: enough to have it back after a reload. */
@@ -476,12 +507,12 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
   waiting = undefined;
   // A room can turn to any game, so it needs the map as well.
   if (!shapesReady && (needsShapes(kind) || friend !== undefined)) {
-    waiting = { kind, open: () => openSide(kind, ofTheDay, friend, back) };
+    waiting = { kind, asked: menu.open, open: () => openSide(kind, ofTheDay, friend, back) };
     if (menu.open) { board.record(kind, 'Loading…'); $('best').textContent = 'Loading…'; } else toast('Loading the map…', 60000);
     return;
   }
   if (kind === 'soundings' && !tripReady()) {
-    const mine = waiting = { kind, open: () => openSide(kind) };
+    const mine = waiting = { kind, asked: menu.open, open: () => openSide(kind) };
     if (menu.open) board.record(kind, 'Loading…');
     void prepareTrip().then(() => {
       if (waiting !== mine) return;
@@ -497,6 +528,7 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
     });
     return;
   }
+  side?.wrap?.();
   keepDaily();
   practising = !ofTheDay && friend === undefined && kind !== 'soundings' ? back ?? { seed: newSeed(), region: settings.region, ms: 0, over: false } : undefined;
   facing = friend !== undefined;
@@ -564,10 +596,10 @@ function ending(squares: string, said: string): HTMLElement[] {
 }
 
 /** So that reloading the page comes back to the same game. */
-interface Open { /** The front page, with this game at the front. */ menu?: GameId; kind?: GameId; daily?: boolean; /** At the door of a room. */ friend?: boolean; practice?: Practice }
+interface Open { /** The front page, with this game at the front. */ menu?: GameId; kind?: GameId; daily?: boolean; /** The day it was. */ day?: string; /** At the door of a room. */ friend?: boolean; practice?: Practice }
 function remember() {
   const open: Open = {
-    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily, friend: side && facing,
+    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily, day: daily?.day ?? today(), friend: side && facing,
     practice: side && practising ? { ...practising, state: side.state?.(), ms: watch.ms(), over: side.view().over } : undefined,
   };
   try { sessionStorage.setItem('geografino.open', JSON.stringify(open)); } catch { /* blocked storage */ }
@@ -580,6 +612,7 @@ function remembered(): Open {
 }
 
 function closeSide() {
+  side?.wrap?.();
   keepDaily();
   side?.close();
   side = daily = practising = undefined;
@@ -628,7 +661,9 @@ const board = new Board($('board'), themes[themeName()], (id) => {
 let inFront: GameId = settings.mode;
 board.onShow = (id) => { inFront = id; };
 board.onDay = () => { refreshMenu(); toast('Midnight: a new day of games'); };
-const closeSetup = () => { if ($('setup').hidden) return false; $('setup').hidden = true; board.focus(); return true; };
+/** The player no longer wants the game that is still loading. */
+function callOff() { if (waiting?.asked) { waiting = undefined; refreshMenu(); } }
+const closeSetup = () => { if ($('setup').hidden) return false; $('setup').hidden = true; callOff(); board.focus(); return true; };
 $('closeSetup').onclick = closeSetup;
 
 /** What the menu and the setup panel say about your best result. */
@@ -682,7 +717,8 @@ function refreshMenu() {
 const underway = () => !!game && game.status !== 'over' && game.elapsed > 0;
 
 /** A new visit starts at the menu, on today's trip, while that is still to be made. A refresh doesn't count as a visit. */
-let greet = newVisit() && !(store.trip()?.day === today() && store.trip()!.results.length >= STOPS);
+const visit = newVisit();
+let greet = visit && !(store.trip()?.day === today() && store.trip()!.results.length >= STOPS);
 function newVisit() {
   try {
     if (sessionStorage.getItem('here')) return false;
@@ -692,6 +728,8 @@ function newVisit() {
 }
 function openMenu(front?: GameId) {
   if (!side && game && game.status === 'playing') { game.pause(); save(); }
+  side?.wrap?.();
+  keepDaily();
   side?.pause?.(true);
   watch.hold(true);
   $('setup').hidden = true;
@@ -706,10 +744,14 @@ function openMenu(front?: GameId) {
 // Closing the menu, also with Escape, goes back to the game that was running.
 menu.addEventListener('close', () => {
   board.run(false);
+  app.append($('toast'));
+  callOff();
   layout();
   refresh();
   if (side) { watch.hold(false); side.pause?.(false); focusInput(); return; }
-  if (game && game.status === 'paused' && game.elapsed > 0) setPaused(false);
+  if (underway()) { if (game!.status === 'paused' && !byHand) setPaused(false); }
+  // There is nothing behind the menu yet. Some browsers let Escape through all the same.
+  else if (!waiting && game?.status === 'paused') openMenu();
 });
 menu.addEventListener('cancel', (e) => { if (closeSetup() || (!side && (!game || (game.status !== 'over' && !underway())))) e.preventDefault(); });
 
@@ -721,6 +763,7 @@ function startChosen(ofTheDay = false) {
   }
   if (side) closeSide();
   waiting = undefined;
+  app.classList.remove('opening');
   const g = Game.fresh(settings.mode, settings.region);
   load(g);
   store.play(g.mode);
@@ -737,7 +780,7 @@ $('start').onclick = () => startChosen();
 $('today').onclick = () => startChosen(true);
 $('friend').onclick = () => { store.saveSettings(settings); openSide(settings.mode, false, ''); refreshMenu(); if (!waiting) menu.close(); };
 $('cancelMenu').onclick = () => menu.close();
-$('resumeSaved').onclick = () => { if (side) closeSide(); menu.close(); };
+$('resumeSaved').onclick = () => { if (side) closeSide(); byHand = false; menu.close(); };
 $('menuButton').onclick = () => openMenu();
 const passport = $<HTMLDialogElement>('passport');
 function showPassport() {
@@ -812,7 +855,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 applyTheme();
 store.keepOldRounds(STOPS);
 const saved = store.game();
-load(saved ? new Game(saved) : Game.fresh(bigMode(), settings.region));
+function lastGame(): Game | undefined {
+  try { return saved && new Game(saved); } catch (e) { console.warn(e); return undefined; } // damaged, so begin again
+}
+load(lastGame() ?? Game.fresh(bigMode(), settings.region));
 showProjection();
 layout();
 map.reset();
@@ -830,11 +876,12 @@ function acceptInvite(): boolean {
   return true;
 }
 window.addEventListener('hashchange', acceptInvite);
-if (acceptInvite()) { /* straight to the room */ } else if (greet) openMenu();
+if (acceptInvite()) { /* straight to the room */ } else if (visit) openMenu();
 else if (kept()) {
   openSide(kept()!.game, false, kept()!.code);
   if (waiting) app.classList.add('opening');
 } else if (reopen.menu) openMenu(reopen.menu);
+else if (reopen.kind && (reopen.daily || reopen.kind === 'soundings') && reopen.day !== today()) openMenu(reopen.kind); // a new day: its round begins when the player says so
 else if (reopen.kind && (!isBig(reopen.kind) || reopen.friend)) {
   openSide(reopen.kind, !!reopen.daily, reopen.friend ? '' : undefined, reopen.practice);
   if (waiting) app.classList.add('opening');
@@ -863,6 +910,9 @@ new ResizeObserver(layout).observe($('bar'));
     if (waiting && waiting.kind !== 'soundings') { toast('', 0); waiting.open(); refreshMenu(); menu.close(); }
   } catch (e) {
     console.error(e);
+    waiting = undefined;
+    app.classList.remove('opening');
+    refreshMenu();
     toast('The map could not be loaded. Check your connection and reload.', 60000);
   }
 })();

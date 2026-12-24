@@ -60,6 +60,8 @@ export interface SideView {
   /** The clock counts up, so there is no hurry to show at its start. */
   up?: boolean;
   noClock?: boolean;
+  /** Nothing hangs on the clock just now, so it stays black near the end. */
+  calm?: boolean;
   over: boolean;
   /** Beside "New game", instead of how the round compares. */
   said?: string;
@@ -76,6 +78,8 @@ export interface Side {
   tick?(): void;
   pause?(on: boolean): void;
   giveUp?(): void;
+  /** The player leaves. When everything is answered and only the result was still to come, this is it. */
+  wrap?(): void;
   close(): void;
   /** Enough to go on later with a round of the day. */
   state?(): unknown;
@@ -202,16 +206,11 @@ function heat(host: SideHost): Side {
 
 export const FITS = { on: '#5f9a5b', near: '#dda945', off: '#b9493a' };
 
-/** From one country to another by memory. Only countries that were named appear; nothing shows what lies between. */
-function crossing(host: SideHost): Side {
-  const { map, plate } = host;
-  const [from, to] = routePair(host.draw.random);
-  const saved = host.saved as { named: [string, 'on' | 'near' | 'off'][]; done?: 'won' | 'lost' } | undefined;
-  const shortest = route(from.id, to.id)!;
-  const need = shortest.length - 2, most = allowance(need);
-  const table = desk(plate);
-  const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = (saved?.named ?? []).map(([id, fit]) => ({ c: byId.get(id)!, fit }));
-  let done = saved?.done;
+export type Fit = keyof typeof FITS;
+export const tripKey = () => el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` });
+
+/** The two ends of a trip, and a sketch of them with what was named so far; once that failed, also the rest of `way`. The matches use it too. */
+export function tripPicture({ map, plate }: Pick<SideHost, 'map' | 'plate'>, from: Country, to: Country, shortest: string[]) {
   // About one unit per pixel, so that names stay readable and shapes don't shrink to dots.
   const W = 350, H = plate.clientWidth < 700 ? 270 : 370;
   // The frame leaves room for the whole trip, so that it doesn't jump about.
@@ -219,9 +218,8 @@ function crossing(host: SideHost): Side {
   /** Both ends up close, each as large as fits, however far apart or small they are. */
   const ends = el('div', { className: 'ends' }, ...[from, to].map((c) => el('figure', {},
     svg('svg', { viewBox: '0 0 300 190', 'aria-hidden': 'true' }, svg('path', { d: silhouette(map, c, 300, 190, 8) })), el('figcaption', { textContent: c.name }))));
-  const has = (id: string) => named.some((n) => n.c.id === id);
 
-  function picture() {
+  function picture(named: readonly { c: Country; fit: Fit }[], done?: 'won' | 'lost', way = shortest) {
     const box = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'trip', role: 'img', 'aria-label': `${from.name}, ${to.name} and the countries you named` });
     const add = (c: Country, fill: string, cls = '') => {
       box.append(svg('path', { d: pathOf(projection, mainland(map, c)), style: `fill:${fill}`, class: cls }));
@@ -229,7 +227,7 @@ function crossing(host: SideHost): Side {
       const [x, y] = projection(c.at)!;
       box.append(svg('circle', { cx: x, cy: y, r: 5, style: `fill:${fill}` }));
     };
-    if (done === 'lost') for (const id of shortest.slice(1, -1)) if (!has(id)) add(byId.get(id)!, 'none', 'missed');
+    if (done === 'lost') for (const id of way.slice(1, -1)) if (!named.some((n) => n.c.id === id)) add(byId.get(id)!, 'none', 'missed');
     named.forEach((n, i) => add(n.c, FITS[n.fit], i === named.length - 1 && !done ? 'new' : ''));
     for (const c of [from, to]) add(c, 'var(--ink)');
     // Names go under the shapes, or above one of them if they would touch.
@@ -249,6 +247,21 @@ function crossing(host: SideHost): Side {
     }
     return box;
   }
+  return { ends, picture };
+}
+
+/** From one country to another by memory. Only countries that were named appear; nothing shows what lies between. */
+function crossing(host: SideHost): Side {
+  const { plate } = host;
+  const [from, to] = routePair(host.draw.random);
+  const saved = host.saved as { named: [string, 'on' | 'near' | 'off'][]; done?: 'won' | 'lost' } | undefined;
+  const shortest = route(from.id, to.id)!;
+  const need = shortest.length - 2, most = allowance(need);
+  const table = desk(plate);
+  const named: { c: Country; fit: 'on' | 'near' | 'off' }[] = (saved?.named ?? []).map(([id, fit]) => ({ c: byId.get(id)!, fit }));
+  let done = saved?.done;
+  const { ends, picture } = tripPicture(host, from, to, shortest);
+  const has = (id: string) => named.some((n) => n.c.id === id);
   function end(how: 'won' | 'lost') {
     done = how;
     // Trips differ in length, so what counts is how many countries it took more than the shortest way.
@@ -256,7 +269,7 @@ function crossing(host: SideHost): Side {
   }
   function draw() {
     const way = done === 'won' ? route(from.id, to.id, has)! : shortest;
-    table.open([el('p', { className: 'step', textContent: 'The trail' }), picture()], [
+    table.open([el('p', { className: 'step', textContent: 'The trail' }), picture(named, done)], [
       el('h2', {}, `${from.name} to ${to.name}`),
       el('p', { textContent: done === 'won' ? (named.length === need ? 'The shortest way there is. Well travelled.' : `You got there with ${named.length}. The shortest way needs ${need}.`)
         : done ? 'You didn’t make it. This was one of the shortest ways:'
@@ -268,7 +281,7 @@ function crossing(host: SideHost): Side {
           li.style.setProperty('--c', FITS[n.fit]);
           return li;
         })),
-      ...(done ? host.ending(named.map((n) => ({ on: '🟩', near: '🟨', off: '🟥' })[n.fit]).join(''), done === 'won' ? `${plural(named.length, 'country', 'countries')} (best possible: ${need})` : 'Didn’t arrive') : [el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` })])], false);
+      ...(done ? host.ending(named.map((n) => ({ on: '🟩', near: '🟨', off: '🟥' })[n.fit]).join(''), done === 'won' ? `${plural(named.length, 'country', 'countries')} (best possible: ${need})` : 'Didn’t arrive') : [tripKey()])], false);
     host.refresh();
   }
   draw();
@@ -431,6 +444,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       host.toast(remark);
       if (++tries >= TRIES) settle(false); else draw();
     },
+    wrap() { if (shown && marks.length >= list.length) next(); },
     close() { clearTimeout(timer); },
     state: () => ({ marks, shown, tried, wrong, tries }),
   };
@@ -438,22 +452,24 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
 
 // ---- Bigger or smaller -------------------------------------------------------------------
 
+export const area = (c: Country) => `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`;
+/** Both countries at one scale: the larger one fills its box. */
+export function toScale(map: WorldMap, pair: readonly Country[], c: Country) {
+  const shapes = pair.map((q) => mainland(map, q)), k = Math.min(...shapes.map((q) => fitTo([q], 220, 150, 6).scale()));
+  const i = pair.indexOf(c), p = fitTo([shapes[i]], 220, 150, 6).scale(k).translate([0, 0]), [[x0, y0], [x1, y1]] = geoPath(p).bounds(shapes[i]);
+  return svg('svg', { viewBox: '0 0 220 150', class: 'cutout', 'aria-hidden': 'true' }, svg('path', { d: pathOf(p.translate([110 - (x0 + x1) / 2, 75 - (y0 + y1) / 2]), shapes[i]), style: `fill:${i ? '#2f6f73' : '#c9685a'}` }));
+}
+
 function bigger(host: SideHost): Side {
   const { map, plate } = host;
   const table = desk(plate, true);
-  const saved = host.saved as { streak: number; chosen?: string } | undefined, { random } = host.draw;
+  const saved = host.saved as { streak: number; chosen?: string; old?: number } | undefined, { random } = host.draw;
+  const old = saved ? saved.old : store.record('size'); // the record goes up during the round
   let streak = 0, over = false, busy = false;
   let pair = sizePair(0, undefined, random);
-  while (streak < Math.min(saved?.streak ?? 0, STREAK - 1)) pair = sizePair(++streak, pair[1], random);
+  while (streak < Math.min(saved?.streak ?? 0, STREAK - 1)) pair = sizePair(++streak, pair[1], random, pair[0]);
   let last: Country | undefined; // the wrong choice that ended it
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const area = (c: Country) => `${c.km2 < 10 ? c.km2 : Math.round(c.km2).toLocaleString('en')} km²`;
-  /** Both countries at one scale: the larger one fills its box. */
-  function toScale(c: Country) {
-    const shapes = pair.map((q) => mainland(map, q)), k = Math.min(...shapes.map((q) => fitTo([q], 220, 150, 6).scale()));
-    const i = pair.indexOf(c), p = fitTo([shapes[i]], 220, 150, 6).scale(k).translate([0, 0]), [[x0, y0], [x1, y1]] = geoPath(p).bounds(shapes[i]);
-    return svg('svg', { viewBox: '0 0 220 150', class: 'cutout', 'aria-hidden': 'true' }, svg('path', { d: pathOf(p.translate([110 - (x0 + x1) / 2, 75 - (y0 + y1) / 2]), shapes[i]), style: `fill:${i ? '#2f6f73' : '#c9685a'}` }));
-  }
   function show() {
     busy = false;
     draw();
@@ -466,7 +482,7 @@ function bigger(host: SideHost): Side {
       el('h2', { textContent: streak === STREAK ? 'A perfect round!' : over || chosen ? `${large.name} is larger` : 'Which one is larger?' }),
       beam(!chosen ? '' : large === pair[0] ? 'left' : 'right'),
       el('div', { className: `pans ${!chosen ? '' : large === pair[0] ? 'left' : 'right'}` }, ...pair.map((c) => {
-        const b = el('button', { type: 'button', disabled: !!chosen, onclick: () => choose(c) }, chosen && ready ? toScale(c) : flagImage(c),
+        const b = el('button', { type: 'button', disabled: !!chosen, onclick: () => choose(c) }, chosen && ready ? toScale(map, pair, c) : flagImage(c),
           el('b', { textContent: c.name }), el('span', { textContent: chosen ? area(c) : ' ' }));
         b.classList.toggle('yes', !!chosen && c === large);
         b.classList.toggle('no', chosen === c && c !== large);
@@ -486,17 +502,17 @@ function bigger(host: SideHost): Side {
       if (streak === STREAK) return end(c);
       store.bump('size', streak);
       draw(c);
-      timer = setTimeout(() => { pair = sizePair(streak, pair[1], random); show(); }, 1500);
+      timer = setTimeout(() => { pair = sizePair(streak, pair[1], random, pair[0]); show(); }, 1500);
     } else end(c);
   }
-  function end(c: Country) { over = true; if (streak < STREAK) last = c; finishRound('size', streak); draw(c); }
+  function end(c: Country) { over = true; if (streak < STREAK) last = c; finishRound('size', streak, { old }); draw(c); }
   if (saved?.streak === STREAK) { streak = STREAK; end(pair[0].km2 > pair[1].km2 ? pair[0] : pair[1]); } else if (saved?.chosen) end(byId.get(saved.chosen)!); else show();
   return {
     kind: 'size',
     view: () => ({ score: String(streak), of: `of ${STREAK} in a row`, over }),
     enter() {},
     close() { clearTimeout(timer); },
-    state: () => ({ streak, chosen: last?.id }),
+    state: () => ({ streak, chosen: last?.id, old }),
   };
 }
 

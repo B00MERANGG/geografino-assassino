@@ -75,6 +75,7 @@ export const GHOSTS: Ghost[] = [
 ];
 
 export const year = (y: number) => (y < 0 ? `${-y} BC` : y < 1000 ? `AD ${y}` : String(y));
+export const span = (q: Ghost) => `${year(q.from)} to ${year(q.to)}`;
 /** One year from its life and three from before or after, in order. */
 export function years(ghost: Ghost, random: Random = Math.random): { options: number[]; right: number } {
   const age = ghost.to - ghost.from;
@@ -93,7 +94,8 @@ export function years(ghost: Ghost, random: Random = Math.random): { options: nu
 
 const ROUNDS = 8, TAPS = 2;
 export const HAUNTED = ROUNDS * 2;
-const MIST = '#8fd3e6';
+/** The colour of the lands it had, and of a country that it never held. */
+export const MIST = '#8fd3e6', WRONG = '#b9493a';
 
 export function ghosts(host: SideHost): Side {
   const { map, plate } = host;
@@ -107,7 +109,6 @@ export function ghosts(host: SideHost): Side {
   let missed: string[] = [];
   let quiz = dates[0];
 
-  const span = (q: Ghost) => `${year(q.from)} to ${year(q.to)}`;
   function start() {
     stage = 'where'; missed = []; taps = 0; place = false; chosen = undefined;
     quiz = dates[at];
@@ -183,7 +184,7 @@ export function ghosts(host: SideHost): Side {
     at = marks.length;
     start();
     if (saved?.stage === 'when') found(saved.place);
-    else if (saved?.taps) { ({ taps, missed } = saved); for (const id of missed) map.paint(id, '#b9493a'); draw(); }
+    else if (saved?.taps) { ({ taps, missed } = saved); for (const id of missed) map.paint(id, WRONG); draw(); }
   }
   return {
     kind: 'ghosts',
@@ -198,9 +199,10 @@ export function ghosts(host: SideHost): Side {
       missed.push(id);
       play('bad');
       host.toast(`Not in ${name}`);
-      map.paint(id, '#b9493a', { animate: true });
+      map.paint(id, WRONG, { animate: true });
       if (++taps >= TAPS) found(false); else draw();
     },
+    wrap() { if (stage === 'told' && at + 1 >= list.length) next(); },
     close() {},
     state: () => ({ marks, stage, place, missed, taps }),
   };

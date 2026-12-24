@@ -56,7 +56,7 @@ export const PATTERNS: Pattern[] = [
   { id: 'GRC', also: ['URY'], colours: 2, spot: [167, 167, 128, 1], draw: (a, b) => bands(b, a, b, a, b, a, b, a, b) + rect(0, 0, 334, 334, b) },
   { id: 'AUT', also: ['ARG', 'SLV', 'NIC', 'HND', 'LVA', 'LBN', 'ESP', 'KHM', 'PYF'], colours: 2, spot: [450, 300, 92, 1], draw: (a, b) => bands(a, b, a) },
   { id: 'PER', also: ['NGA', 'GTM', 'BRB', 'MNG', 'CAN', 'NFK'], colours: 2, spot: [450, 300, 125, 1], draw: (a, b) => field(a) + rect(300, 0, 300, 600, b) },
-  { id: 'POL', also: ['IDN', 'MCO', 'UKR', 'SGP', 'HTI', 'LIE', 'SMR', 'AGO'], colours: 2, spot: [160, 150, 115, 0], draw: (a, b) => bands(a, b) },
+  { id: 'POL', also: ['BFA', 'IDN', 'MCO', 'UKR', 'SGP', 'HTI', 'LIE', 'SMR', 'AGO'], colours: 2, spot: [160, 150, 115, 0], draw: (a, b) => bands(a, b) },
   { id: 'DZA', also: ['MLT', 'VAT', 'PRT'], colours: 2, spot: [225, 300, 165, 0], draw: (a, b) => field(a) + rect(450, 0, 450, 600, b) },
   { id: 'BIH', colours: 2, spot: [670, 185, 112, 1], draw: (a, b) => field(a) + shape('250,0 850,0 850,600', b) },
   { id: 'MKD', colours: 2, spot: [450, 300, 112, 1], draw: (a, b) => field(a) + ['0,0 135,0 450,300', '900,0 765,0 450,300', '0,600 135,600 450,300', '900,600 765,600 450,300', '390,0 510,0 450,300', '390,600 510,600 450,300', '0,240 0,360 450,300', '900,240 900,360 450,300'].map((q) => shape(q, b)).join('') + disc(450, 300, 178, a) + disc(450, 300, 152, b) },
@@ -103,7 +103,7 @@ export const PATTERNS: Pattern[] = [
   { id: 'TTO', hard: true, colours: 3, spot: [725, 145, 118, 0], draw: (a, b, c) => field(a) + line('M75 -60 L825 660', 230, b) + line('M75 -60 L825 660', 160, c) },
 
   { id: 'KWT', colours: 4, spot: [560, 300, 92, 1], draw: (a, b, c, d) => bands(a, b, c) + shape('0,0 225,200 225,400 0,600', d) },
-  { id: 'PSE', also: ['JOR', 'SDN', 'ESH'], colours: 4, spot: [110, 300, 82, 3], draw: (a, b, c, d) => bands(a, b, c) + shape('0,0 330,300 0,600', d) },
+  { id: 'PSE', also: ['JOR', 'SDN', 'ESH', 'GNQ'], colours: 4, spot: [110, 300, 82, 3], draw: (a, b, c, d) => bands(a, b, c) + shape('0,0 330,300 0,600', d) },
   { id: 'MUS', colours: 4, spot: [450, 300, 138, 1, 2], draw: (a, b, c, d) => bands(a, b, c, d) },
   { id: 'GMB', also: ['KEN'], colours: 4, spot: [450, 300, 82, 2], draw: (a, b, c, d) => bands(a, c, d) + rect(0, 184, 900, 24, b) + rect(0, 392, 900, 24, b) },
   { id: 'ZMB', colours: 4, spot: [735, 105, 98, 0], draw: (a, b, c, d) => field(a) + rect(588, 218, 98, 382, b) + rect(686, 218, 98, 382, c) + rect(784, 218, 98, 382, d) },
@@ -140,7 +140,7 @@ export const PALETTES: Palette[] = [
   { ids: ['BHS', 'BRB', 'LCA'], colours: ['#00abc9', '#fae042', '#000'] },
   { ids: ['BTN'], colours: ['#ff5b00', '#fff', '#ffcc33'] },
   { ids: ['COL', 'ROU', 'ECU', 'VEN', 'TCD', 'MDA', 'AND', 'MNG', 'COD', 'LIE', 'ALA', 'GB-ORK'], colours: ['#ce1126', '#fcd116', '#003893'] },
-  { ids: ['CMR', 'SEN', 'MLI', 'GIN', 'BEN', 'COG', 'BFA', 'BOL', 'LTU', 'GRD', 'MRT', 'MMR', 'ETH', 'GHA', 'GUF'], colours: ['#009639', '#ffde00', '#d21034'] },
+  { ids: ['CMR', 'SEN', 'MLI', 'GIN', 'BEN', 'COG', 'BFA', 'BOL', 'LTU', 'GRD', 'MRT', 'MMR', 'ETH', 'GHA', 'GUF', 'GNB', 'STP', 'TGO'], colours: ['#009639', '#ffde00', '#d21034'] },
   { ids: ['ITA', 'MEX', 'HUN', 'BGR', 'IRN', 'BDI', 'MDG', 'OMN', 'LBN', 'DZA', 'MDV', 'TJK', 'BLR', 'SUR', 'ES-PV'], colours: ['#009246', '#fff', '#ce2b37'] },
   { ids: ['EGY', 'YEM', 'TTO'], colours: ['#ce1126', '#fff', '#000'] },
   { ids: ['FRA', 'NLD', 'RUS', 'USA', 'GBR', 'THA', 'CUB', 'CZE', 'CHL', 'NOR', 'ISL', 'LUX', 'PAN', 'PRY', 'SVK', 'SVN', 'SRB', 'HRV', 'LAO', 'KHM', 'CRI', 'DOM', 'HTI', 'LBR', 'PRK', 'KOR', 'WSM', 'TWN', 'AUS', 'NZL', 'NPL', 'BLZ', 'FRO', 'PRI', 'US-TX', 'SXM', 'COK'], colours: ['#c8102e', '#fff', '#012169'] },
@@ -373,6 +373,7 @@ export function blender(host: SideHost): Side {
       if (left <= 0) { left = 0; settle(true); }
     },
     pause(on) { if (!on) last = performance.now(); },
+    wrap() { if (settled && !over && at + 1 >= rounds.length) next(); },
     close() {},
     state: () => ({ level, got, named, tried, wrong, left, settled, over, made: made(), ...(host.draw.practice ? { seed, before } : {}) }),
   };

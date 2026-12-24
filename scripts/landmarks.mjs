@@ -17,6 +17,8 @@ await vite.close();
 const NOUN = { castle: 'Castle', palace: 'Palace', museum: 'Museum', church: 'Church', mosque: 'Mosque', temple: 'Temple', bridge: 'Bridge', tower: 'Tower', ruin: 'Archaeological site', stadium: 'Stadium', monument: 'Landmark', place: 'Place to visit', volcano: 'Volcano', waterfall: 'Waterfall', cave: 'Cave', park: 'National park', beach: 'Beach', lake: 'Lake', mountain: 'Mountain', rock: 'Rock formation', gorge: 'Gorge', glacier: 'Glacier' };
 const THE = new Set(['USA', 'GBR', 'NLD', 'ARE', 'PHL', 'BHS', 'DOM', 'MDV', 'CAF', 'GMB', 'COM', 'SLB', 'MHL', 'COG']);
 const inThe = (id) => (THE.has(id) ? 'the ' : '') + byId.get(id).name;
+/** Never built. */
+const DREAM = new Set(['X-Seed 4000']);
 /** Not something to see today, or not a sight at all. */
 const SHIP = /\b(ship|liner|cruiser|destroyer|submarine(?! \w)|battleship|frigate|shipwreck|steamship)\b/i;
 const GONE = /\b(demolished|destroyed|defunct|ruined stadium|planned|proposed|under construction|cancelled|unbuilt|was an?|lost|closed)\b/i;

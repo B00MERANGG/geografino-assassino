@@ -378,6 +378,7 @@ export function expedition(host: SideHost): Side {
       }
       if (!on && !show) focus();
     },
+    wrap() { if (answered && results.length >= STOPS) { show?.(); ask(); } },
     close() { show?.(); keepClock(); since = 0; cancelAnimationFrame(frame); },
   };
 }

@@ -74,6 +74,8 @@ export class Game {
 
   play() { if (this.status === 'paused') { this.since = Date.now(); this.status = 'playing'; } }
   pause() { if (this.status === 'playing') { this.banked = this.elapsed; this.status = 'paused'; } }
+  /** Take back time that nobody played: the computer was asleep. */
+  sleep(ms: number) { if (this.status === 'playing') this.since = Math.min(Date.now(), this.since + ms); }
   end() {
     this.banked = this.elapsed;
     this.status = 'over';

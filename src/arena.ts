@@ -72,6 +72,8 @@ export interface Ring<Q = any> {
   readonly given: Match['given'][number];
   /** Your wrong answers to this question, also after a reload. */
   readonly tried: readonly string[];
+  /** Your friend's wrong answers, once the answer is shown. */
+  readonly missed: readonly string[];
   /** Wrong answers you have left. */
   readonly left: number;
   /** Milliseconds left for this question, or gone by without a limit. */

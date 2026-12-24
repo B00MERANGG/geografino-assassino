@@ -67,12 +67,13 @@ const SKY: [number, string][] = [[0, 'Clear sky'], [2, 'Some clouds'], [3, 'Over
 export const sky = (code: number) => SKY.find(([most]) => code <= most)?.[1] ?? 'Hard to say';
 
 /** The weather right now, from Open-Meteo. Only the places of the cities are sent. */
-async function weather(cities: City[]): Promise<string[]> {
+export async function weather(cities: City[]): Promise<string[]> {
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${cities.map((q) => q.at[1])}&longitude=${cities.map((q) => q.at[0])}&current=temperature_2m,weather_code,wind_speed_10m`,
     { signal: AbortSignal.timeout(8000), referrerPolicy: 'no-referrer' });
   if (!res.ok) throw new Error(`Weather failed to load (${res.status})`);
-  const list = await res.json() as { current: { temperature_2m: number; weather_code: number; wind_speed_10m: number } }[];
-  return list.map(({ current: q }) => `${sky(q.weather_code)}, ${String(Math.round(q.temperature_2m)).replace('-', '−')} °C${q.wind_speed_10m >= 30 ? ', windy' : ''}`);
+  type Report = { current: { temperature_2m: number; weather_code: number; wind_speed_10m: number } };
+  const got = await res.json() as Report | Report[]; // for a single city there is no list around it
+  return [got].flat().map(({ current: q }) => `${sky(q.weather_code)}, ${String(Math.round(q.temperature_2m)).replace('-', '−')} °C${q.wind_speed_10m >= 30 ? ', windy' : ''}`);
 }
 
 const CASES = 5, MOST = 1000;
@@ -91,6 +92,28 @@ function strip(light: [number, number][], now: number) {
   return box;
 }
 
+/** What can be known about a city from afar: the time, the date, the sun, the weather and, for who asked, the languages. */
+export function clues(q: City, report: string, speak = false): Element[] {
+  const now = new Date(), there = local(now, q.zone);
+  const s = sun(q.at, there.year, there.month, there.day);
+  const facts = el('dl');
+  const add = (k: string, v: string) => facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+  let light: [number, number][] = s === 'up' ? [[0, 1440]] : [];
+  if (typeof s === 'string') add('Sun', s === 'up' ? 'Doesn’t set today' : 'Doesn’t rise today');
+  else {
+    const rise = local(s.rise, q.zone), set = local(s.set, q.zone), long = Math.round((s.set.getTime() - s.rise.getTime()) / 6e4);
+    light = rise.minutes < set.minutes ? [[rise.minutes, set.minutes]] : [[0, set.minutes], [rise.minutes, 1440]];
+    add('Sunrise', rise.text);
+    add('Sunset', set.text);
+    add('Daylight', `${Math.floor(long / 60)} h ${long % 60} min`);
+  }
+  add('Weather', report);
+  if (speak) add('They speak', byId.get(q.country)!.languages.join(', '));
+  add('Your clock', local(now).text);
+  return [el('div', { className: 'clock', textContent: there.text }), el('p', { className: 'date', textContent: there.date }), strip(light, there.minutes), facts];
+}
+export const credit = () => el('p', { className: 'credit', innerHTML: 'Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' });
+
 export function detective(host: SideHost): Side {
   const { map, plate } = host;
   const list = host.draw.deal(CITIES, CASES);
@@ -104,28 +127,9 @@ export function detective(host: SideHost): Side {
 
   weather(list).then((r) => { reports = r; }, () => { silent = true; }).finally(() => { if (!closed && stage !== 'over') draw(); });
 
-  function clues() {
-    const q = list[at], now = new Date(), there = local(now, q.zone);
-    minute = there.text;
-    const s = sun(q.at, there.year, there.month, there.day);
-    const facts = el('dl');
-    const add = (k: string, v: string) => facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
-    let light: [number, number][] = s === 'up' ? [[0, 1440]] : [];
-    if (typeof s === 'string') add('Sun', s === 'up' ? 'Doesn’t set today' : 'Doesn’t rise today');
-    else {
-      const rise = local(s.rise, q.zone), set = local(s.set, q.zone), long = Math.round((s.set.getTime() - s.rise.getTime()) / 6e4);
-      light = rise.minutes < set.minutes ? [[rise.minutes, set.minutes]] : [[0, set.minutes], [rise.minutes, 1440]];
-      add('Sunrise', rise.text);
-      add('Sunset', set.text);
-      add('Daylight', `${Math.floor(long / 60)} h ${long % 60} min`);
-    }
-    add('Weather', reports?.[at] ?? (silent ? 'No report today' : 'Calling…'));
-    if (helped) add('They speak', byId.get(q.country)!.languages.join(', '));
-    add('Your clock', local(now).text);
-    return [el('div', { className: 'clock', textContent: there.text }), el('p', { className: 'date', textContent: there.date }), strip(light, there.minutes), facts];
-  }
   function draw() {
     const q = list[at], r = results[at];
+    minute = local(new Date(), q.zone).text;
     plate.replaceChildren(
       el('p', { className: 'step', textContent: `Case ${at + 1} of ${list.length}` }),
       el('h2', { textContent: stage === 'told' ? `${q.name}, ${byId.get(q.country)!.name}` : 'Where is this, right now?' }),
@@ -133,9 +137,9 @@ export function detective(host: SideHost): Side {
         el('p', { className: 'task', textContent: `${Math.round(r.km).toLocaleString('en')} km off: ${r.got} / ${MOST.toLocaleString('en')} points.` }),
         button(at + 1 < list.length ? 'Next case' : 'See the result', next),
       ] : guess ? [button('This is the place', settle)] : [el('p', { className: 'task', textContent: `Read the clues, then ${tap().toLowerCase()} the map. Up to 1,000 points: the closer, the more.` })]),
-      ...clues(),
+      ...clues(q, reports?.[at] ?? (silent ? 'No report today' : 'Calling…'), helped),
       ...(stage === 'look' && !helped ? [button('Ask what they speak (costs 30%)', () => { helped = true; draw(); }, 'plain')] : []),
-      el('p', { className: 'credit', innerHTML: 'Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' }));
+      credit());
     host.refresh();
   }
   function settle() {
@@ -185,6 +189,7 @@ export function detective(host: SideHost): Side {
       if (first) draw();
     },
     tick() { if (stage !== 'over' && local(new Date(), list[at].zone).text !== minute) draw(); },
+    wrap() { if (stage === 'told' && at + 1 >= list.length) { since = -1000; next(); } },
     close() { closed = true; map.pins = []; },
     state: () => ({ results, guesses, helped, stage }),
   };

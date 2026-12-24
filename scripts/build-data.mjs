@@ -238,7 +238,7 @@ const out = quiz.map((c) => {
     id: c.cca3, name: c.name.common, continent: continentOf(c),
     capital: (capitals[c.cca3] ?? c.capital).join(' / '), at, area, reach, room, keys: keysFor(c),
     capitalKeys: capitalKeys(c, capitals[c.cca3] ?? c.capital), borders: bordersOf(c), km2: areas[c.cca3] ?? c.area, landlocked: c.landlocked,
-    languages: languages[c.cca3] ?? [...Object.values(c.languages), ...(c.cca3 === 'ZAF' ? ['South African Sign Language'] : [])], euro: !!c.currencies.EUR && c.cca3 !== 'ZWE',
+    languages: languages[c.cca3] ?? [...Object.values(c.languages), ...(c.cca3 === 'ZAF' ? ['South African Sign Language'] : [])], euro: (!!c.currencies.EUR && c.cca3 !== 'ZWE') || c.cca3 === 'BGR',
   };
 }).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 

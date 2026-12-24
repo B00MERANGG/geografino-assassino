@@ -1,0 +1,4 @@
+/* Who was first, with a square in their colour. */
+#plate .first { display: flex; align-items: baseline; gap: 9px; color: var(--ink); font-weight: 640; }
+.first i { flex: none; width: 13px; height: 13px; border: 1.5px solid var(--pen); background: var(--who, none); }
+.met .us em { color: var(--pen); font-weight: 740; }

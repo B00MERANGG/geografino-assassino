@@ -39,7 +39,7 @@ export const FACTS: Fact[] = [
   f('Anguilla', 18.22, -63.06, 'The boom in artificial intelligence made the tiny island of Anguilla richer, because it owns the internet ending .ai'),
   f('Bodélé', 17, 18, 'Dust from the Sahara blows across the Atlantic and fertilises the Amazon rainforest.'),
   f('Arica', -18.48, -70.31, 'Arica, in Chile, once went more than 14 years without a drop of rain.'),
-  f('Nepal', 28.2, 84, 'When it’s noon in London, it’s 5:45 in the afternoon in Nepal. Hardly any other place is off by quarter hours.'),
+  f('Nepal', 28.2, 84, 'When it’s noon in London in winter, it’s 5:45 in the afternoon in Nepal. Hardly any other place is off by quarter hours.'),
   f('Wakhan', 37.1, 74.5, 'Step from Afghanistan into China and you must move your watch forward by three and a half hours.'),
   f('Denmark', 56, 9.5, 'Guinness World Records lists Denmark’s flag as the oldest national flag still in use. Legend says it fell from the sky during a battle in 1219.'),
   f('Philippines', 12.9, 122, 'In wartime, the Philippines flies its flag upside down, so that the red is on top.'),
