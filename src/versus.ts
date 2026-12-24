@@ -294,11 +294,25 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
         const tries = rules.tries === 1 ? ' One try.' : rules.tries < 10 ? ` ${plural(rules.tries - misses(), 'wrong guess', 'wrong guesses')} left.` : '';
         const text = lost ? `The connection to ${other()} is gone. They can still come back.`
           : shown ? (going ? `Waiting for ${other()}.` : at + 1 < list.length ? 'The next one comes by itself.' : 'The result comes by itself.')
-            : out ? `${rules.tries === 1 ? 'That was wrong.' : 'No guesses left.'} ${other()} can still go on.` : given ? `Waiting for ${other()}.` : going ? `Waiting for ${other()} to give up too.` : `${task}${tries}`;
+            : out ? `${rules.tries === 1 ? 'That was wrong.' : 'No guesses left.'} ${other()} can still go on.` : given ? `Waiting for ${other()}.` : going ? `You are done with this one. ${other()} can still go on.` : `${m.on[1 - mine()] ? `${other()} gave up. ` : ''}${task}${tries}`;
         if (lost) return [el('p', { className: 'problem', textContent: text }), button('Stop and see the result', stop, 'plain')];
-        return [el('p', { className: 'task', textContent: text }), ...(going || (!shown && (out || given)) ? [] : [button(shown ? 'I’m ready' : 'I give up on this one', on, 'plain')])];
+        return [el('p', { className: 'task', textContent: text }), ...(going || (!shown && (out || given)) ? [] : [shown ? button('I’m ready', on, 'plain') : surrender()])];
       },
     };
+  }
+  /** A match without a time limit may be an hour's work: one stray click must not end it. */
+  let sure = 0;
+  function surrender() {
+    const long = !arena().rules.time(list[match!.at], match!.option), asked = performance.now() < sure;
+    return button(long && asked ? 'Press again to give up' : list.length === 1 ? 'I give up' : 'I give up on this one', () => {
+      const now = performance.now();
+      if (!long || (now < sure && now > sure - 3500)) { sure = 0; return on(); }
+      if (now < sure) return; // the second half of a double click
+      sure = now + 4000;
+      const redraw = () => { drawn = ''; draw(); };
+      redraw();
+      setTimeout(redraw, 4050);
+    }, 'plain');
   }
   function on() { if (match) say({ t: 'on', id: me.id, no: match.no, at: match.at, phase: match.phase, next: offer(match) }); }
   /** Without the other one there is nothing to wait for. */

@@ -94,7 +94,8 @@ describe('a match between two pages', () => {
     await match('outline'); let n = 0; net.drop = (_, x) => x.t === 'guess' && !n++; net.dup = () => true;
     say(B, 'x'); say(B, 'y'); await wait(2500);
     expect(text(B)).toContain('1 wrong guess left');
-    say(B, 'z'); await wait(300); click(A, 'give up'); await wait(600);
+    say(B, 'z'); await wait(300); click(A, 'give up'); await wait(100); click(A, 'give up'); await wait(500); // no limit, so it asks once more, and a double click doesn't count
+    expect(text(A)).toContain('PLAY'); click(A, 'Press again'); await wait(600);
     expect(text(A)).toContain('SHOWN');
   });
   it('counts an answer in the last moment', async () => {
