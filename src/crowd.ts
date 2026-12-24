@@ -48,6 +48,8 @@ export interface Party {
   turn: number; first: number;
   left: number;
   legs: Leg[];
+  /** The questions of this room so far, for whoever keeps the score next. */
+  asked?: number[];
 }
 export type Note =
   | { t: 'hello'; id: string; name: string }
@@ -235,14 +237,18 @@ export class Keeper {
   }
   /** Something else than the last few times, and big enough for everybody. */
   private deal(): number {
-    const p = this.party, need = enough(living(p).length), used = new Set(p.legs.map((l) => l.q)), last = p.legs.slice(-6).map(askOf);
+    const p = this.party, need = enough(living(p).length), used = new Set([...p.asked ?? [], ...p.legs.map((l) => l.q)]), last = p.legs.slice(-6).map(askOf);
     const big = (i: number) => { const list = this.book(asks[i]); return !!list && list.answers.length >= need; };
     const other = (i: number) => !last.some((a, k) => a.from.kind === asks[i].from.kind || (k >= last.length - 2 && a.group === asks[i].group) || (asks[i].place && a.place === asks[i].place));
     // What was asked goes out of the pile, so that the next game in this room has other questions.
-    if (!this.deck.some((i) => big(i) && !used.has(i))) this.deck = shuffle(asks.map((_, i) => i), this.random);
+    if (!this.deck.some((i) => big(i) && !used.has(i))) {
+      this.deck = shuffle(asks.map((_, i) => i), this.random);
+      if (!this.deck.some((i) => big(i) && !used.has(i))) { p.asked = []; used.clear(); for (const l of p.legs) used.add(l.q); } // they have all been
+    }
     const fresh = this.deck.filter((i) => !used.has(i));
     const q = fresh.find((i) => big(i) && other(i)) ?? fresh.find(big) ?? this.deck.find((i) => big(i) && i !== legOf(p)?.q) ?? this.deck[0];
     this.deck = this.deck.filter((i) => i !== q);
+    (p.asked ??= []).push(q);
     return q;
   }
 }

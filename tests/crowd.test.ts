@@ -107,6 +107,18 @@ describe('an expedition with up to ten people', () => {
     expect(seen.length).toBeGreaterThan(25);
     expect(new Set(seen).size).toBe(seen.length);
   });
+  it('asks something else in the next game after a refresh or a change of keeper too', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      let k = room(2, `r${seed}`, 2);
+      const seen: number[] = [];
+      for (let game = 0; game < 3; game++) {
+        k.start();
+        while (k.party.phase !== 'over') { if (k.party.phase === 'play') { seen.push(legOf(k.party).q); k.hear({ t: 'pass', id: k.party.seats[k.party.turn].id, no: k.party.no, at: k.party.legs.length - 1, k: 0 }); k = new Keeper({ id: k.party.host, name: '' }, k.party, seeded(`${seed}.${seen.length}`)); } else wait(k, SHOWN); }
+        k.again();
+      }
+      expect(new Set(seen).size).toBe(seen.length);
+    }
+  });
   it('goes on without somebody who leaves, and ends when only one stays', () => {
     const k = room(3);
     k.start();
