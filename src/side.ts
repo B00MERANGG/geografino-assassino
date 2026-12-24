@@ -1,5 +1,5 @@
 // The smaller games: what their panel or page shows and what an answer does.
-import { TRIES } from './game';
+import { TRIES, type Mode } from './game';
 import type { Hit, WorldMap } from './map';
 import { Matcher } from './match';
 import { geoPath } from 'd3-geo';
@@ -18,6 +18,7 @@ import { NO_CAPITAL,
 } from './rounds';
 import { play, warm } from './sound';
 import { store } from './storage';
+import { versus } from './versus';
 import { finishRound } from './watch';
 import { byId, countries, type Continent, type Country, type LonLat } from './world';
 
@@ -40,6 +41,8 @@ export interface SideHost {
   /** A match against a friend: the code of their room, or '' to open one. */
   friend?: string;
   versus(): void;
+  /** In a match: which game is on, and whether the map or the notebook is in view. */
+  scene(kind: RoundKind | Mode, onMap: boolean): void;
   /** What `state()` said when this round of the day was left. */
   saved?: unknown;
   /** For the end screen of a round of the day: the result to copy. Nothing after a practice round. */
@@ -54,13 +57,16 @@ export interface SideView {
   /** The answer is a country: take it as soon as the name is complete, as in the big game. */
   auto?: boolean;
   clock?: number;
+  /** The clock counts up, so there is no hurry to show at its start. */
+  up?: boolean;
+  noClock?: boolean;
   over: boolean;
   /** Beside "New game", instead of how the round compares. */
   said?: string;
   canGiveUp?: boolean;
 }
 export interface Side {
-  readonly kind: RoundKind;
+  readonly kind: RoundKind | Mode;
   /** The names it knows, when these are more than the countries. */
   names?: Matcher;
   view(): SideView;
@@ -76,17 +82,18 @@ export interface Side {
 }
 
 /** Games that need the map. The others get the whole page to themselves. */
-export const onMap = (kind: RoundKind) => kind === 'heat' || kind === 'explore' || kind === 'ghosts' || kind === 'clock';
+export const onMap = (kind: RoundKind | Mode) => kind === 'type' || kind === 'find' || kind === 'heat' || kind === 'explore' || kind === 'ghosts' || kind === 'clock';
 
 export const flagUrl = (c: { id: string }) => `${import.meta.env.BASE_URL}flags/${c.id}.svg`;
-const flagImage = (c: { id: string }, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
+export const flagImage = (c: { id: string }, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
 export const button = (text: string, onclick: () => void, className = 'solid') => el('button', { type: 'button', textContent: text, onclick, className });
-const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
+export const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
 /** What to do with the map, in the word that suits the screen. */
 export const tap = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function startSide(kind: RoundKind, host: SideHost): Side {
+export function startSide(kind: RoundKind | Mode, host: SideHost): Side {
+  if (host.friend !== undefined) return versus(kind, host, host.friend || undefined);
   if (onMap(kind)) {
     host.map.clearMarks();
     host.map.selected = undefined;
@@ -102,6 +109,7 @@ export function startSide(kind: RoundKind, host: SideHost): Side {
     case 'blend': return blender(host);
     case 'ghosts': return ghosts(host);
     case 'clock': return detective(host);
+    case 'type': case 'find': throw new Error('Only against a friend');
     default: return quiz(kind, host);
   }
 }
@@ -117,7 +125,7 @@ export function readCountry(text: string, host: SideHost): Country | undefined {
 
 // ---- Hot and cold ------------------------------------------------------------------
 
-function pointsOf(map: WorldMap, c: Country): ArrayLike<number> {
+export function pointsOf(map: WorldMap, c: Country): ArrayLike<number> {
   const rings = map.polysOf(c.id).flatMap((p) => p.rings[0] ? [p.rings[0]] : []);
   const count = rings.reduce((n, r) => n + r.length / 3, 0);
   const every = Math.max(1, Math.ceil(count / 700));
@@ -192,7 +200,7 @@ function heat(host: SideHost): Side {
 
 // ---- Neighbours ----------------------------------------------------------------------
 
-const FITS = { on: '#5f9a5b', near: '#dda945', off: '#b9493a' };
+export const FITS = { on: '#5f9a5b', near: '#dda945', off: '#b9493a' };
 
 /** From one country to another by memory. Only countries that were named appear; nothing shows what lies between. */
 function crossing(host: SideHost): Side {
@@ -289,7 +297,7 @@ function crossing(host: SideHost): Side {
 
 const ROUNDS = 10;
 /** How many of the ten flags are of a territory, an island or a region. */
-const LANDS = 3;
+export const LANDS = 3;
 /** Every flag there is to guess in a region. */
 export const flagged = (region: Continent | 'World') => [countries, lands].map((l) => l.filter((c) => region === 'World' || c.continent === region));
 export const allFlags = new Matcher([...countries, ...lands]);
@@ -304,12 +312,12 @@ export function readFlag(text: string, host: SideHost): Country | Land | undefin
 }
 
 /** A country cut out of coloured paper. */
-function cutout(map: WorldMap, c: Country, colour: string) {
+export function cutout(map: WorldMap, c: Country, colour: string) {
   const d = silhouette(map, c, 300, 220, 12);
   return svg('svg', { viewBox: '0 0 306 226', class: 'cutout', role: 'img', 'aria-label': 'Outline of a country' },
     svg('path', { d, class: 'under', transform: 'translate(5 6)' }), svg('path', { d, style: `fill:${colour}` }));
 }
-const PAPERS = ['#c9685a', '#2f6f73', '#c89b4a', '#5d7d4a', '#8a5a86'];
+export const PAPERS = ['#c9685a', '#2f6f73', '#c89b4a', '#5d7d4a', '#8a5a86'];
 
 function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const { map, plate, region } = host;

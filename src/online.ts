@@ -7,13 +7,13 @@ export interface Line { send(message: unknown): void; readonly up: boolean; clos
 
 export async function connect(room: string, hear: (message: unknown) => void, changed: () => void): Promise<Line> {
   if (!HOST) { // while developing: two tabs of the same browser
-    const c = new BroadcastChannel(`duel-${room}`);
+    const c = new BroadcastChannel(`duel2-${room}`);
     c.onmessage = (e) => hear(e.data);
     return { send: (m) => c.postMessage(m), up: true, close: () => c.close() };
   }
   const { RealtimeClient } = await import('@supabase/realtime-js');
   const client = new RealtimeClient(`${HOST.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: KEY } });
-  const channel = client.channel(`duel-${room}`, { config: { broadcast: { self: false } } });
+  const channel = client.channel(`duel2-${room}`, { config: { broadcast: { self: false } } });
   let up = false;
   channel.on('broadcast', { event: 'm' }, ({ payload }) => hear(payload)).subscribe((status) => { up = status === 'SUBSCRIBED'; changed(); });
   return {

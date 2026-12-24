@@ -8,7 +8,6 @@ import { finishRound, watch } from './watch';
 import { practice } from './daily';
 import { desk } from './desk';
 import { canMeet } from './online';
-import { kept, versus } from './versus';
 import { byId } from './world';
 
 export type Level = 'normal' | 'hard';
@@ -244,7 +243,6 @@ export const sewn = (flag: HTMLElement) => el('div', { className: 'cloth' }, fla
 export const blendRecord = (level: Level) => `blend-${level}`;
 
 export function blender(host: SideHost): Side {
-  if (canMeet && host.draw === practice && (host.friend !== undefined || kept())) return versus(host, host.friend || undefined);
   const { plate } = host;
   let level: Level | undefined;
   let rounds: Mash[] = [];
