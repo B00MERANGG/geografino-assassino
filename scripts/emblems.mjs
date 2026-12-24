@@ -44,7 +44,6 @@ const EMBLEMS = {
   GIB: { drop: 0, cut: ['#fff', '#000'], box: [156, 12, 200, 156] },
   VIR: { drop: 0, cut: ['#fff', '#000'], box: [170, 60, 410, 380] },
   ATF: { drop: 0, cut: ['#002395', '#ed2939'], box: [330, 200, 240, 180] },
-  BES: { drop: 0, cut: ['#fff', '#f9d90f', '#012a87'], box: [60, 90, 230, 230] },
 };
 const BOXES = JSON.parse(readFileSync(new URL('./emblem-boxes.json', import.meta.url), 'utf8'));
 

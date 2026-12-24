@@ -204,7 +204,7 @@ function heat(host: SideHost): Side {
 
 // ---- Neighbours ----------------------------------------------------------------------
 
-export const FITS = { on: '#5f9a5b', near: '#dda945', off: '#b9493a' };
+export const FITS = { on: '#5f9a5b', near: '#dda945', off: '#ad3f31' };
 
 export type Fit = keyof typeof FITS;
 export const tripKey = () => el('p', { className: 'key', innerHTML: `<i style="--c:${FITS.on}"></i>on the way <i style="--c:${FITS.near}"></i>a detour <i style="--c:${FITS.off}"></i>far off` });

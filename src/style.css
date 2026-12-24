@@ -394,11 +394,11 @@ dialog::backdrop { background: transparent; }
 .play { margin-top: 10px; height: 52px; padding: 0 34px; background: var(--c); color: #10131a; font-size: 19px; font-weight: 700; }
 .play:focus-visible, .stops button:focus-visible, .arrow:focus-visible, #cancelMenu:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #board nav { position: absolute; left: clamp(8px, 2.6vw, 40px); bottom: 22px; display: flex; align-items: center; }
-.stops { display: flex; }
-.stops button { position: relative; width: 24px; height: 44px; padding: 0; }
-.stops button::before { content: ''; position: absolute; left: 8px; top: 18px; width: 8px; height: 8px; rotate: 45deg; background: var(--c); opacity: .55; transition: scale .2s, opacity .2s; }
+.stops { display: flex; min-width: 0; }
+.stops button { position: relative; width: 24px; min-width: 0; height: 44px; padding: 0; }
+.stops button::before { content: ''; position: absolute; left: calc(50% - 4px); top: 18px; width: 8px; height: 8px; rotate: 45deg; background: var(--c); opacity: .55; transition: scale .2s, opacity .2s; }
 .stops [aria-current]::before { scale: 1.75; opacity: 1; }
-.arrow { width: 44px; height: 44px; padding: 0; color: var(--pale); } .arrow svg { display: block; margin: auto; }
+.arrow { flex: none; width: 44px; height: 44px; padding: 0; color: var(--pale); } .arrow svg { display: block; margin: auto; }
 #cancelMenu { position: absolute; left: clamp(20px, 3.4vw, 52px); top: 22px; height: 44px; padding: 0 18px; color: var(--pale); border: 1px solid #ffffff59; background: #0e151d8c; }
 @media (hover: hover) {
   .lamp:hover i { scale: 1.5; } .lamp:hover span { opacity: 1 !important; } .play:hover { background: #fff; } .stops button:hover::before { scale: 1.5; opacity: 1; } #cancelMenu:hover, .arrow:hover { background: #ffffff24; }
@@ -757,6 +757,16 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .elsewhere { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
 /* Reloading in the middle of a game: nothing of another one while the map is on its way. */
 #app.opening :is(#score, #middle, #timer, #pause, #giveUp, #progress > *) { visibility: hidden; }
+/* The score of a big round lies over the right edge, or the foot of a phone. */
+#app:has(#results:not([hidden])) #controls { right: 360px; border-right: 1.5px solid var(--ink); }
+#plate[data-kind=explore] .flag { width: auto; height: auto; max-height: 150px; }
+@media (max-width: 700px) {
+  #app:has(#results:not([hidden])) #controls { right: 0; bottom: auto; top: 0; margin-top: var(--bar); border: 1.5px solid var(--ink); border-width: 0 0 1.5px 1.5px; grid-auto-flow: column; }
+  #app:has(#results:not([hidden])) #controls button + button { border-top: 0; border-left: 1px solid var(--line); }
+  #plate[data-kind=explore] .flag { max-height: 104px; }
+  .leaf .seal { padding: 5px 12px; } .leaf .seal:is(.s1, .s3) { padding: 9px 18px; } .leaf .seal b { font-size: calc(19px * var(--size)); }
+}
+@media (max-width: 400px) { #progress:not(.single) .long { display: none; } #progress:not(.single) .short { display: inline; } }
 /* A phone on its side: the corners hold what the panel has no room for. */
 @media (max-height: 560px) and (orientation: landscape) {
   #board > .notes { right: 16px; bottom: 14px; width: auto; text-align: right; } .notes .names, #board .tally { display: none; } #board > .notes .dailies { margin: 0; }

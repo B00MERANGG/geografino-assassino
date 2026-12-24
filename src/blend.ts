@@ -166,7 +166,7 @@ export const EMBLEMS: { id: string; also?: string[]; hard?: true }[] = [
     'MDA', 'MNE', 'OMN', 'PHL', 'HRV', 'SVK', 'LIE', 'KIR', 'TJK', 'VUT', 'BRN', 'UNK', 'ATG', 'CHN', 'SGP', 'CPV', 'VEN', 'RWA', 'NPL', 'ETH', 'MKD', 'KOR', 'GEO'].map((id) => ({ id })),
   { id: 'ARG', also: ['URY'] }, { id: 'NAM', also: ['TWN'] }, { id: 'AUS', also: ['NZL'] },
   { id: 'TUR', also: ['TUN', 'DZA', 'PAK', 'AZE', 'LBY', 'MRT', 'CY-N', 'ESH'] },
-  ...['SWZ', 'DMA', 'ZMB', 'AGO', 'MOZ', 'LSO', 'HKG', 'MAC', 'NCL', 'PYF', 'IMN', 'TKL', 'CXR', 'NFK', 'ASM', 'MNP', 'GIB', 'VIR', 'ATF', 'BES'].map((id) => ({ id, hard: true as const })),
+  ...['SWZ', 'DMA', 'ZMB', 'AGO', 'MOZ', 'LSO', 'HKG', 'MAC', 'NCL', 'PYF', 'IMN', 'TKL', 'CXR', 'NFK', 'ASM', 'MNP', 'GIB', 'VIR', 'ATF'].map((id) => ({ id, hard: true as const })),
 ];
 
 // ---- The mash-ups ------------------------------------------------------------------
