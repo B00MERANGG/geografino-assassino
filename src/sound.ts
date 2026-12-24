@@ -5,7 +5,7 @@ import { store } from './storage';
 export const HIT = 1.7;
 
 let ctx: AudioContext | undefined, dry: GainNode, wet: GainNode, out: GainNode, hall: ConvolverNode;
-let quiet = store.quiet();
+let quiet = store.quiet(), held = false;
 
 function hiss(c: BaseAudioContext, seconds: number, shape: (t: number) => number, channels = 1) {
   const b = c.createBuffer(channels, Math.ceil(c.sampleRate * seconds), c.sampleRate);
@@ -17,7 +17,7 @@ function hiss(c: BaseAudioContext, seconds: number, shape: (t: number) => number
 }
 /** Browsers only allow sound after a click or a key, so everything is set up at the first answer. */
 function ready(): AudioContext | undefined {
-  if (quiet || typeof AudioContext === 'undefined') return;
+  if (quiet || held || typeof AudioContext === 'undefined') return;
   if (!ctx) {
     ctx = new AudioContext();
     out = ctx.createGain();
@@ -152,6 +152,12 @@ export function hush() {
   wet = ctx.createGain();
   dry.connect(out);
   wet.connect(hall);
+}
+
+/** Behind the menu a game makes no sound, not even a match that goes on without you. */
+export function hold(on: boolean) {
+  if (on && !held) hush();
+  held = on;
 }
 
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>';

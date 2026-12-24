@@ -223,6 +223,8 @@ button .fill { fill: currentColor; stroke: none; }
 .paper { position: absolute; left: -1100px; top: -100vh; height: 200vh; background: linear-gradient(90deg, #e9ddb4 0 24%, #dfdcae 34%, #d9d5b0 45%, #ddd0a8 56%, #ecd49a 66%, #d6d9a6 78%, #d8d6cf 88%, #e3cfae);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 9%, calc(100% - 20px) 17%, calc(100% - 4px) 26%, calc(100% - 24px) 33%, calc(100% - 6px) 41%, calc(100% - 17px) 50%, 100% 58%, calc(100% - 22px) 66%, calc(100% - 3px) 75%, calc(100% - 18px) 84%, calc(100% - 5px) 92%, calc(100% - 15px) 100%, 0 100%); }
 .paper::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #7a5a2c24 0 1px, transparent 1px 3px, #fff5 3px 4px, transparent 4px 300px), repeating-linear-gradient(0deg, transparent 0 calc(50vh - 1px), #7a5a2c1f calc(50vh - 1px) 50vh); }
+.paper.more.ice { background: linear-gradient(90deg, #dfe3d2, #dbe6e6 30%, #e3ebea 65%, #d5dfe2); } .paper.more.moon { background: linear-gradient(90deg, #d3d8da, #cfcbd2 30%, #d8d3cd 70%, #cdc8bd); } .paper.more.fields { background: linear-gradient(90deg, #d6d3b4, #dcdfae 30%, #d2dba6 60%, #ead9a4); }
+.land .tape { fill: #f4e7b4cc; stroke: #7a5a2c55; stroke-width: 1; } .land .ice text { stroke: #e0e8e6; } .land .moon text { stroke: #d3cfce; } .land .fields text { stroke: #dbdcae; }
 .land { position: absolute; left: 0; top: 0; overflow: visible; }
 .land path, .land circle, .land rect { stroke: #3a2a1c; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .land .a { fill: #9fb27a; } .land .b { fill: #c9785a; } .land .c { fill: #f0dcae; } .land .d { fill: #b3a68c; } .land .s { fill: #e6bd74; } .land .w { fill: #fffaf0; } .land .k { fill: #3a2a1c; } .land .l { fill: none; }

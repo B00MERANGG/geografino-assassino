@@ -259,20 +259,19 @@ export class Keeper {
 }
 
 /** From the back to the front of the row, in km on the map. */
-export const GAP = 183, LAP = 6700;
+export const GAP = 183;
 /** Where every car is. With each answer its driver passes all the others; who is out stays where they were. */
-export function row(p: Party): { lap: number; at: (number | undefined)[]; front: number } {
-  let on = p.seats.map((_, k) => (p.first + k) % p.seats.length).filter((i) => !p.seats[i].watching), front = 0, lap = 0;
-  const at: (number | undefined)[] = p.seats.map(() => undefined), line = () => { on.forEach((i, k) => { at[i] = -(on.length - 1 - k) * GAP; }); front = 0; };
-  line();
+export function row(p: Party): { at: (number | undefined)[]; front: number } {
+  let on = p.seats.map((_, k) => (p.first + k) % p.seats.length).filter((i) => !p.seats[i].watching), front = 0;
+  const at: (number | undefined)[] = p.seats.map(() => undefined);
+  on.forEach((i, k) => { at[i] = -(on.length - 1 - k) * GAP; });
   for (const l of p.legs) {
     const list = promptOf(askOf(l));
     for (const s of l.said) {
-      if (front > LAP) { at.fill(undefined); lap++; line(); } // the end of the paper: once more from home
       front += GAP + (list ? reward(list, s.id) / 10 : 0);
       at[s.by] = front;
     }
     if (l.out) on = on.filter((i) => !l.out!.includes(i));
   }
-  return { lap, at, front };
+  return { at, front };
 }

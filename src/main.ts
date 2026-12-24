@@ -17,7 +17,7 @@ import { Board, GAMES, type GameId } from './menu';
 import { flagged, onMap, startSide, type Side } from './side';
 import { fillPassport } from './passport';
 import { fillStats } from './stats';
-import { play, soundSwitch } from './sound';
+import { hold, hush, play, soundSwitch } from './sound';
 import { store, type Settings } from './storage';
 import { themes } from './themes';
 import { countVisit } from './visits';
@@ -613,6 +613,7 @@ function remembered(): Open {
 }
 
 function closeSide() {
+  hush();
   side?.wrap?.();
   keepDaily();
   side?.close();
@@ -730,6 +731,7 @@ function newVisit() {
   } catch { return false; }
 }
 function openMenu(front?: GameId) {
+  hold(true);
   if (!side && game && game.status === 'playing') { game.pause(); save(); }
   side?.wrap?.();
   keepDaily();
@@ -746,6 +748,7 @@ function openMenu(front?: GameId) {
 }
 // Closing the menu, also with Escape, goes back to the game that was running.
 menu.addEventListener('close', () => {
+  hold(false);
   board.run(false);
   app.append($('toast'));
   callOff();

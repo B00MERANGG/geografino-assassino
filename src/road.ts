@@ -7,6 +7,7 @@ import { svg } from './shapes';
 const PX = 0.6; // screen pixels per km
 const END = STOPS * FAR;
 const SIGHT = 250; // how far ahead of the car the map gets drawn, in px
+const SHEET = END * PX, BEHIND = 2600, AHEAD = 2200; // with friends the road never ends: sheets are taped on ahead and dropped behind
 
 /** Where the road is, in px from the middle line of the map. */
 const road = (x: number) => 40 * Math.sin(x / 190) + 22 * Math.sin(x / 83 + 1);
@@ -32,12 +33,32 @@ const ART: Record<string, string> = {
   volcano: '<path class="d" d="M-36 0L-9-36H9L36 0Z"/><path class="b" d="M-9-36H9L5-24 1-30-4-20Z"/><path class="w" d="M-3-39Q-16-46-5-53-4-64 8-57 20-54 12-46 8-38-3-39Z"/>',
   peak: '<path class="w" d="M-30 0L-4-58 8-30 15-40 32 0Z"/><path class="l" d="M-4-58L-2-36-9-22-3-8M15-40L14-22 19-10"/>',
   dragon: '<path class="b" d="M-46 0Q-44-22-30-22T-14 0ZM-10 0Q-8-26 7-26T24 0ZM28 0Q26-34 44-44 52-50 60-42L72-38 60-32Q46-30 46 0Z"/><path class="l" d="M-60 0Q-56-10-52-8M72-38L84-42M72-38L84-34"/><circle class="k" cx="55" cy="-40" r="1.8"/>',
+  igloo: '<path class="w" d="M-28 0Q-28-30 0-30T28 0Z"/><path class="k" d="M-9 0V-9Q0-18 9-9V0Z"/><path class="l" d="M-26-12H-12M12-12H26M-18-22H18M-6-30V-22M8-22V-15"/>',
+  iceberg: '<path class="w" d="M-34 0L-24-26-12-20 0-46 14-24 22-30 36 0Z"/><path class="l" d="M0-46L-4-26 4-12M-24-26L-20-10M22-30L20-12"/>',
+  penguin: '<path class="k" d="M-9 0Q-14-26 0-32 14-26 9 0Z"/><path class="w" d="M-5-1Q-9-18 0-22 9-18 5-1Z"/><path class="s" d="M0-24L9-22 0-20Z"/><circle class="w" cx="2" cy="-27" r="1.4"/>',
+  crater: '<path class="d" d="M-34-4Q-34-13 0-13T34-4Q34 4 0 4T-34-4Z"/><path class="l" d="M-24-4Q-22-9 0-9T24-4"/>',
+  rocket: '<path class="b" d="M-9-12L-18 0H-8ZM9-12L18 0H8Z"/><path class="w" d="M-10-4Q-14-34 0-54 14-34 10-4Z"/><circle class="glass" cx="0" cy="-30" r="5"/><path class="l" d="M-10-12H10"/>',
+  visitor: '<path class="a" d="M-10 0Q-14-20 0-20T10 0Z"/><path class="l" d="M-5-19L-9-32M5-19L9-32"/><circle class="w" cx="-9" cy="-34" r="4"/><circle class="w" cx="9" cy="-34" r="4"/><circle class="w" cx="0" cy="-11" r="5"/><circle class="k" cx="1" cy="-11" r="2"/>',
+  boulder: '<path class="d" d="M-20 0L-16-16-2-22 14-14 20 0Z"/><path class="l" d="M-2-22L2-10 12-6"/>',
+  windmill: '<path class="w" d="M-10 0L-6-36H6L10 0Z"/><path class="b" d="M-8-36L0-46 8-36Z"/><path class="l" d="M0-36L20-54M0-36L-20-18M0-36L18-18M0-36L-18-54M14-58L24-48M-14-14L-24-24M24-22L14-12M-24-50L-14-60"/>',
+  tent: '<path class="b" d="M-26 0L0-32 26 0Z"/><path class="k" d="M-8 0L0-20 8 0Z"/><path class="l" d="M0-32V-40"/>',
+  balloon: '<path class="b" d="M0-84C26-84 26-54 6-40H-6C-26-54-26-84 0-84Z"/><path class="s" d="M0-84C10-84 10-54 3-40H-3C-10-54-10-84 0-84Z"/><path class="l" d="M-6-40L-5-28M6-40L5-28"/><path class="c" d="M-6-28H6V-18H-6Z"/>',
   bones: '<path class="w" d="M-18-4Q-24-10-17-11-16-17-11-11L9-7Q14-12 16-5 22-2 15 1 12 6 8 0L-12-5Q-16 0-18-4Z"/>',
 };
 /** What grows where: up to so many km, these drawings. */
 const LAND: [number, string[]][] = [
   [750, ['house', 'house', 'tree', 'tree']], [1500, ['sheep', 'sheep', 'tree', 'hill']], [2500, ['hill', 'pine', 'pine', 'tree']], [3500, ['mountain', 'pine', 'hill']],
   [4450, ['dune', 'dune', 'cactus', 'bones']], [5500, ['palm', 'palm', 'volcano', 'hill']], [6200, ['peak', 'peak', 'mountain', 'bones']], [1e9, ['dragon', 'peak', 'volcano', 'bones']],
+];
+
+/** What comes after the edge of the paper: another sheet, and another. They take turns. */
+const MORE: { paper: string; places: [number, string][]; land: [number, string[]][] }[] = [
+  { paper: 'ice', land: [[1400, ['pine', 'peak', 'iceberg']], [4200, ['iceberg', 'igloo', 'penguin', 'peak']], [1e9, ['iceberg', 'penguin', 'penguin', 'bones']]],
+    places: [[330, 'Somebody taped on more map'], [1000, 'Colder than it looks'], [1700, 'Snow'], [2200, 'More snow'], [2800, 'Penguins, clearly lost'], [3500, 'Do not lick the signpost'], [4200, 'Ice cream sold out'], [4900, 'Your toes were here'], [5600, 'The heater gave up'], [6400, 'Next sheet, please']] },
+  { paper: 'moon', land: [[1500, ['boulder', 'crater', 'peak']], [4600, ['crater', 'crater', 'rocket', 'boulder']], [1e9, ['crater', 'visitor', 'visitor', 'rocket']]],
+    places: [[330, 'This is not on any map'], [1000, 'Is that the Moon?'], [1700, 'Yes, that is the Moon'], [2400, 'No parking'], [3000, 'Very quiet here'], [3700, 'Free parking after all'], [4400, 'Do not wave back'], [5200, 'They only want to talk'], [5900, 'Return your rental car here'], [6500, 'Down again']] },
+  { paper: 'fields', land: [[1500, ['windmill', 'tree', 'hill']], [3200, ['balloon', 'tent', 'tree', 'sheep']], [5000, ['house', 'windmill', 'sheep', 'tree']], [1e9, ['palm', 'dune', 'cactus', 'tent']]],
+    places: [[330, 'Grass, at last'], [1000, 'Mind the windmills'], [1700, 'The same sheep again'], [2400, 'Camping, no vacancies'], [3000, 'Hot air'], [3700, 'You have been here before'], [4300, 'No, you have not'], [5000, 'Petrol, finally'], [5700, 'Out of petrol again'], [6400, 'The map-maker is still at lunch']] },
 ];
 
 const CAR = `<g class="body"><path class="b" d="M36-49H58V-41H36ZM60-55H80V-41H60Z"/><path class="s" d="M40-57H56V-49H40Z"/><path class="l" d="M30-41H84M44-49V-41M70-55V-41"/>
@@ -54,21 +75,24 @@ export function makeRoad(moved: (km: number) => void, fleet?: { name: string; co
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const land = svg('svg', { class: 'land', width: 1, height: 1 });
   land.setAttribute('aria-hidden', 'true');
-  const hidden: { x: number; node: Element }[] = []; // still blank paper, nearest last
-  const chart = svg('g'), camps = svg('g', { class: 'camps' }), track = svg('path', { class: 'track' });
-  {
-    const random = seeded('the lie of the land');
+  const chart = svg('g'), camps = svg('g', { class: 'camps' }), track = svg('path', { class: 'track' }), papers = el('div', { className: 'papers-laid' });
+  interface Sheet { paper: HTMLElement; drawn: SVGElement; /** Still blank, nearest last. */ hidden: { x: number; node: Element }[] }
+  const sheets = new Map<number, Sheet>();
+  /** Everything on sheet `n`, not drawn yet. */
+  function sheet(n: number): Sheet {
+    const from = n * SHEET, extra = n ? MORE[(n - 1) % MORE.length] : undefined;
+    const random = seeded(n ? `sheet ${n}` : 'the lie of the land'), land = extra?.land ?? LAND;
     const spots: { x: number; y: number; node: SVGElement }[] = [];
-    for (const [km, name] of PLACES) {
-      const x = Math.min(km * PX, END * PX - 70), y = road(x) + 74; // the last one has to stay on the paper
+    for (const [km, name] of extra?.places ?? PLACES) {
+      const x = from + Math.min(km * PX, SHEET - 70), y = road(x) + 74; // the last one has to stay on the paper
       const t = svg('text', { x, y }, svg('tspan'));
       t.textContent = name;
       spots.push({ x, y, node: t });
     }
     const signs = spots.map(({ x, y }) => ({ x, y }));
-    for (let gx = -1000; gx < END * PX - 90; gx += 104) for (let gy = -640; gy < 460; gy += 82) {
-      const x = gx + random() * 70, y = gy + random() * 44 + (gx % 208 ? 38 : 0);
-      const kinds = LAND.find(([to]) => x / PX < to)![1], kind = kinds[Math.floor(random() * kinds.length)];
+    for (let gx = n ? 60 : -1000; gx < SHEET - 90; gx += 104) for (let gy = -640; gy < 460; gy += 82) {
+      const x = from + gx + random() * 70, y = gy + random() * 44 + (gx % 208 ? 38 : 0);
+      const kinds = land.find(([to]) => (x - from) / PX < to)![1], kind = kinds[Math.floor(random() * kinds.length)];
       if (random() < 0.16 || (y > road(x) - 26 && y < road(x) + 62) || signs.some((s) => Math.abs(s.x - x) < 150 && y > s.y - 24 && y < s.y + 62)) continue;
       const g = svg('g', { transform: `translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.85 + random() * 0.4).toFixed(2)})` });
       const art = svg('g', { class: 'art' });
@@ -77,11 +101,26 @@ export function makeRoad(moved: (km: number) => void, fleet?: { name: string; co
       spots.push({ x, y, node: g });
     }
     spots.sort((a, b) => a.y - b.y); // what is nearer stands in front
-    for (const s of spots) { s.node.classList.add('blank'); chart.append(s.node); }
-    hidden.push(...spots.map((s) => ({ x: s.x, node: s.node })).sort((a, b) => b.x - a.x));
+    const drawn = svg('g', { class: extra?.paper ?? '' }), paper = el('div', { className: extra ? `paper more ${extra.paper}` : 'paper' });
+    for (const s of spots) { s.node.classList.add('blank'); drawn.append(s.node); }
+    if (extra) {
+      paper.style.left = `${from + 10}px`; // it begins under the torn edge of the one before
+      drawn.prepend(...[-430, -235, -95, 130, 290].map((y, i) => svg('path', { class: 'tape', d: 'M-44-13L44-13 48-6 43 0 48 7 44 13-44 13-48 6-43 0-48-7Z', transform: `translate(${from + 54} ${y}) rotate(${[-7, 5, -3, 6, -5][i]})` })));
+    }
+    paper.style.width = `${extra ? SHEET + 50 : SHEET + 60 + 1100}px`;
+    return { paper, drawn, hidden: spots.map((s) => ({ x: s.x, node: s.node })).sort((a, b) => b.x - a.x) };
   }
-  const paper = el('div', { className: 'paper' });
-  paper.style.width = `${END * PX + 60 + 1100}px`;
+  /** The sheets around a point: new ones ahead, and none that nobody can see any more. */
+  function lay(x: number) {
+    const first = fleet ? Math.max(0, Math.floor((x - BEHIND) / SHEET)) : 0, last = fleet ? Math.max(0, Math.floor((x + AHEAD) / SHEET)) : 0;
+    for (const [n, s] of sheets) if (n < first || n > last) { s.paper.remove(); s.drawn.remove(); sheets.delete(n); }
+    for (let n = first; n <= last; n++) if (!sheets.has(n)) {
+      const s = sheet(n);
+      sheets.set(n, s);
+      papers.prepend(s.paper); // under the others
+      chart.append(s.drawn);
+    }
+  }
   const rig = (cls: string) => {
     const car = svg('g', { class: cls }), body = svg('g', { transform: 'translate(-60 12)' });
     body.innerHTML = CAR;
@@ -97,19 +136,21 @@ export function makeRoad(moved: (km: number) => void, fleet?: { name: string; co
     return g;
   });
   land.append(chart, track, camps, ...(fleet ? others : [car]));
-  const world = el('div', { className: 'world' }, paper, land);
+  const world = el('div', { className: 'world' }, papers, land);
 
-
+  let start = -1000, skipped = 0; // of the line behind the cars only the last part is drawn; its dashes stay where they were
   const path = (x: number) => {
-    let d = `M-1000 ${road(-1000).toFixed(1)}`;
-    for (let q = -990; q < x; q += 10) d += `L${q} ${road(q).toFixed(1)}`;
+    if (x < start) start = -1000, skipped = 0;
+    while (x - start > 5000) for (let i = 0; i < 100; i++, start += 10) skipped += Math.hypot(10, road(start + 10) - road(start));
+    let d = `M${start} ${road(start).toFixed(1)}`;
+    for (let q = start + 10; q < x; q += 10) d += `L${q} ${road(q).toFixed(1)}`;
     return d;
   };
   const put = (g: SVGElement, x: number) => {
     const tilt = (Math.atan2(road(x + 12) - road(x - 12), 24) * 180) / Math.PI;
     g.setAttribute('transform', `translate(${x} ${road(x)}) rotate(${(tilt * 0.7).toFixed(1)})`);
   };
-  const draw = (x: number) => { while (hidden.length && hidden[hidden.length - 1].x < x + SIGHT) hidden.pop()!.node.classList.remove('blank'); };
+  const draw = (x: number) => { lay(x); for (const { hidden } of sheets.values()) while (hidden.length && hidden[hidden.length - 1].x < x + SIGHT) hidden.pop()!.node.classList.remove('blank'); };
   /** Something that drives. `set` puts it somewhere. */
   function driver(car: SVGElement, set: (km: number) => void) {
     let shown = 0, frame = 0;
@@ -140,6 +181,8 @@ export function makeRoad(moved: (km: number) => void, fleet?: { name: string; co
     world.style.transform = `translate3d(${-x}px,0,0)`;
     put(car, x);
     track.setAttribute('d', path(x));
+    track.style.strokeDashoffset = `${skipped % 21}`;
+    while (fleet && camps.firstElementChild && +camps.firstElementChild.getAttribute('data-x')! < x - BEHIND) camps.firstElementChild.remove();
     draw(x);
     moved(km);
   });
@@ -150,7 +193,7 @@ export function makeRoad(moved: (km: number) => void, fleet?: { name: string; co
   }));
   function camp(at: number, p: Prompt, id: string, fresh: boolean) {
     const x = at * PX - 84, flag = p.answers.find((a) => a.id === id)?.flag;
-    const g = svg('g', { class: fresh ? 'camp new' : 'camp', transform: `translate(${x} ${road(x) + 8})` });
+    const g = svg('g', { class: fresh ? 'camp new' : 'camp', transform: `translate(${x} ${road(x) + 8})`, 'data-x': x });
     const up = svg('g', {}, svg('path', { class: 'l', d: 'M0 0V-52' }), flag
       ? svg('image', { href: `${import.meta.env.BASE_URL}flags/${flag}.svg`, x: 1, y: -52, width: 34, height: 23, preserveAspectRatio: 'xMidYMid slice' })
       : svg('path', { class: 'b', d: 'M1-52L34-41 1-30Z' }));
@@ -158,5 +201,5 @@ export function makeRoad(moved: (km: number) => void, fleet?: { name: string; co
     g.append(up);
     camps.append(g);
   }
-  return { world, me, cars, camp, /** Take the flags down again. */ clear() { camps.replaceChildren(); } };
+  return { world, me, cars, camp, /** Take the flags down again, and begin with clean paper. */ clear() { camps.replaceChildren(); for (const s of sheets.values()) { s.paper.remove(); s.drawn.remove(); } sheets.clear(); } };
 }

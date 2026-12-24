@@ -100,6 +100,7 @@ describe('an expedition with up to ten people', () => {
       const k = room(n, `${n}-${g}`, 1 + (g % 3), 5), r = seeded(`${n}+${g}`);
       k.start();
       const seen: number[] = [];
+      let farthest = 0;
       for (let i = 0; k.party.phase !== 'over'; i++) {
         expect(i).toBeLessThan(5000);
         if (k.party.phase === 'play') {
@@ -109,6 +110,8 @@ describe('an expedition with up to ten people', () => {
           if (r() < 0.75) expect(say(k, f[Math.floor(r() * f.length)].id)).toBe(true); else wait(k, 11000);
           const { at, front } = row(k.party);
           expect(at.filter((x) => x !== undefined).every((x) => x <= front && x > -MOST * 183)).toBe(true);
+          expect(front).toBeGreaterThanOrEqual(farthest); // nobody is ever sent back home
+          farthest = front;
         } else wait(k, SHOWN);
       }
       expect(new Set(seen).size).toBe(seen.length);

@@ -343,7 +343,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     /** A misspelled answer waits here until the player says yes. */
     let offer: { text: string; id: string } | undefined;
     /** What was on the page before: which game, question, turn, and how many answers. */
-    let was = '', lap = -1, said = -1, leg = -1, state = '', ticked = 0;
+    let was = '', said = -1, leg = -1, state = '', ticked = 0;
     const list = () => promptOf(askOf(legOf(party!)));
     box.oninput = () => {
       if (offer) offer = undefined;
@@ -446,7 +446,7 @@ export function convoy(host: SideHost, invited?: string): Side {
       box.placeholder = !playing ? (my()?.watching ? 'You play along next time' : 'You are out. Watch the others') : myTurn() ? 'Type one answer' : 'Get one ready';
       form.classList.toggle('mine', myTurn());
       // The cars
-      const r = row(p), { lap: round } = r, jump = lap !== round || state !== String(p.no);
+      const r = row(p), jump = state !== String(p.no);
       if (jump) { clear(); state = String(p.no); }
       p.seats.forEach((s, i) => {
         const car = cars[i], to = r.at[i];
@@ -457,7 +457,7 @@ export function convoy(host: SideHost, invited?: string): Side {
         if (to === undefined) return;
         if (jump) car.place(to); else if (to > car.km + 1) { car.ahead(); car.to(to); }
       });
-      if (jump) { eye.place(r.front); lap = round; } else if (r.front > eye.km + 1) eye.to(r.front);
+      if (jump) eye.place(r.front); else if (r.front > eye.km + 1) eye.to(r.front);
       // What just happened
       if (turned) {
         const s = l.said[l.said.length - 1], news = !fresh && leg === p.legs.length && l.said.length > said && said >= 0;
