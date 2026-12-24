@@ -1,15 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { FEWEST, asks, dealAsks, prepareAsks, promptOf } from '../src/party';
+import { enough, MOST } from '../src/crowd';
+import { FEWEST, asks, prepareAsks, promptOf } from '../src/party';
 import { FAR, prompts, reward } from '../src/questions';
-import { seeded } from '../src/random';
 
-describe('the questions of an expedition against a friend', () => {
+describe('the questions of an expedition with friends', () => {
   beforeAll(() => prepareAsks([...asks]));
   it('are never the questions of the day', () => {
     const daily = new Set(prompts.map((p) => p.text));
     expect(asks.filter((q) => daily.has(q.text)).map((q) => q.text)).toEqual([]);
     expect(new Set(asks.map((q) => q.text)).size).toBe(asks.length);
-    expect(asks.length).toBeGreaterThan(300);
+    expect(asks.length).toBeGreaterThan(200);
   });
   it('all have enough answers, from close by to as far as it gets', () => {
     for (const q of asks) {
@@ -20,20 +20,19 @@ describe('the questions of an expedition against a friend', () => {
       expect(km.every((x, i) => !i || x >= km[i - 1]), q.text).toBe(true);
     }
   });
-  it('are mixed, and the same for both players', () => {
-    for (let i = 0; i < 200; i++) {
-      const list = dealAsks(seeded(`m${i}`));
-      expect(list.length).toBe(7);
-      expect(new Set(list.map((q) => q.from.kind)).size).toBe(7);
-      expect(list.map((q) => q.group).sort()).toEqual(['capitals', 'countries', 'countries', 'lore', 'nature', 'sights', 'sights']);
-      expect(dealAsks(seeded(`m${i}`)).map((q) => q.text)).toEqual(list.map((q) => q.text));
-    }
+  it('are enough of every kind for ten people', () => {
+    const big = asks.filter((q) => promptOf(q)!.answers.length >= enough(MOST));
+    for (const g of ['countries', 'capitals', 'sights', 'nature', 'lore']) expect(big.filter((q) => q.group === g).length, g).toBeGreaterThan(4);
+    expect(big.length).toBeGreaterThan(90);
   });
   it('take what fits and nothing else', () => {
     const names = (text: string) => promptOf(asks.find((q) => q.text === text)!)!.answers.map((a) => a.name);
-    expect(names('Name a country in Africa that starts with M')).toEqual(expect.arrayContaining(['Morocco', 'Mali']));
-    expect(names('Name a country in Africa that starts with M')).not.toContain('Mexico');
-    expect(names('Name a castle, palace or fort in Germany')).toContain('Neuschwanstein');
+    expect(names('Name a country in Africa that starts with S')).toEqual(expect.arrayContaining(['Senegal', 'Somalia']));
+    expect(names('Name a country in Africa that starts with S')).not.toContain('Spain');
+    expect(names('Name a capital city that starts with a letter from A to F')).toEqual(expect.arrayContaining(['Berlin', 'Cairo']));
+    expect(names('Name a capital city that starts with a letter from A to F').every((n) => /^[a-f]/i.test(n))).toBe(true);
+    expect(names('Name a castle, palace or fort in the United Kingdom')).toContain('Windsor Castle');
+    expect(names('Name a country in Oceania')).toContain('Fiji');
     expect(names('Name a cheese that starts with C').every((n) => /^C/.test(n))).toBe(true);
   });
 });

@@ -18,6 +18,7 @@ import { NO_CAPITAL,
 } from './rounds';
 import { play, warm } from './sound';
 import { store } from './storage';
+import { convoy } from './convoy';
 import { versus } from './versus';
 import { finishRound } from './watch';
 import { byId, countries, type Continent, type Country, type LonLat } from './world';
@@ -41,6 +42,8 @@ export interface SideHost {
   /** A match against a friend: the code of their room, or '' to open one. */
   friend?: string;
   versus(): void;
+  /** Go to the room with this code, for this game. */
+  meet(kind: RoundKind | Mode, code: string): void;
   /** In a match: which game is on, and whether the map or the notebook is in view. */
   scene(kind: RoundKind | Mode, onMap: boolean, /** The game draws the whole page, bar included. */ own?: boolean): void;
   /** What `state()` said when this round of the day was left. */
@@ -97,7 +100,7 @@ export const tap = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Cli
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function startSide(kind: RoundKind | Mode, host: SideHost): Side {
-  if (host.friend !== undefined) return versus(kind, host, host.friend || undefined);
+  if (host.friend !== undefined) return kind === 'soundings' ? convoy(host, host.friend) : versus(kind, host, host.friend || undefined);
   if (onMap(kind)) {
     host.map.clearMarks();
     host.map.selected = undefined;

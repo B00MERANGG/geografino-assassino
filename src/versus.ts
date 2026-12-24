@@ -2,25 +2,19 @@
 import type { Arena, Ring, Stage } from './arena';
 import { desk, type Desk } from './desk';
 import { el } from './dom';
-import { Referee, madeOf, newCode, offer, questionsOf, readCode, scoreOf, type Match, type Message, type Player, type Who } from './duel';
+import { Referee, madeOf, newCode, offer, points, questionsOf, readCode, type Match, type Message, type Player, type Who } from './duel';
 import { ARENAS } from './duels';
 import { GAMES, type GameId } from './menu';
 import { connect, type Line } from './online';
 import { button, plural, type Side, type SideHost } from './side';
+import { keepRoom, roomOf, seat, sit } from './seats';
 import { store } from './storage';
 
 /** Kept until the room is left, so that reloading the page doesn't end the match. */
 interface Kept { code: string; me: Player; game: GameId; /** Only the referee has it. */ match?: Match; /** Your wrong answers to one question, and when it came up. */ tried?: { no: number; at: number; list: string[]; since: number } }
 const KEY = 'geografino.duel';
-const keep = (k?: Kept) => { try { if (k) sessionStorage.setItem(KEY, JSON.stringify(k)); else sessionStorage.removeItem(KEY); } catch { /* blocked storage */ } };
-export const kept = (): Kept | undefined => {
-  try { const k = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Kept | null; return k && k.game in ARENAS ? k : undefined; } catch { return undefined; }
-};
-
-/** Who you were in the last room you joined: after closing the tab the link has to bring you back to your own seat. */
-const SEAT = 'geografino.seat';
-const seat = (code: string): string | undefined => { try { const s = JSON.parse(localStorage.getItem(SEAT) ?? 'null') as { code: string; id: string } | null; return s?.code === code ? s.id : undefined; } catch { return undefined; } };
-const sit = (code: string, id: string) => { try { localStorage.setItem(SEAT, JSON.stringify({ code, id })); } catch { /* blocked storage */ } };
+const keep = (k?: Kept) => keepRoom(KEY, k);
+export const kept = (): Kept | undefined => { const k = roomOf<Kept>(KEY); return k && k.game in ARENAS ? k : undefined; };
 
 const BEAT = 3000, LOST = 10000, KNOCKS = 8000, AGAIN = 900;
 const nameOfGame = (id: string) => GAMES.find((g) => g.id === id)?.name ?? id;
@@ -40,7 +34,6 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   let drawn = '', tried: string[] = [], pending = new Set<string>(), sent = false;
   let stage: Stage | undefined, book: Desk | undefined, calls = 0;
   const arena = (): Arena => ARENAS[game]!;
-  const score = (): [number, number] => (match ? scoreOf(arena().rules, list, match) : [0, 0]);
   const mine = (): Who => (referee ? 0 : 1);
   const other = () => match?.players[1 - mine()]?.name ?? 'Your friend';
   const over = () => match?.phase === 'over' || hostGone;
@@ -54,9 +47,9 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     return book;
   }
   /** Whether the map is in view, or the notebook is. */
-  function scene(onMap: boolean, own = false) {
-    host.scene(game, onMap, own);
-    if (!onMap && !own) table();
+  function scene(onMap: boolean) {
+    host.scene(game, onMap);
+    if (!onMap) table();
   }
   function endStage() {
     if (!stage) return;
@@ -171,6 +164,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   function hear(m: Message) {
     if (closed || !m || typeof m !== 'object' || (m.t === 'match' && !(m.match && Array.isArray(m.match.players) && Array.isArray(m.match.won) && Array.isArray(m.match.missed)))) return;
     step(); // a hidden tab has slow timers, but messages come through
+    if ((m as { t: string }).t === 'party') { const c = code; code = ''; keepRoom('geografino.party', { code: c, me }); return host.meet('soundings', c); } // the room of an expedition
     if (m.t === 'full') { if (m.to === me.id) door('This room already has two players.'); return; }
     // Only what comes from the other player shows that they are still there.
     if (m.t === 'match' ? !referee : match?.players.some((p) => p.id === m.id && p.id !== me.id)) {
@@ -206,10 +200,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     game = match.game as GameId;
     knocking = 0;
     left = match.left;
-    if (dealt !== list) {
-      list = dealt;
-      void arena().prepare?.(list).then(() => { if (!closed && list === dealt && match) { drawn = ''; draw(); } });
-    }
+    list = dealt;
     outbox = outbox.filter((m) => !arrived(m, match!));
     if (match.phase === 'play' && fresh) shownAt = Date.now();
     if (!old) { // after a reload: what was tried before
@@ -217,7 +208,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       if (t && t.no === match.no && t.at === match.at) { tried = [...t.list]; shownAt = t.since; }
     }
     if ((match.phase === 'play' || match.phase === 'shown') && !stage) {
-      scene(!!arena().onMap, arena().own);
+      scene(!!arena().onMap);
       if (arena().onMap) { map.clearMarks(); map.pins = []; map.selected = undefined; map.setGame(() => true); map.reset(); }
       const s = arena().play(ring());
       if (closed) return;
@@ -239,7 +230,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       const what = a.prize?.(list[now.at], prize, w.id);
       if (what) theirs.push(what);
     }
-    if (good && !a.own) host.flash(true);
+    if (good) host.flash(true);
     if (theirs.length) host.toast(`${other()} got ${theirs.join(' and ')}`, 2400);
   }
 
@@ -256,7 +247,6 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       get can() { return live() && can(); },
       get other() { return other(); },
       get us() { return mine(); },
-      get score() { return score(); },
       get won() { return match?.won[at] ?? {}; },
       get missed() { return live() && match!.phase !== 'play' ? match!.missed[1 - mine()] : []; },
       get given() { return match?.given[at] ?? [null, null]; },
@@ -353,7 +343,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   }
   let choosing = '';
   function result(turn: boolean) {
-    const m = match!, p = score(), [us, them] = [p[mine()], p[1 - mine()]], gone = hostGone || m.gone !== undefined, going = m.on[mine()], theirs = m.on[1 - mine()];
+    const m = match!, p = points(m), [us, them] = [p[mine()], p[1 - mine()]], gone = hostGone || m.gone !== undefined, going = m.on[mine()], theirs = m.on[1 - mine()];
     const wish = m.next && !(m.next.game === m.game && m.next.option === m.option) ? `${nameOfGame(m.next.game)}, ${ARENAS[m.next.game]?.optionName(m.next.option) ?? ''}` : '';
     const pickNext = (id: string, option: string) => { choosing = ''; say({ t: 'pick', id: me.id, no: m.no, game: id, option }); };
     const redraw = () => { drawn = ''; draw(); };
@@ -365,7 +355,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       : [...(theirs ? [el('p', { textContent: `${other()} wants ${wish ? `to play ${wish}` : 'a rematch'}.` })] : []), button(theirs && wish ? 'Play that' : 'Rematch', on)];
     const more = gone ? [] : choosing ? [el('h3', { textContent: nameOfGame(choosing) }), choices(choosing, (o) => pickNext(choosing, o)), button('Back', () => { choosing = ''; redraw(); }, 'plain')] : [el('h3', { textContent: 'Or play something else together' }), others];
     table().open([
-      el('p', { className: 'step', textContent: `You against ${other()}` }), el('div', { className: arena().unit ? 'big far' : 'big' }, `${us.toLocaleString('en')} : ${them.toLocaleString('en')}`, ...(arena().unit ? [el('small', { textContent: ` ${arena().unit}` })] : [])),
+      el('p', { className: 'step', textContent: `You against ${other()}` }), el('div', { className: 'big' }, `${us} : ${them}`),
       el('p', { textContent: gone ? `${hostGone || m.gone === undefined ? other() : m.players[m.gone].name} left the room.` : lost ? `The connection to ${other()} is gone. They can still come back.` : us > them ? 'You won the match.' : us < them ? `${other()} won the match.` : 'A draw.' }),
       ...next, button('Leave the room', () => { leave(); invited = undefined; typed = ''; door(); }, 'plain'), ...more],
       list.slice(0, m.won.length).map((q, i) => arena().recap(q, { won: m.won[i] ?? {}, given: m.given[i] ?? [null, null], us: mine(), host, name: (w) => m.players[w]?.name ?? 'Your friend' })), turn);
@@ -407,10 +397,10 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     get kind() { return game; },
     get names() { return stage?.names; },
     view() {
-      const m = match, going = m && m.phase !== 'lobby', p = going ? score() : [0, 0], playing = !!stage && can();
+      const m = match, going = m && m.phase !== 'lobby', p = going ? points(m) : [0, 0], playing = !!stage && can();
       const free = m?.phase === 'play' && !arena().rules.time(list[m.at], m.option);
       return {
-        score: going ? `${p[mine()].toLocaleString('en')} : ${p[1 - mine()].toLocaleString('en')}` : '', of: going ? `you : ${other()}` : '', over: false,
+        score: going ? `${p[mine()]} : ${p[1 - mine()]}` : '', of: going ? `you : ${other()}` : '', over: false,
         clock: !going || over() ? undefined : left, up: free, noClock: !going || over(),
         calm: m?.phase !== 'play',
         // The box stays when there is nothing to answer, or a phone would put its keyboard away before every question.

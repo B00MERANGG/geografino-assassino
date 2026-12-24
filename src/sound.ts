@@ -116,13 +116,15 @@ function rarest(c: AudioContext) {
   [12, 16, 19, 24, 28, 31, 36].forEach((h, i) => bell(c, up(h), HIT + 2.45 + i * 0.085, 0.085, 2.6));
 }
 
-export type Tune = 'good' | 'bad' | 'late' | number;
+export type Tune = 'good' | 'bad' | 'late' | 'turn' | 'tick' | number;
 /** `good` and `bad` for a plain answer; a number from 1 to 6 for how rare an answer of the expedition is; `late` when time ran out. */
 export function play(tune: Tune) {
   const c = ready();
   if (!c) return;
   if (tune === 'good') { bell(c, up(12), 0, 0.13, 0.5); bell(c, up(19), 0.075, 0.13, 0.8); return; }
   if (tune === 'bad') { note(c, 165, 0, 0.16, { type: 'triangle', gain: 0.25, to: 150, hall: 0.05 }); note(c, 123, 0.1, 0.24, { type: 'triangle', gain: 0.25, to: 108, hall: 0.05 }); return; }
+  if (tune === 'turn') { bell(c, up(7), 0, 0.15, 0.5); bell(c, up(14), 0.11, 0.17, 0.9); return; }
+  if (tune === 'tick') return knock(c, 0, 0.3);
   if (tune === 'late') { [3, 0, -5].forEach((h, i) => note(c, up(h - 12), i * 0.17, 0.5, { type: 'triangle', gain: 0.26, hall: 0.4 })); return; }
   if (tune >= 6) return rarest(c);
   // The rarer, the more notes, the higher they climb and the longer the hall rings.

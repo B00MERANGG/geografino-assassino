@@ -23,6 +23,7 @@ import { themes } from './themes';
 import { countVisit } from './visits';
 import { canMeet } from './online';
 import { canDuel } from './duels';
+import { keptParty } from './convoy';
 import { kept } from './versus';
 import { Typer } from './typer';
 import { verdict, watch } from './watch';
@@ -506,7 +507,7 @@ let facing = false;
 function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practice) {
   waiting = undefined;
   // A room can turn to any game, so it needs the map as well.
-  if (!shapesReady && (needsShapes(kind) || friend !== undefined)) {
+  if (!shapesReady && (needsShapes(kind) || (friend !== undefined && kind !== 'soundings'))) {
     waiting = { kind, asked: menu.open, open: () => openSide(kind, ofTheDay, friend, back) };
     if (menu.open) { board.record(kind, 'Loading…'); $('best').textContent = 'Loading…'; } else toast('Loading the map…', 60000);
     return;
@@ -549,7 +550,7 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
     flash: (good: boolean, colour?: string, mute?: boolean) => flash(good ? 'good' : 'bad', colour, mute),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
-    friend, versus: () => openSide(kind, false, ''), scene,
+    friend, versus: () => openSide(kind, false, ''), meet: (kind: GameId, code: string) => openSide(kind, false, code), scene,
     passport: () => showPassport(),
     stats: () => showStats(kind),
   };
@@ -648,11 +649,12 @@ for (const [value, label] of [['World', 'The whole world'], ...CONTINENTS.map((k
     $('regionChoice').append(item);
 }
 
+const withFriends = (id: GameId) => canMeet && (id === 'soundings' || canDuel(id));
 const needsSetup = (id: GameId) => isBig(id) || id === 'capitals' || id === 'flags' || id === 'outline';
 const board = new Board($('board'), themes[themeName()], (id) => {
   settings.mode = id;
   store.saveSettings(settings);
-  if (!needsSetup(id) && !DAILY.has(id) && !(canMeet && canDuel(id))) return startChosen();
+  if (!needsSetup(id) && !DAILY.has(id) && !withFriends(id)) return startChosen();
   refreshMenu();
   $('setup').hidden = false;
   $(DAILY.has(id) ? 'today' : 'start').focus({ preventScroll: true });
@@ -691,7 +693,8 @@ function refreshMenu() {
   $('best').textContent = bestText(mode);
   const now = DAILY.has(mode) ? store.daily(mode, today()) : undefined;
   $('daily').hidden = !DAILY.has(mode);
-  $('friend').hidden = !canDuel(mode) || !canMeet;
+  $('friend').hidden = !withFriends(mode);
+  $('friend').textContent = mode === 'soundings' ? 'With friends' : 'Against a friend';
   $('regionChoice').hidden = !needsSetup(mode);
   $('today').textContent = now?.over ? 'See today’s result' : now ? 'Go on with today’s round' : 'Today’s round';
   $('todayText').textContent = now?.over ? `Done: ${now.said}. A new one tomorrow.` : 'The same for everyone today, so you can compare with friends. You get one try.';
@@ -864,20 +867,21 @@ showProjection();
 layout();
 map.reset();
 const reopen = remembered();
-const invited = () => /^#duel=(\w{4})$/.exec(location.hash)?.[1].toUpperCase();
+const invited = () => /^#(duel|party)=(\w{4})$/i.exec(location.hash);
 /** Somebody opened a friend's link. */
 function acceptInvite(): boolean {
-  const code = invited();
+  const [, what, letters] = invited() ?? [], code = letters?.toUpperCase(), party = what?.toLowerCase() === 'party';
   if (!code || !canMeet) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
-  if (side && facing && kept()?.code === code) { menu.close(); return true; } // already in that room
+  if (side && facing && (party ? keptParty() : kept())?.code === code) { menu.close(); return true; } // already in that room
   menu.close();
-  openSide(kept()?.game ?? 'blend', false, code);
+  openSide(party ? 'soundings' : kept()?.game ?? 'blend', false, code);
   if (waiting) app.classList.add('opening');
   return true;
 }
 window.addEventListener('hashchange', acceptInvite);
 if (acceptInvite()) { /* straight to the room */ } else if (visit) openMenu();
+else if (keptParty() && canMeet) openSide('soundings', false, keptParty()!.code);
 else if (kept()) {
   openSide(kept()!.game, false, kept()!.code);
   if (waiting) app.classList.add('opening');

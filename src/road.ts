@@ -46,11 +46,11 @@ const CAR = `<g class="body"><path class="b" d="M36-49H58V-41H36ZM60-55H80V-41H6
   <g class="wheel" transform="translate(28 -9)"><g><circle class="k" r="11"/><circle class="w" r="5"/><path class="l" d="M-5 0H5M0-5V5"/></g></g>
   <g class="wheel" transform="translate(92 -9)"><g><circle class="k" r="11"/><circle class="w" r="5"/><path class="l" d="M-5 0H5M0-5V5"/></g></g>`;
 
-/** The other car keeps to its own side of the road. */
-const ASIDE = -30;
+/** A small picture of a car in this colour. */
+export const smallCar = (colour: string) => el('span', { className: 'small-car', ariaHidden: 'true', innerHTML: `<svg viewBox="0 -60 120 66" style="--paint:${colour}">${CAR}</svg>` });
 
-/** `moved` is told how far your car is; `rival`: whose the second one is, if there is one. */
-export function makeRoad(moved: (km: number) => void, rival?: string) {
+/** `moved` is told how far the car is. With a `fleet` there are several cars, and the map follows a point that isn't one of them. */
+export function makeRoad(moved: (km: number) => void, fleet?: { name: string; colour: string }[]) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const land = svg('svg', { class: 'land', width: 1, height: 1 });
   land.setAttribute('aria-hidden', 'true');
@@ -88,20 +88,26 @@ export function makeRoad(moved: (km: number) => void, rival?: string) {
     car.append(body);
     return car;
   };
-  const car = rig('rig'), other = rival ? rig('rig rival') : undefined, trail = svg('path', { class: 'track rival' });
-  if (other) { const t = svg('text', { x: 0, y: -54 }); t.textContent = rival!; other.append(t); }
-  land.append(chart, ...(other ? [trail] : []), track, camps, ...(other ? [other] : []), car);
+  const car = rig('rig');
+  const others = (fleet ?? []).map(({ name, colour }) => {
+    const g = rig('rig one'), t = svg('text', { x: 0, y: -54 });
+    g.style.setProperty('--paint', colour);
+    t.textContent = name;
+    g.append(t);
+    return g;
+  });
+  land.append(chart, track, camps, ...(fleet ? others : [car]));
   const world = el('div', { className: 'world' }, paper, land);
 
 
-  const path = (x: number, aside = 0) => {
-    let d = `M-1000 ${(road(-1000) + aside).toFixed(1)}`;
-    for (let q = -990; q < x; q += 10) d += `L${q} ${(road(q) + aside).toFixed(1)}`;
+  const path = (x: number) => {
+    let d = `M-1000 ${road(-1000).toFixed(1)}`;
+    for (let q = -990; q < x; q += 10) d += `L${q} ${road(q).toFixed(1)}`;
     return d;
   };
-  const put = (g: SVGElement, x: number, aside = 0) => {
+  const put = (g: SVGElement, x: number) => {
     const tilt = (Math.atan2(road(x + 12) - road(x - 12), 24) * 180) / Math.PI;
-    g.setAttribute('transform', `translate(${x} ${road(x) + aside}) rotate(${(tilt * 0.7).toFixed(1)})`);
+    g.setAttribute('transform', `translate(${x} ${road(x)}) rotate(${(tilt * 0.7).toFixed(1)})`);
   };
   const draw = (x: number) => { while (hidden.length && hidden[hidden.length - 1].x < x + SIGHT) hidden.pop()!.node.classList.remove('blank'); };
   /** Something that drives. `set` puts it somewhere. */
@@ -137,13 +143,11 @@ export function makeRoad(moved: (km: number) => void, rival?: string) {
     draw(x);
     moved(km);
   });
-  const them = driver(other ?? car, (km) => {
-    if (!other) return;
-    put(other, km * PX, ASIDE);
-    trail.setAttribute('d', path(km * PX, ASIDE));
-    draw(km * PX);
-    moved(me.km);
-  });
+  const cars = others.map((g) => Object.assign(driver(g, (km) => put(g, km * PX)), {
+    g,
+    /** Passing the others means driving in front of them. */
+    ahead() { land.append(g); },
+  }));
   function camp(at: number, p: Prompt, id: string, fresh: boolean) {
     const x = at * PX - 84, flag = p.answers.find((a) => a.id === id)?.flag;
     const g = svg('g', { class: fresh ? 'camp new' : 'camp', transform: `translate(${x} ${road(x) + 8})` });
@@ -154,5 +158,5 @@ export function makeRoad(moved: (km: number) => void, rival?: string) {
     g.append(up);
     camps.append(g);
   }
-  return { world, me, them, camp, /** Screen pixels between the two cars. */ gap: () => (them.km - me.km) * PX };
+  return { world, me, cars, camp, /** Take the flags down again. */ clear() { camps.replaceChildren(); } };
 }
