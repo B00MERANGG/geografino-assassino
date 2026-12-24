@@ -43,8 +43,9 @@ export interface Match {
   won: Record<string, { by: Who; id: string }>[];
   /** For every question so far, in games where the closest wins: what both answered. */
   given: [string | null, string | null][];
-  /** Wrong answers to this question. */
+  /** How many wrong answers to this question, and which: the same one, sent twice, counts once. */
   wrong: [number, number];
+  missed: [string[], string[]];
   /** Who wants to go on: past this question, or to a rematch. */
   on: [boolean, boolean];
   /** Another game that somebody would like to play next. */
@@ -57,7 +58,7 @@ export interface Match {
 export type Message =
   | { t: 'hello'; id: string; name: string }
   | { t: 'guess'; id: string; no: number; at: number; answer: string; /** How long this question had been on their screen. */ ms: number }
-  | { t: 'on'; id: string; no: number; at: number; phase: Phase }
+  | { t: 'on'; id: string; no: number; at: number; phase: Phase; /** After a match: to which next one. */ next?: string }
   | { t: 'pick'; id: string; no: number; game: string; option: string }
   | { t: 'ping'; id: string }
   | { t: 'bye'; id: string }
@@ -68,6 +69,8 @@ export const READY = 3000, SHOWN = 6000;
 /** So long an answer waits for a faster one that is still on its way. Without it the referee would win every close call. */
 export const GRACE = 350;
 
+/** The next match that is on offer: another game, or '' for a rematch. */
+export const offer = (m: Pick<Match, 'next'>) => (m.next ? `${m.next.game}|${m.next.option}` : '');
 export const questionsOf = <Q>(rules: Rules<Q>, m: Pick<Match, 'option' | 'seed'>): Q[] => rules.deal(m.option, seeded(m.seed));
 /** A short print of all questions together. */
 export function madeOf<Q>(rules: Rules<Q>, list: Q[]): string {
@@ -94,10 +97,12 @@ export class Referee {
   private claims = new Map<string, { by: Who; id: string; ms: number; wait: number }>();
   /** When the two answered, in games where the closest wins. */
   private took: [number, number] = [0, 0];
+  /** The time is up, but an answer from the last moment may still be on its way. */
+  private late = 0;
   /** `book` finds the rules of a game. */
   constructor(private book: Book, from: Match | { game: string; option: string; host: Player }, private newSeed = () => Math.random().toString(36).slice(2)) {
     if ('players' in from) { this.match = from; if (from.seed) this.list = questionsOf(this.rules, from); return; }
-    this.match = { n: 0, no: 0, game: from.game, option: from.option, seed: '', made: '', players: [{ id: from.host.id, name: tidy(from.host.name, 'Player 1') }], phase: 'lobby', at: 0, won: [], given: [], wrong: [0, 0], on: [false, false], left: 0 };
+    this.match = { n: 0, no: 0, game: from.game, option: from.option, seed: '', made: '', players: [{ id: from.host.id, name: tidy(from.host.name, 'Player 1') }], phase: 'lobby', at: 0, won: [], given: [], wrong: [0, 0], missed: [[], []], on: [false, false], left: 0 };
   }
   private get rules() { return this.book(this.match.game)!; }
   private begin() {
@@ -111,7 +116,8 @@ export class Referee {
   private go(phase: Phase, left = 0) {
     const m = this.match;
     Object.assign(m, { phase, left, on: [false, false] });
-    if (phase === 'play') { m.wrong = [0, 0]; m.won[m.at] = {}; m.given[m.at] = [null, null]; }
+    this.late = 0;
+    if (phase === 'play') { m.wrong = [0, 0]; m.missed = [[], []]; m.won[m.at] = {}; m.given[m.at] = [null, null]; }
     this.claims.clear();
     m.n++;
   }
@@ -119,14 +125,22 @@ export class Referee {
   /** Nothing more to expect from this player for this question. */
   private done(who: Who) { const m = this.match; return m.wrong[who] >= this.rules.tries || m.on[who] || !!m.given[m.at]?.[who]; }
 
-  /** Returns whether anything changed, and whom to turn away. */
-  hear(msg: Message): { changed: boolean; full?: string } {
+  /** The other one is gone without a word. */
+  stop() {
+    const m = this.match;
+    if (m.phase === 'lobby' || m.gone !== undefined) return;
+    if (m.phase !== 'over') { this.settleClaims(); this.go('over'); } else m.n++;
+    m.gone = 1;
+  }
+
+  /** Returns whether anything changed, and whom to turn away. `silent`: nothing was heard from the second player for a while, so somebody else may have the seat. */
+  hear(msg: Message, silent = false): { changed: boolean; full?: string } {
     const m = this.match, before = m.n;
     if (msg.t === 'hello') {
       const known = m.players.findIndex((p) => p.id === msg.id);
-      if (known < 0 && m.players.length > 1) return { changed: false, full: msg.id };
-      if (known < 0) { m.players.push({ id: msg.id, name: tidy(msg.name, 'Player 2') }); this.begin(); }
-      else m.n++; // back after a reload: tell them where we are
+      if (known < 0 && m.players.length > 1 && !silent && m.gone !== 1) return { changed: false, full: msg.id };
+      if (known < 0) { m.players[1] = { id: msg.id, name: tidy(msg.name, 'Player 2') }; this.begin(); }
+      else { if (known === 1) m.gone = undefined; m.n++; } // back after a reload: tell them where we are
       return { changed: true };
     }
     if (!('id' in msg)) return { changed: false };
@@ -140,20 +154,19 @@ export class Referee {
       m.on = by ? [false, true] : [true, false]; // the other has to agree to this one
       m.n++;
     }
-    if (msg.t === 'on' && msg.no === m.no && msg.at === m.at && msg.phase === m.phase && !m.on[by]) {
+    if (msg.t === 'on' && msg.no === m.no && msg.at === m.at && msg.phase === m.phase && !m.on[by] && (m.phase !== 'over' || (msg.next ?? '') === offer(m))) {
       m.on[by] = true;
       m.n++;
       if (m.phase === 'play') { if (this.done(other) && !this.claims.size) this.show(); }
       else if (m.on[other]) { if (m.phase === 'shown') this.next(); else if (m.phase === 'over' && m.gone === undefined) this.begin(); }
     }
-    if (msg.t === 'bye' && by === 1 && m.gone === undefined) {
-      if (m.phase === 'over') { m.gone = 1; m.n++; } else { this.settleClaims(); m.gone = 1; this.go('over'); }
-    }
+    if (msg.t === 'bye' && by === 1) this.stop();
     return { changed: m.n !== before };
   }
   private guess(by: Who, { no, at, answer, ms }: Extract<Message, { t: 'guess' }>) {
     const m = this.match, { rules } = this, q = this.list[at];
-    if (m.phase !== 'play' || no !== m.no || at !== m.at || this.done(by) || typeof answer !== 'string') return;
+    if (m.phase !== 'play' || no !== m.no || at !== m.at || this.done(by) || typeof answer !== 'string' || answer.length > 2000 || typeof ms !== 'number') return;
+    if (this.late && ms > rules.time(q, m.option)) return;
     if (rules.measure) {
       if (Number.isNaN(rules.measure(q, answer))) return;
       m.given[at][by] = answer;
@@ -164,6 +177,8 @@ export class Referee {
     }
     const prize = rules.judge(q, answer);
     if (prize === undefined) {
+      if (m.missed[by].includes(answer)) return;
+      m.missed[by].push(answer);
       m.wrong[by]++;
       m.n++;
       if (this.done(0) && this.done(1) && !this.claims.size) this.show();
@@ -196,9 +211,9 @@ export class Referee {
     this.match.at++;
     this.play();
   }
-  /** Time goes by. A long gap means the page was asleep, and nobody should lose a question to that. */
+  /** Time goes by. A long gap means the page was asleep, and nobody should lose a question to that. Up to four seconds is a hidden tab, whose clock ticks slowly. */
   tick(passed: number): boolean {
-    const m = this.match, before = m.n, ms = Math.min(1500, passed);
+    const m = this.match, before = m.n, ms = passed > 4000 ? 1500 : passed;
     if (m.phase === 'lobby' || m.phase === 'over') return false;
     const free = m.phase === 'play' && !this.rules.time(this.list[m.at], m.option);
     m.left = free ? m.left + ms : Math.max(0, m.left - ms);
@@ -210,7 +225,8 @@ export class Referee {
         m.n++;
       }
       const out = this.done(0) && this.done(1) && !this.claims.size;
-      if (out || (!free && !m.left) || this.rules.prizes(this.list[m.at]).every((p) => m.won[m.at][p])) this.show();
+      if (!free && !m.left) this.late += ms;
+      if (out || this.late > GRACE || this.rules.prizes(this.list[m.at]).every((p) => m.won[m.at][p])) this.show();
     } else if (!m.left) { if (m.phase === 'ready') this.play(); else this.next(); }
     return m.n !== before;
   }

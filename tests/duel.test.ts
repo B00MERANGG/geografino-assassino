@@ -67,8 +67,12 @@ describe('one against one', () => {
     const r = started(), f = flag(r);
     pass(r, LEVELS.normal.ms - 100);
     guess(r, 'b', f.colours[0], 1);
-    pass(r, 100);
-    expect([points(r.match), r.match.phase]).toEqual([[0, 1], 'shown']);
+    pass(r, 50 + GRACE);
+    guess(r, 'a', f.emblem[0], LEVELS.normal.ms - 5); // was on its way when the time ran out
+    expect(r.match.phase).toBe('play');
+    guess(r, 'a', f.pattern[0], LEVELS.normal.ms + 5);
+    pass(r, 50);
+    expect([points(r.match), r.match.phase]).toEqual([[1, 1], 'shown']);
     pass(r, SHOWN);
     expect([r.match.at, r.match.phase, r.match.left]).toEqual([1, 'play', LEVELS.normal.ms]);
   });
@@ -117,7 +121,7 @@ describe('one against one', () => {
     expect([r.match.phase, r.match.won[0].closest]).toEqual(['shown', { by: 1, id: '15' }]);
     pass(r, SHOWN);
     guess(r, 'a', '99', 10); // the only one in time
-    pass(r, 5000);
+    pass(r, 5000 + GRACE + 50);
     expect([r.match.phase, points(r.match)]).toEqual(['shown', [1, 1]]);
   });
   it('knows no limit where there is none, and lets both agree on another game', () => {
@@ -137,8 +141,26 @@ describe('one against one', () => {
     r.hear({ t: 'pick', id: 'b', no: 1, game: 'near', option: '' });
     r.hear({ t: 'pick', id: 'b', no: 1, game: 'chess', option: '' });
     expect([r.match.phase, r.match.on]).toEqual(['over', [false, true]]);
-    r.hear({ t: 'on', id: 'a', no: 1, at: 0, phase: 'over' });
+    r.hear({ t: 'on', id: 'a', no: 1, at: 0, phase: 'over' }); // meant for a rematch, sent before the wish arrived
+    expect(r.match.phase).toBe('over');
+    r.hear({ t: 'on', id: 'a', no: 1, at: 0, phase: 'over', next: 'near|' });
     expect([r.match.phase, r.match.game, r.match.no]).toEqual(['ready', 'near', 2]);
+  });
+  it('counts a message that comes twice once', () => {
+    const r = started(), not = ['FRA', 'DEU', 'BRA', 'CHN', 'KEN'].find((id) => !PARTS.some((p) => flag(r)[p].includes(id)))!;
+    guess(r, 'b', not, 1);
+    expect(guess(r, 'b', not, 1).changed).toBe(false);
+    expect(r.match.wrong).toEqual([0, 1]);
+  });
+  it('gives the seat of somebody who is gone to the next one, and takes the same one back', () => {
+    const r = started(), C = { id: 'c', name: 'Cy' };
+    expect(r.hear({ t: 'hello', ...C }).full).toBe('c');
+    r.stop();
+    expect([r.match.phase, r.match.gone]).toEqual(['over', 1]);
+    r.hear({ t: 'hello', ...B });
+    expect(r.match.gone).toBe(undefined);
+    r.hear({ t: 'hello', ...C }, true);
+    expect([r.match.phase, r.match.no, r.match.players.map((p) => p.name)]).toEqual(['ready', 2, ['Ann', 'Cy']]);
   });
   it('does not lose a flag while the page is asleep', () => {
     const r = started();

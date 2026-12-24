@@ -469,6 +469,8 @@ const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind ==
 /** The round of practice that is open: enough to have it back after a reload. */
 interface Practice { seed: string; region: Region; state?: unknown; ms: number; over: boolean }
 let practising: Practice | undefined;
+/** Playing against a friend, or about to. */
+let facing = false;
 
 function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practice) {
   waiting = undefined;
@@ -497,6 +499,7 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
   }
   keepDaily();
   practising = !ofTheDay && friend === undefined && kind !== 'soundings' ? back ?? { seed: newSeed(), region: settings.region, ms: 0, over: false } : undefined;
+  facing = friend !== undefined;
   app.classList.remove('opening');
   side?.close();
   if (game?.status === 'playing') { game.pause(); save(); }
@@ -561,10 +564,10 @@ function ending(squares: string, said: string): HTMLElement[] {
 }
 
 /** So that reloading the page comes back to the same game. */
-interface Open { /** The front page, with this game at the front. */ menu?: GameId; kind?: GameId; daily?: boolean; practice?: Practice }
+interface Open { /** The front page, with this game at the front. */ menu?: GameId; kind?: GameId; daily?: boolean; /** At the door of a room. */ friend?: boolean; practice?: Practice }
 function remember() {
   const open: Open = {
-    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily,
+    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily, friend: side && facing,
     practice: side && practising ? { ...practising, state: side.state?.(), ms: watch.ms(), over: side.view().over } : undefined,
   };
   try { sessionStorage.setItem('geografino.open', JSON.stringify(open)); } catch { /* blocked storage */ }
@@ -820,16 +823,20 @@ function acceptInvite(): boolean {
   const code = invited();
   if (!code || !canMeet) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
+  if (side && facing && kept()?.code === code) { menu.close(); return true; } // already in that room
   menu.close();
   openSide(kept()?.game ?? 'blend', false, code);
+  if (waiting) app.classList.add('opening');
   return true;
 }
 window.addEventListener('hashchange', acceptInvite);
 if (acceptInvite()) { /* straight to the room */ } else if (greet) openMenu();
-else if (kept()) openSide(kept()!.game, false, kept()!.code);
-else if (reopen.menu) openMenu(reopen.menu);
-else if (reopen.kind && !isBig(reopen.kind)) {
-  openSide(reopen.kind, !!reopen.daily, undefined, reopen.practice);
+else if (kept()) {
+  openSide(kept()!.game, false, kept()!.code);
+  if (waiting) app.classList.add('opening');
+} else if (reopen.menu) openMenu(reopen.menu);
+else if (reopen.kind && (!isBig(reopen.kind) || reopen.friend)) {
+  openSide(reopen.kind, !!reopen.daily, reopen.friend ? '' : undefined, reopen.practice);
   if (waiting) app.classList.add('opening');
 } else if (!saved || (game!.status !== 'over' && !game!.found.size && reopen.kind !== game!.mode)) openMenu();
 else if (game!.status === 'over') showResults();
