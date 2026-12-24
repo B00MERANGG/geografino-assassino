@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AWAY, Keeper, MOST, READ, SHOWN, alive, askOf, barOf, enough, legOf, living, newer, row, type Party } from '../src/crowd';
+import { AWAY, Keeper, MOST, READ, SHOWN, alive, askOf, barOf, enough, legOf, limitOf, living, newer, row, timeFor, votesFor, type Party } from '../src/crowd';
 import { asks, prepareAsks, promptOf } from '../src/party';
 import { reward } from '../src/questions';
 import { seeded } from '../src/random';
@@ -11,6 +11,7 @@ const room = (n: number, seed = 's', hearts = 3, seconds = 10) => {
   return k;
 };
 const list = (p: Party) => promptOf(askOf(legOf(p)))!;
+const room2 = () => { const k = room(2); k.start(); return k.party; };
 const free = (p: Party) => list(p).answers.filter((a) => !legOf(p).said.some((s) => s.id === a.id));
 const say = (k: Keeper, answer: string, by = k.party.turn) => k.hear({ t: 'say', id: k.party.seats[by].id, no: k.party.no, at: k.party.legs.length - 1, k: legOf(k.party).said.length, answer }).changed;
 /** Time passes and everybody is still there, unless named. */
@@ -80,6 +81,70 @@ describe('an expedition with up to ten people', () => {
     k.start();
     expect(k.party.seats.every((s) => !s.fuel && !s.won && s.hearts === 3)).toBe(true);
   });
+  it('goes on to the next question after enough answers, sooner when few are known, and nobody pays for it', () => {
+    for (const n of [2, 7, 10]) for (const seed of 'abcdef') {
+      const k = room(n, seed);
+      k.start();
+      const l = list(k.party), limit = limitOf(l, n);
+      expect(limit).toBeGreaterThanOrEqual(Math.min(n, l.answers.length));
+      expect(limit).toBeLessThanOrEqual(30);
+      for (let i = 0; i < limit; i++) { expect(k.party.phase).toBe('play'); say(k, plain(k.party)); }
+      expect(k.party.phase).toBe('shown');
+      expect(legOf(k.party).loser).toBeUndefined();
+      expect(k.party.seats.every((s) => s.hearts >= 3)).toBe(true);
+      const last = legOf(k.party).said.at(-1)!.by;
+      wait(k, SHOWN);
+      expect(k.party).toMatchObject({ phase: 'play', turn: (last + 1) % n });
+    }
+    const as = (known: number, all: number) => limitOf({ ...list(room2()), byHand: known, answers: Array.from({ length: all }, (_, i) => ({ id: String(i), name: '', keys: [] })) }, 2);
+    expect([as(400, 3000), as(30, 200), as(8, 60), as(12, 12), as(6, 6)]).toEqual([30, 18, 10, 9, 5]);
+  });
+  it('skips a question when more than half want that, which costs nothing', () => {
+    const vote = (k: Keeper, i: number, on = true, at = k.party.legs.length - 1) => k.hear({ t: 'skip', id: k.party.seats[i].id, no: k.party.no, at, on }).changed;
+    for (const [n, need] of [[2, 2], [3, 2], [4, 3], [10, 6]]) {
+      const k = room(n);
+      k.start();
+      say(k, plain(k.party));
+      const turn = k.party.turn, q = legOf(k.party).q;
+      expect(votesFor(k.party)).toBe(need);
+      for (let i = 0; i < need - 1; i++) expect(vote(k, i)).toBe(true);
+      expect(vote(k, 0)).toBe(false); // nobody votes twice
+      expect(k.party.phase).toBe('play');
+      vote(k, 0, false);
+      vote(k, need - 1);
+      expect(k.party.phase).toBe('play'); // one of them changed their mind
+      vote(k, 0);
+      expect(k.party).toMatchObject({ phase: 'shown' });
+      expect(legOf(k.party)).toMatchObject({ skipped: true });
+      expect(legOf(k.party).loser).toBeUndefined();
+      expect(k.party.seats.every((s) => s.hearts === 3)).toBe(true);
+      wait(k, SHOWN);
+      expect(k.party).toMatchObject({ phase: 'play', turn }); // whose turn it was begins
+      expect(legOf(k.party).q).not.toBe(q);
+      expect(legOf(k.party).votes).toBeUndefined();
+      expect(vote(k, 0, true, 0)).toBe(false); // too late, that question is over
+    }
+  });
+  it('counts only the votes of those who still play', () => {
+    const k = room(5, 's', 1);
+    k.start();
+    const vote = (i: number) => k.hear({ t: 'skip', id: k.party.seats[i].id, no: 1, at: k.party.legs.length - 1, on: true }).changed;
+    k.hear({ t: 'hello', id: 'late', name: 'Late' });
+    expect(vote(5)).toBe(false);
+    const others = [1, 2, 3, 4].filter((i) => i !== k.party.turn);
+    vote(others[0]); vote(others[1]);
+    expect(k.party.phase).toBe('play');
+    k.hear({ t: 'bye', id: k.party.seats[others[2]].id }); // now two of four, still not more than half
+    expect(k.party.phase).toBe('play');
+    const gone = [0, 1, 2, 3, 4].find((i) => !others.includes(i) && i !== 0) ?? others[0];
+    k.hear({ t: 'bye', id: k.party.seats[gone].id });
+    expect(k.party.phase).toBe(others.slice(0, 2).includes(gone) ? 'play' : 'shown'); // two of three
+  });
+  it('gives a little less time from the eleventh question on', () => {
+    const at = (legs: number, seconds = 15) => timeFor({ seconds, legs: Array(legs) } as unknown as Party);
+    expect([at(1), at(10), at(11), at(15), at(60)]).toEqual([15, 15, 14, 10, 4]);
+    expect(at(60, 5)).toBe(4);
+  });
   it('ends after a while, also when everybody plays well', () => {
     for (const n of [2, 4, 10]) for (const seed of 'abc') {
       const k = room(n, seed), r = seeded(seed + n);
@@ -87,8 +152,8 @@ describe('an expedition with up to ten people', () => {
       for (let i = 0; k.party.phase !== 'over' && i < 9000; i++) {
         if (k.party.phase !== 'play') { wait(k, SHOWN); continue; }
         const open = free(k.party), all = list(k.party).answers.length;
-        // The more has been said, the harder it is to think of another one.
-        if (r() < 0.03 + 0.5 * (1 - open.length / all) + legOf(k.party).said.length * 0.006) k.hear({ t: 'pass', id: k.party.seats[k.party.turn].id, no: k.party.no, at: k.party.legs.length - 1, k: legOf(k.party).said.length });
+        // The more has been said, and the less time there is, the harder it is to think of another one.
+        if (r() < 0.03 + 0.5 * (1 - open.length / all) + legOf(k.party).said.length * 0.006 + 0.03 * (k.party.seconds - timeFor(k.party))) k.hear({ t: 'pass', id: k.party.seats[k.party.turn].id, no: k.party.no, at: k.party.legs.length - 1, k: legOf(k.party).said.length });
         else say(k, open[Math.floor(r() ** 2 * open.length)].id);
       }
       expect(k.party.phase).toBe('over');

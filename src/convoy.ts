@@ -2,7 +2,7 @@
 // The rules are in crowd.ts. Everybody has a copy of the score, and one of them keeps it.
 import { answerList, dot, nameOf } from './answers';
 import './convoy.css';
-import { HEARTS, Keeper, MADE, MOST, READ, SECONDS, alive, askOf, barOf, heirs, legOf, living, newer, row, type Leg, type Note, type Party, type Seat } from './crowd';
+import { HEARTS, Keeper, MADE, MOST, READ, SECONDS, alive, askOf, barOf, heirs, legOf, living, newer, row, type Leg, type Note, type Party, type Seat, limitOf, votesFor, timeFor } from './crowd';
 import { desk, type Desk } from './desk';
 import { el } from './dom';
 import { newCode, readCode } from './duel';
@@ -66,6 +66,8 @@ export function convoy(host: SideHost, invited?: string): Side {
   let left = 0, drawn = '';
   /** An answer that the keeper has not seen yet: sent again until the score shows it. */
   let outbox: Extract<Note, { t: 'say' | 'pass' }> | undefined;
+  /** Our vote, until whoever keeps the score has it. */
+  let ballot: Extract<Note, { t: 'skip' }> | undefined;
   let typing = '', typedAt = 0, told = '';
   let book: Desk | undefined, board: Board | undefined;
 
@@ -93,7 +95,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     calls++;
     keep();
     line?.close();
-    line = keeper = party = outbox = board = undefined;
+    line = keeper = party = outbox = ballot = board = undefined;
     knocking = heard = followed = 0;
     drawn = typing = '';
   }
@@ -175,6 +177,14 @@ export function convoy(host: SideHost, invited?: string): Side {
     drawn = '';
     draw();
   }
+  function vote(on: boolean) {
+    const m = { t: 'skip' as const, id: me.id, no: party!.no, at: at(), on };
+    if (keeper) { if (keeper.hear(m).changed) { take(keeper.party); tell(); } return; }
+    ballot = m;
+    posted = Date.now();
+    line?.send(m);
+    draw();
+  }
   function hear(m: Note) {
     if (closed || !m || typeof m !== 'object') return;
     step(); // a hidden tab has slow timers, but messages come through
@@ -225,6 +235,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     left = party.left;
     const turned = !old || old.no !== party.no || old.legs.length !== party.legs.length || old.turn !== party.turn || old.phase !== party.phase || legOf(old)?.said.length !== legOf(party)?.said.length;
     if (outbox && (outbox.no !== party.no || party.phase !== 'play' || outbox.at !== at() || outbox.k !== legOf(party).said.length)) outbox = undefined;
+    if (ballot && (ballot.no !== party.no || ballot.at !== at() || party.phase !== 'play' || !!legOf(party).votes?.includes(mine()) === ballot.on)) ballot = undefined;
     if (turned) typing = '';
     remember();
     draw(!old || old.phase !== party.phase || old.no !== party.no);
@@ -233,7 +244,7 @@ export function convoy(host: SideHost, invited?: string): Side {
   // ---- What is on the page -----------------------------------------------------------
   function draw(turn = false) {
     if (closed || !party) return;
-    const p = party, key = JSON.stringify([{ ...p, n: 0, left: 0 }, !!outbox, line?.up, ready, quiet()]);
+    const p = party, key = JSON.stringify([{ ...p, n: 0, left: 0 }, !!outbox, ballot?.on, line?.up, ready, quiet()]);
     if (key === drawn && !turn) return host.refresh();
     drawn = key;
     if (p.phase === 'play' || p.phase === 'shown') {
@@ -276,7 +287,7 @@ export function convoy(host: SideHost, invited?: string): Side {
       el('div', { className: 'dials' },
         dial('Hearts', String(p.hearts), p.hearts > HEARTS.least ? () => change(p.hearts - 1, p.seconds) : undefined, p.hearts < HEARTS.most ? () => change(p.hearts + 1, p.seconds) : undefined),
         dial('Time to answer', `${p.seconds} s`, p.seconds > SECONDS.least ? () => change(p.hearts, p.seconds - SECONDS.step) : undefined, p.seconds < SECONDS.most ? () => change(p.hearts, p.seconds + SECONDS.step) : undefined)),
-      el('p', { className: 'small', textContent: 'Take turns on one question, and never repeat an answer. Out of time costs a heart. Every answer fills your bar, a rare one much faster, and a full bar is an extra heart.' }),
+      el('p', { className: 'small', textContent: 'Take turns on one question, and never repeat an answer. Out of time costs a heart. Every answer fills your bar, a rare one much faster, and a full bar is an extra heart. Nobody likes a question? Vote to skip it.' }),
       ...(!keeper ? [el('p', { textContent: `${boss()} starts the expedition.` })] : here < 2 ? [] : !ready ? [el('p', { textContent: 'One moment, the questions are on their way.' })] : [button('Start', () => { keeper!.start(); take(keeper!.party); tell(); })]),
       button(keeper && here < 2 ? 'Close the room' : 'Leave the room', out, 'plain')], turn);
   }
@@ -302,7 +313,7 @@ export function convoy(host: SideHost, invited?: string): Side {
       const list = promptOf(askOf(l)), all = el('details', { name: 'asks' }, el('summary', { textContent: `All ${list?.answers.length ?? ''} answers` }));
       // Some lists are long, so they are only made when asked for.
       all.addEventListener('toggle', () => { if (all.open && list && all.childElementCount === 1) all.append(...answerList(list)); });
-      const end = l.loser === undefined ? '' : `${p.seats[l.loser].name} ${l.gaveUp ? 'gave up' : 'ran out of time'}${l.out?.includes(l.loser) ? ' and was out' : ''}.`;
+      const end = l.loser === undefined ? (l.skipped ? 'Skipped by vote.' : '') : `${p.seats[l.loser].name} ${l.gaveUp ? 'gave up' : 'ran out of time'}${l.out?.includes(l.loser) ? ' and was out' : ''}.`;
       return el('div', { className: 'recipe trip-stop' }, el('div', {}, `${no + 1}. ${askOf(l).text}`,
         ...l.said.map((s) => el('em', {}, dot(list ? reward(list, s.id) : 0), `${p.seats[s.by].name}: ${list ? nameOf(list, s.id) : s.id}${s.heart ? ', won a heart' : ''}`)), ...(end ? [el('em', { textContent: end })] : []), all));
     };
@@ -392,7 +403,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     }
 
     function clock() {
-      const p = party!, first = p.phase === 'play' && !legOf(p).said.length, all = p.phase === 'shown' ? 6000 : p.seconds * 1000 + (first ? READ : 0), ms = Math.max(0, left);
+      const p = party!, first = p.phase === 'play' && !legOf(p).said.length, all = p.phase === 'shown' ? 6000 : timeFor(p) * 1000 + (first ? READ : 0), ms = Math.max(0, left);
       run.style.strokeDashoffset = String(100 - (100 * Math.min(ms, all)) / all);
       const s = Math.ceil(ms / 1000);
       seconds.textContent = String(s);
@@ -412,6 +423,15 @@ export function convoy(host: SideHost, invited?: string): Side {
       if (s.id === me.id) return task.replaceChildren(el('b', { textContent: 'Your turn' }), outbox ? ' ' : '. Say one that nobody said yet.');
       task.replaceChildren(el('b', { textContent: s.name }), s.away ? ' lost the connection' : text ? ' is typing ' : ' is thinking', ...(text ? [el('q', { textContent: text })] : []));
     }
+    const votes = (l: Leg) => (l.votes ?? []).filter((i) => alive(party!.seats[i])).length;
+    /** Skipping costs nobody anything, but it takes more than one. */
+    function skipper(l: Leg) {
+      const mine_ = ballot ? ballot.on : !!l.votes?.includes(mine()), n = votes(l), need = votesFor(party!);
+      const b = button(mine_ ? 'You voted to skip' : 'Vote to skip', () => { vote(!mine_); if (!touch()) box.focus({ preventScroll: true }); }, 'plain');
+      b.setAttribute('aria-pressed', String(mine_));
+      if (mine_) b.title = 'Press again to change your mind';
+      return el('span', { className: 'skip' }, b, el('small', { textContent: n ? `${n} of ${need} votes` : `${need} votes needed` }));
+    }
     const bars = new Map<string, number>();
     function draw() {
       const p = party!, l = legOf(p), prompt = list(), us = mine(), shown = p.phase === 'shown', on = living(p).length;
@@ -428,17 +448,18 @@ export function convoy(host: SideHost, invited?: string): Side {
         return li;
       }));
       const chips = el('ul', { className: 'said' }, ...l.said.map((s, k) => el('li', { className: k === l.said.length - 1 && turned && !fresh ? 'new' : '' }, dot(prompt ? reward(prompt, s.id) : 0), prompt ? nameOf(prompt, s.id) : s.id, ...(s.heart ? [hearts(1, 1)] : []))).reverse());
-      const step_ = el('p', { className: 'step', textContent: shown ? askOf(l).text : `Question ${p.legs.length}` });
+      const step_ = el('p', { className: 'step', textContent: shown ? askOf(l).text : `Question ${p.legs.length}` }, ...(!shown && prompt ? [el('span', { textContent: `${l.said.length} of ${limitOf(prompt, on)} answers` })] : []));
       if (shown) {
         const who = l.loser === undefined ? undefined : p.seats[l.loser], you = l.loser === us, open = (prompt?.answers ?? []).filter((a) => !l.said.some((s) => s.id === a.id));
         const lost = who && !alive(who), over = on < 2;
         const some = [...open.slice(0, 3), ...(open.length > 5 ? [open[open.length - 1]] : [])];
-        card.replaceChildren(seats, step_, el('h2', { textContent: !who ? (open.length ? `${living(p)[0]?.id === me.id ? 'You are' : `${living(p)[0]?.name ?? 'Nobody'} is`} the last one here` : 'That was all of them. Nobody loses a heart') : `${you ? 'You' : who.name} ${l.gaveUp ? 'gave up' : 'ran out of time'}` }),
+        card.replaceChildren(seats, step_, el('h2', { textContent: !who ? (l.skipped ? 'Skipped by vote' : on > 1 && open.length ? `That’s ${plural(l.said.length, 'answer', 'answers')}. On to the next question` : open.length ? `${living(p)[0]?.id === me.id ? 'You are' : `${living(p)[0]?.name ?? 'Nobody'} is`} the last one here` : 'That was all of them. Nobody loses a heart') : `${you ? 'You' : who.name} ${l.gaveUp ? 'gave up' : 'ran out of time'}` }),
+          ...(!who && on > 1 && open.length ? [el('p', { className: 'cost', textContent: 'Nobody loses a heart.' })] : []),
           ...(who ? [el('p', { className: 'cost', textContent: lost ? `${you ? 'You are' : `${who.name} is`} out.${over ? '' : ` ${plural(on, 'car', 'cars')} left.`}` : `${you ? 'You have' : `${who.name} has`} ${plural(who.hearts, 'heart', 'hearts')} left.` })] : []),
           ...(some.length ? [el('p', { className: 'missed', textContent: 'Nobody said ' }, ...some.flatMap((a, i) => [i ? ', ' : '', dot(reward(prompt!, a.id)), a.name]), '.')] : []), task);
       } else {
         card.replaceChildren(seats, step_, el('h2', { textContent: askOf(l).text }), task, ...(l.said.length ? [chips] : []),
-          ...(myTurn() ? [button('I give up on this one', () => { box.value = note.textContent = ''; offer = undefined; post({ t: 'pass', id: me.id, no: p.no, at: at(), k: l.said.length }); }, 'plain')] : []));
+          ...(alive(my()) ? [el('div', { className: 'ways-out' }, ...(myTurn() ? [button('I give up on this one', () => { box.value = note.textContent = ''; offer = undefined; post({ t: 'pass', id: me.id, no: p.no, at: at(), k: l.said.length }); }, 'plain')] : []), skipper(l))] : votes(l) ? [el('p', { className: 'ways-out', textContent: `${votes(l)} of ${votesFor(p)} votes to skip this question` })] : []));
       }
       whose(typing);
       const playing = alive(my());
@@ -503,13 +524,13 @@ export function convoy(host: SideHost, invited?: string): Side {
       if (now - beat > BEAT) tell();
     } else {
       left = Math.max(0, left - passed);
-      if (outbox && line?.up && now - posted > AGAIN) { posted = now; line.send(outbox); }
+      if ((outbox || ballot) && line?.up && now - posted > AGAIN) { posted = now; for (const m of [outbox, ballot]) if (m) line.send(m); }
       if (now - beat > PING) { beat = now; line?.send({ t: 'ping', id: me.id, host: party.host } satisfies Note); }
       const place = heirs(party).findIndex((s) => s.id === me.id);
       if (passed > LOST) heard = now; // we were asleep, not they
       else if (heard && line?.up && place >= 0 && now - heard > LOST + place * LINE) {
         keeper = new Keeper(me, party);
-        outbox = undefined;
+        outbox = ballot = undefined;
         take(keeper.party);
         tell();
       } else if (quiet() !== drawn.endsWith('true]')) draw();

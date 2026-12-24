@@ -1,4 +1,5 @@
-// An expedition with up to ten people: they take turns on one question until somebody has nothing left to say, which costs a heart.
+// An expedition with up to ten people: they take turns on one question until somebody has nothing left to say, which costs a heart,
+// until enough has been said about it, or until most of them voted to skip it, which cost nothing.
 // One of them keeps the score for all, and everybody has a copy, so that another can go on when that one disappears.
 // No page and no network in here, so that it can be tested.
 import { asks, promptOf, type Ask } from './party';
@@ -32,7 +33,7 @@ export interface Seat {
 }
 export interface Said { by: number; id: string; /** It filled the bar: one more heart. */ heart?: boolean }
 /** One question: which, and what happened. `out`: who drove no farther. */
-export interface Leg { q: number; said: Said[]; loser?: number; gaveUp?: boolean; out?: number[] }
+export interface Leg { q: number; said: Said[]; loser?: number; gaveUp?: boolean; out?: number[]; /** Who wants another question. */ votes?: number[]; skipped?: boolean }
 export interface Party {
   /** Goes up with every change. */
   n: number;
@@ -57,12 +58,15 @@ export type Note =
   | { t: 'hello'; id: string; name: string }
   | { t: 'ping'; id: string; /** Whose score they go by. */ host: string }
   | { t: 'say' | 'pass'; id: string; no: number; at: number; /** How many answers there were before this one. */ k: number; answer?: string }
+  | { t: 'skip'; id: string; no: number; at: number; /** False: changed their mind. */ on: boolean }
   | { t: 'typing'; id: string; text: string }
   | { t: 'bye'; id: string }
   | { t: 'full'; to: string }
   | { t: 'party'; party: Party };
 
-export const MADE = (() => { let h = 7; for (const c of asks.map((q) => q.text).join()) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return h.toString(36); })();
+/** The rules are part of it: goes up when they change. */
+const RULES = 2;
+export const MADE = (() => { let h = RULES; for (const c of asks.map((q) => q.text).join()) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return h.toString(36); })();
 export const legOf = (p: Party) => p.legs[p.legs.length - 1];
 export const askOf = (l: Leg): Ask => asks[l.q];
 export const alive = (s: Seat | undefined) => !!s && s.hearts > 0 && !s.gone && !s.watching;
@@ -72,6 +76,12 @@ export const newer = (a: Party, b: Party) => a.term !== b.term ? a.term > b.term
 /** Every answer fills the bar of who gave it, the rarer the more: 100 to 1,000 km. A full bar is a heart more, also above what they began with.
  * Every next bar is longer, or a party of good players would never end. */
 export const barOf = (s: Seat) => 4000 + 2000 * (s.won ?? 0);
+/** After so many answers comes the next question, and nobody loses a heart. The fewer answers people know, the sooner. */
+export const limitOf = (list: Prompt, players: number) => Math.min(list.answers.length, Math.max(players, Math.min(10, Math.round(0.75 * list.answers.length)), Math.min(30, Math.round(0.6 * (list.byHand || list.answers.length)))));
+/** So many votes skip a question: more than half of those who still play and are here. */
+export const votesFor = (p: Party) => Math.floor(living(p).filter((s) => !s.away).length / 2) + 1;
+/** The time for an answer, in seconds. From the eleventh question on there is a little less each time, or good players would never finish. */
+export const timeFor = (p: Party) => Math.max(Math.min(p.seconds, 4), Math.round(p.seconds * 0.92 ** Math.max(0, p.legs.length - 10)));
 /** So many answers a question needs for so many people. */
 export const enough = (players: number) => Math.max(12, players * 2);
 /** The first in line to go on with the score when the one who has it is gone. */
@@ -116,6 +126,13 @@ export class Keeper {
     if (m.t === 'ping') { if (!seat.away) return no; seat.away = undefined; return yes(); }
     if (m.t === 'bye') { this.leave(i); return yes(); }
     const leg = legOf(p);
+    if (m.t === 'skip') {
+      const voted = !!leg?.votes?.includes(i);
+      if (p.phase !== 'play' || m.no !== p.no || m.at !== p.legs.length - 1 || !alive(seat) || voted === !!m.on) return no;
+      leg.votes = m.on ? [...leg.votes ?? [], i] : leg.votes!.filter((x) => x !== i);
+      this.poll();
+      return yes();
+    }
     if (p.phase !== 'play' || m.no !== p.no || m.at !== p.legs.length - 1 || i !== p.turn || m.k !== leg.said.length) return no;
     if (m.t === 'pass') { this.lose(i, true); return yes(); }
     const list = this.book(askOf(leg));
@@ -125,7 +142,7 @@ export class Keeper {
     seat.fuel = fuel;
     if (fuel >= bar) { seat.fuel = fuel - bar; seat.won = (seat.won ?? 0) + 1; seat.hearts++; said.heart = true; }
     leg.said.push(said);
-    if (leg.said.length === list.answers.length) this.show(); else this.pass();
+    if (leg.said.length >= limitOf(list, living(p).length)) this.show(); else this.pass();
     return yes();
   }
 
@@ -139,7 +156,7 @@ export class Keeper {
       if (s.id === this.me.id || s.gone) continue;
       const quiet = (this.silent.get(s.id) ?? 0) + ms;
       this.silent.set(s.id, quiet);
-      if (!s.away && quiet >= AWAY) { s.away = true; changed = true; }
+      if (!s.away && quiet >= AWAY) { s.away = true; changed = true; this.poll(); }
     }
     if (p.phase === 'play' && this.book(askOf(legOf(p)))) {
       const seat = p.seats[p.turn];
@@ -207,7 +224,16 @@ export class Keeper {
     if (p.phase === 'lobby') { p.seats.splice(i, 1); return; }
     if (!played || p.phase === 'over') return;
     this.drop(i);
-    if (living(p).length < 2) { if (p.phase === 'play') this.show(); } else if (p.phase === 'play' && p.turn === i) this.pass();
+    if (living(p).length < 2) { if (p.phase === 'play') this.show(); return; }
+    if (p.phase === 'play' && p.turn === i) this.pass();
+    this.poll();
+  }
+  /** Whether enough of them want another question. */
+  private poll() {
+    const p = this.party, leg = legOf(p);
+    if (p.phase !== 'play' || (leg.votes ?? []).filter((i) => alive(p.seats[i])).length < votesFor(p)) return;
+    leg.skipped = true;
+    this.show();
   }
   /** Somebody drives no farther. */
   private drop(i: number) {
@@ -231,14 +257,15 @@ export class Keeper {
     return from;
   }
   /** The next one, on the same question. */
-  private pass() { const p = this.party; p.turn = this.next(p.turn); p.left = p.seconds * 1000; }
+  private pass() { const p = this.party; p.turn = this.next(p.turn); p.left = timeFor(p) * 1000; }
   /** The next question. */
   private ask(begin = false) {
     const p = this.party;
+    const skipped = legOf(p)?.skipped && alive(p.seats[p.turn]); // then it's still the turn of the same one
     p.legs.push({ q: this.deal(), said: [] });
-    if (!begin) p.turn = this.next(p.turn);
+    if (!begin && !skipped) p.turn = this.next(p.turn);
     p.phase = 'play';
-    p.left = p.seconds * 1000 + READ;
+    p.left = timeFor(p) * 1000 + READ;
   }
   /** Something else than the last few times, and big enough for everybody. */
   private deal(): number {
