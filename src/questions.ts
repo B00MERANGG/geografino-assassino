@@ -309,7 +309,7 @@ for (const a of money) {
 }
 
 // ---- Long lists of landmarks, made by scripts/landmarks.mjs. Each has a file of its own, fetched when it is asked. ----
-interface Long { also?: Record<string, string>; /** So many of them are famous. */ known?: number; more: [name: string, note: string, flag: string, keys: string][] }
+interface Long { also?: Record<string, string>; /** So many of them are famous. */ known?: number; more: [name: string, note: string, flag: string, keys: string][]; /** The rest of a very long one, as text: "TUNTataouine|other name;KENWote". */ rest?: string[] }
 const longFiles = import.meta.glob<Long>(['./data/landmarks/*.json', './data/cities/*.json'], { import: 'default' });
 const longOf = new Map([...Object.entries<string>(long.files).map(([k, f]) => [k, `landmarks/${f}`] as const), ...Object.entries<string>(cities).map(([k, f]) => [k, `cities/${f}`] as const)]);
 for (const [text] of long.fresh as string[][]) prompts.push({ topic: 'landmarks', kind: text, text: ask(text), answers: [] });
@@ -361,7 +361,8 @@ export async function fill(list: Prompt[]): Promise<void> {
   await Promise.all(list.map(async (p) => {
     const file = p.kind.includes(' ') && p.byHand === undefined ? longOf.get(p.kind) : undefined;
     if (!file) return;
-    const { also = {}, known: famous, more } = await longFiles[`./data/${file}.json`]();
+    const { also = {}, known: famous, more: first, rest = [] } = await longFiles[`./data/${file}.json`]();
+    const more = [...first, ...rest.flatMap((s) => s.split(';')).map((s): Long['more'][number] => { const [name, ...keys] = s.slice(3).split('|'); return [name, '', s.slice(0, 3), keys.join('|')]; })];
     if (p.byHand !== undefined) return; // asked for twice at once
     p.byHand = famous ? Math.min(famous, Math.floor(more.length / 2)) : p.answers.length;
     for (const a of p.answers) if (also[a.id]) a.keys.push(...also[a.id].split('|'));
@@ -415,6 +416,8 @@ export function forgive(answers: Reply[], text: string): Reply | undefined {
     }
     if (n < best) { best = n; found = [a]; } else if (n === best && n < 3) found.push(a);
   }
+  // In a list of thousands there is a small town one slip away from every famous city.
+  if (found.length > 1) { const at = answers.indexOf(found[0]); if (at < answers.length / 50 && answers.indexOf(found[1]) > at * 5 + 50) return found[0]; }
   if (found.length) return found.length === 1 ? found[0] : undefined;
   if (/^[^aeiouy]*$/.test(tries[0]) && /[a-z]/.test(tries[0])) return undefined; // a slip of the hand has no sound
   const names = answers.flatMap((a) => a.keys.map((k) => [k, a.id] as const));

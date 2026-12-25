@@ -36,6 +36,6 @@ describe('the questions of an expedition with friends', () => {
     expect(names('Name a capital city that starts with a letter from A to F').every((n) => /^[a-f]/i.test(n))).toBe(true);
     expect(names('Name a castle, palace or fort in the United Kingdom')).toContain('Windsor Castle');
     expect(names('Name a country in Oceania')).toContain('Fiji');
-    expect(names('Name a city that starts with C').every((n) => /^[CÇČ]/.test(n))).toBe(true);
+    expect(names('Name a city that starts with C').filter((n) => !n.normalize('NFD').toUpperCase().startsWith('C'))).toEqual([]);
   });
 });
