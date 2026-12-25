@@ -80,6 +80,8 @@ export interface Side {
   click?(hit: Hit | undefined, place?: LonLat): void;
   tick?(): void;
   pause?(on: boolean): void;
+  /** The computer was asleep for so long. */
+  slept?(ms: number): void;
   giveUp?(): void;
   /** The player leaves. When everything is answered and only the result was still to come, this is it. */
   wrap?(): void;
@@ -92,8 +94,15 @@ export interface Side {
 export const onMap = (kind: RoundKind | Mode) => kind === 'type' || kind === 'find' || kind === 'heat' || kind === 'explore' || kind === 'ghosts' || kind === 'clock';
 
 export const flagUrl = (c: { id: string }) => `${import.meta.env.BASE_URL}flags/${c.id}.svg`;
-export const flagImage = (c: { id: string }, alt = '') => el('img', { className: 'flag', src: flagUrl(c), alt });
+export function flagImage(c: { id: string }, alt = '') {
+  const img = el('img', { className: 'flag', src: flagUrl(c), alt });
+  // Lost on the way: once more, a little later.
+  img.onerror = () => { img.onerror = null; setTimeout(() => { img.src = `${flagUrl(c)}?again`; }, 1500); };
+  return img;
+}
 export const button = (text: string, onclick: () => void, className = 'solid') => el('button', { type: 'button', textContent: text, onclick, className });
+/** Two clicks within this many ms are one double click. */
+export const DOUBLE = 600;
 export const km = (n: number) => `${Math.round(n).toLocaleString('en')} km`;
 /** What to do with the map, in the word that suits the screen. */
 export const tap = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
@@ -362,8 +371,11 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     if (seen) li.append(thumb(c, i), el('span', { className: 'sr', textContent: li.title }));
     return li;
   }));
+  /** "Show answer" comes up where "Next" was: a second click there means the first button. */
+  let asked = 0;
   function next() {
     clearTimeout(timer);
+    asked = performance.now();
     shown = false;
     tries = 0;
     tried = [];
@@ -397,7 +409,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
       ...(shown ? [stamp(n, kind === 'capitals' ? capitalOf(c).split(' / ')[0] : c.name, `No. ${n + 1}`, good)] : [])],
     [el('h2', { textContent: title }), el('p', { textContent: shown ? about : `${plural(TRIES - tries, 'try', 'tries')} left` }),
       ...(wrong.length && !shown ? [el('p', { className: 'crossed' }, ...wrong.map((t) => el('s', { textContent: t })))] : []),
-      album(), shown ? button({ flags: 'Next flag', capitals: 'Next ticket', outline: 'Next shape' }[kind], next) : button('Show answer', () => settle(false), 'plain')], n !== onPage);
+      album(), shown ? button({ flags: 'Next flag', capitals: 'Next ticket', outline: 'Next shape' }[kind], next) : button('Show answer', () => { if (performance.now() - asked > DOUBLE) settle(false); }, 'plain')], n !== onPage);
     onPage = n;
     host.refresh();
   }
@@ -473,9 +485,12 @@ function bigger(host: SideHost): Side {
   while (streak < Math.min(saved?.streak ?? 0, STREAK - 1)) pair = sizePair(++streak, pair[1], random, pair[0]);
   let last: Country | undefined; // the wrong choice that ended it
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Chosen with the keyboard, so that is where it goes on. */
+  let byKeys = false;
   function show() {
     busy = false;
     draw();
+    if (byKeys) plate.querySelector<HTMLElement>('.pans button')?.focus();
   }
   function draw(chosen?: Country) {
     const large = pair[0].km2 > pair[1].km2 ? pair[0] : pair[1];
@@ -498,6 +513,7 @@ function bigger(host: SideHost): Side {
   function choose(c: Country) {
     if (busy || over) return;
     busy = true;
+    byKeys = !!plate.querySelector('.pans button:focus-visible');
     const other = c === pair[0] ? pair[1] : pair[0];
     play(c.km2 > other.km2 ? 'good' : 'bad');
     if (c.km2 > other.km2) {
@@ -539,7 +555,7 @@ function explore(host: SideHost): Side {
     map.redraw();
     if (!c) {
       plate.replaceChildren(el('p', { className: 'step', textContent: 'The atlas' }), el('h2', { textContent: 'Pick a country' }),
-        el('p', { textContent: 'Click the map, type a name, or let the globe decide.' }), button('Spin the globe', spin));
+        el('p', { textContent: `${tap()} the map, type a name, or let the globe decide.` }), button('Spin the globe', spin));
       return;
     }
     if (fly) map.flyToCountry(c);
@@ -556,7 +572,7 @@ function explore(host: SideHost): Side {
   show();
   return {
     kind: 'explore',
-    view: () => ({ score: String(countries.length), of: 'countries', ask: 'Look up a country', over: false }),
+    view: () => ({ score: String(countries.length), of: 'countries', ask: 'Look up a country, then Enter', over: false }),
     enter(text) {
       const c = readCountry(text, host);
       if (c) { host.clearInput(); show(c, true); }

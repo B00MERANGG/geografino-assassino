@@ -41,6 +41,8 @@ const settings: Settings = {
   mode: 'type', region: 'World', projection: 'globe', ...store.settings(),
 };
 if (!GAMES.some((g) => g.id === settings.mode)) settings.mode = 'type';
+if (settings.projection !== 'flat') settings.projection = 'globe';
+if (settings.theme !== 'light' && settings.theme !== 'dark') settings.theme = undefined;
 if (settings.region !== 'World' && !CONTINENTS.includes(settings.region)) settings.region = 'World';
 const themeName = () => settings.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
@@ -65,12 +67,14 @@ function closeButton(onclick: () => void) {
 }
 
 let toastTimer: ReturnType<typeof setTimeout>;
-function toast(text: string, ms = 1800) {
+/** `reload`: with a button for it. A part of the page that didn't arrive once, browsers don't fetch again. */
+function toast(text: string, ms = 1800, reload = false) {
   if (!text) { clearTimeout(toastTimer); $('toast').classList.remove('on'); return; }
   // The menu lies over the whole page, messages included.
   const over = menu.open ? menu : app;
   if ($('toast').parentElement !== over) over.append($('toast'));
   $('toast').textContent = text;
+  if (reload) $('toast').append(el('button', { type: 'button', textContent: 'Reload the page', onclick: () => location.reload() }));
   $('toast').classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
@@ -237,8 +241,9 @@ function answerClick(c: Country | undefined, hit: Hit | undefined) {
   missed.ids.add(c.id);
   play('bad');
   map.mark(c.id, 'wrong');
+  const here = game;
   setTimeout(() => {
-    if (!game || game.found.has(c.id) || game.failed.has(c.id) || game.status === 'over') return;
+    if (side || !game || game !== here || game.found.has(c.id) || game.failed.has(c.id) || game.status === 'over') return;
     map.mark(c.id, undefined);
   }, 900);
   if (game!.miss()) {
@@ -454,7 +459,7 @@ const ASLEEP = 90000;
 setInterval(() => {
   const gap = Date.now() - ticked;
   ticked += gap;
-  if (gap > ASLEEP) { watch.skip(gap); game?.sleep(gap); }
+  if (gap > ASLEEP) { watch.skip(gap); side?.slept?.(gap); game?.sleep(gap); }
   // A match goes on without you.
   if (side) { showTime(); if (!menu.open || facing) side.tick?.(); if (++ticks % 4 === 0) keepDaily(); return; }
   if (game?.status !== 'playing') return;
@@ -463,6 +468,8 @@ setInterval(() => {
 }, 250);
 window.addEventListener('pagehide', () => { save(); side?.wrap?.(); keepDaily(); remember(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); remember(); } });
+// Enter held down is one Enter, or it would run through the pages behind the first one.
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }, true);
 
 store.onTaken(() => {
   if (game?.status !== 'playing') return;
@@ -494,6 +501,8 @@ function load(g: Game) {
 
 /** Some games draw country shapes, which take a moment to arrive on a slow connection. */
 let shapesReady = false;
+/** The map didn't arrive: the next game that needs it asks for it again. */
+let lost = false;
 /** The game that opens as soon as it can. `asked`: in the menu, so closing the menu calls it off. */
 let waiting: { kind: GameId; asked: boolean; /** For its questions, not for the map. */ trip?: boolean; open(): void } | undefined;
 const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind === 'outline';
@@ -504,11 +513,16 @@ let practising: Practice | undefined;
 /** Playing with friends, or about to. */
 let facing = false;
 
+/** The day on which the open game began: at midnight it stays yesterday's. */
+let openedOn = today();
+
 function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practice) {
   waiting = undefined;
+  openedOn = today();
   // A room can turn to any game, so it needs the map as well.
   if (!shapesReady && (needsShapes(kind) || (friend !== undefined && kind !== 'soundings'))) {
     waiting = { kind, asked: menu.open, open: () => openSide(kind, ofTheDay, friend, back) };
+    if (lost) void loadMap();
     if (menu.open) { board.record(kind, 'Loading…'); $('best').textContent = 'Loading…'; } else toast('Loading the map…', 60000);
     return;
   }
@@ -525,7 +539,7 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
       waiting = undefined;
       app.classList.remove('opening');
       refreshMenu();
-      toast('The questions could not be loaded. Check your connection and try again.', 8000);
+      toast('The questions could not be loaded. Check your connection.', 60000, true);
     });
     return;
   }
@@ -593,14 +607,14 @@ function ending(squares: string, said: string): HTMLElement[] {
   const name = GAMES.find((g) => g.id === daily!.kind)!.name;
   const text = [`Geografino Assassino, ${name}, ${daily.day}`, `${said}, ${clock(watch.ms())}`, squares].filter(Boolean).join('\n');
   return [el('div', { className: 'ending' }, ...(squares ? [el('p', { className: 'squares', textContent: squares })] : []),
-    el('p', { textContent: 'That was today’s round. A new one tomorrow.' }), copyButton(text, 'solid'), el('button', { type: 'button', className: 'plain', textContent: 'My stats', onclick: () => showStats(daily?.kind) }))];
+    el('p', { textContent: daily.day === today() ? 'That was today’s round. A new one tomorrow.' : 'That was the round of the day before. Today’s is ready.' }), copyButton(text, 'solid'), el('button', { type: 'button', className: 'plain', textContent: 'My stats', onclick: () => showStats(daily?.kind) }))];
 }
 
 /** So that reloading the page comes back to the same game. */
 interface Open { /** The front page, with this game at the front. */ menu?: GameId; kind?: GameId; daily?: boolean; /** The day it was. */ day?: string; /** At the door of a room. */ friend?: boolean; practice?: Practice }
 function remember() {
   const open: Open = {
-    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily, day: daily?.day ?? today(), friend: side && facing,
+    menu: menu.open ? inFront : undefined, kind: side?.kind ?? (underway() ? game!.mode : undefined), daily: !!daily, day: daily?.day ?? openedOn, friend: side && facing,
     practice: side && practising ? { ...practising, state: side.state?.(), ms: watch.ms(), over: side.view().over } : undefined,
   };
   try { sessionStorage.setItem('geografino.open', JSON.stringify(open)); } catch { /* blocked storage */ }
@@ -663,7 +677,7 @@ const board = new Board($('board'), themes[themeName()], (id) => {
 /** The game at the front of the front page. */
 let inFront: GameId = settings.mode;
 board.onShow = (id) => { inFront = id; };
-board.onDay = () => { refreshMenu(); toast('Midnight: a new day of games'); };
+board.onDay = () => { refreshMenu(); if (menu.open) toast('Midnight: a new day of games'); };
 /** The player no longer wants the game that is still loading. */
 function callOff() { if (waiting?.asked) { waiting = undefined; refreshMenu(); } }
 const closeSetup = () => { if ($('setup').hidden) return false; $('setup').hidden = true; callOff(); board.focus(); return true; };
@@ -732,6 +746,8 @@ function newVisit() {
 }
 function openMenu(front?: GameId) {
   hold(true);
+  // A game that was still loading after a refresh would open over the menu.
+  if (waiting && !waiting.asked) { waiting = undefined; app.classList.remove('opening'); toast('', 0); }
   if (!side && game && game.status === 'playing') { game.pause(); save(); }
   side?.wrap?.();
   keepDaily();
@@ -811,7 +827,14 @@ $('resume').onclick = () => setPaused(false);
 $('skip').onclick = () => { game?.skip(); save(); refresh(); };
 let heldUp = false;
 $('giveUp').onclick = () => {
-  if (side) return side.giveUp?.();
+  if (side) {
+    if (!side.giveUp) return;
+    $('confirmText').textContent = 'You will see the answer, and the round is over.';
+    watch.hold(true);
+    confirmBox.showModal();
+    $('keepPlaying').focus();
+    return;
+  }
   if (!game) return;
   $('confirmText').textContent = `You have ${game.found.size} of ${game.total}. The ones you missed will be shown on the map.`;
   heldUp = game.status === 'playing';
@@ -821,8 +844,8 @@ $('giveUp').onclick = () => {
 };
 $('keepPlaying').onclick = () => confirmBox.close();
 // Also after Escape. The clock stood still while the question was open.
-confirmBox.addEventListener('close', () => { if (heldUp && game?.status === 'paused') game.play(); heldUp = false; refresh(); focusInput(); });
-$('confirmGiveUp').onclick = () => { finish(true); confirmBox.close(); };
+confirmBox.addEventListener('close', () => { if (side) watch.hold(false); if (heldUp && game?.status === 'paused') game.play(); heldUp = false; refresh(); focusInput(); });
+$('confirmGiveUp').onclick = () => { if (side) side.giveUp?.(); else finish(true); confirmBox.close(); };
 
 $('zoomIn').onclick = () => { map.zoomBy(1.8); focusInput(); };
 $('zoomOut').onclick = () => { map.zoomBy(1 / 1.8); focusInput(); };
@@ -903,7 +926,8 @@ window.addEventListener('resize', layout);
 window.visualViewport?.addEventListener('resize', layout);
 new ResizeObserver(layout).observe($('bar'));
 
-(async () => {
+async function loadMap() {
+  lost = false;
   try {
     // The coarse map first, so something shows quickly; then the detail.
     for (const n of [0, 3, 1, 2] as const) {
@@ -920,11 +944,14 @@ new ResizeObserver(layout).observe($('bar'));
     waiting = undefined;
     app.classList.remove('opening');
     refreshMenu();
-    toast('The map could not be loaded. Check your connection and reload.', 60000);
+    lost = true;
+    toast('The map could not be loaded. Check your connection.', 60000, true);
   }
-})();
+}
+void loadMap();
 
 countVisit();
+if (!store.keeps()) toast('This browser keeps nothing: your scores are gone when you close the page', 8000);
 
 if (import.meta.env.DEV) {
   const { makeBench } = await import('./bench');

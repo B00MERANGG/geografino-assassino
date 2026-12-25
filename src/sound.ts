@@ -176,7 +176,8 @@ export function soundSwitch(b: HTMLButtonElement) {
   b.onclick = () => {
     quiet = !quiet;
     store.saveQuiet(quiet);
-    if (quiet) void ctx?.suspend().catch(() => {});
+    // Closed for good: only suspended, the notes that were sounding would go on where they stopped.
+    if (quiet) { void ctx?.close().catch(() => {}); ctx = undefined; }
     show();
     play('good');
   };

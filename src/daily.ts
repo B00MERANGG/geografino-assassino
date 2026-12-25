@@ -36,10 +36,12 @@ export function drawOf(kind: RoundKind, day: string): Draw {
 export function copyButton(text: string, className = 'text') {
   const b = el('button', { type: 'button', className, textContent: 'Copy result' });
   const local = /(^|\.)localhost$|^[\d.]+$/.test(location.hostname);
+  let back: ReturnType<typeof setTimeout> | undefined;
+  const say = (t: string) => { b.textContent = t; clearTimeout(back); back = setTimeout(() => { b.textContent = 'Copy result'; }, 2500); };
   b.onclick = () => {
     if (!navigator.clipboard) { b.textContent = 'Needs an https page'; return; }
     navigator.clipboard.writeText(local ? text : `${text}\n${location.origin}${location.pathname}`)
-      .then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Copying was blocked'; });
+      .then(() => say('Copied'), () => say('Copying was blocked'));
   };
   return b;
 }

@@ -336,7 +336,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     const many = p0.seats.length, count = el('b'), of = el('span'), card = el('section', { className: 'question' }), seats = el('ul', { className: 'seats' }), task = el('p', { className: 'task' });
     task.setAttribute('aria-live', 'polite');
     seats.dataset.many = many > 5 ? 'yes' : '';
-    const box = el('input', { type: 'text', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', dir: 'auto' });
+    const box = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', dir: 'auto' });
     box.setAttribute('aria-label', 'Your answer');
     box.setAttribute('autocorrect', 'off');
     box.setAttribute('autocapitalize', 'off');
@@ -410,7 +410,11 @@ export function convoy(host: SideHost, invited?: string): Side {
       face.classList.toggle('low', p.phase === 'play' && ms <= 5000);
       if (myTurn()) {
         if (s <= 5 && s > 0 && s !== ticked) { ticked = s; play('tick'); }
-        if (offer && ms <= LAST) give(offer.id);
+        if (ms <= LAST && !outbox) {
+          // The bell counts as Enter.
+          const id = offer?.id ?? read(list()?.answers ?? [], box.value)?.id;
+          if (id && !legOf(p).said.some((x) => x.id === id)) give(id);
+        }
         sendTyping();
       }
     }

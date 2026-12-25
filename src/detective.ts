@@ -117,7 +117,7 @@ export const credit = () => el('p', { className: 'credit', innerHTML: 'Weather: 
 export function detective(host: SideHost): Side {
   const { map, plate } = host;
   const list = host.draw.deal(CITIES, CASES);
-  const saved = host.saved as { results: { km: number; got: number }[]; guesses: LonLat[]; helped: boolean; stage: string } | undefined;
+  const saved = host.saved as { results: { km: number; got: number }[]; guesses: LonLat[]; helped: boolean; stage: string; guess?: LonLat } | undefined;
   const results: { km: number; got: number }[] = saved?.results ?? [];
   let reports: string[] | undefined, silent = false, closed = false;
   let at = 0, helped = false, total = 0, minute = '';
@@ -134,7 +134,7 @@ export function detective(host: SideHost): Side {
       el('p', { className: 'step', textContent: `Case ${at + 1} of ${list.length}` }),
       el('h2', { textContent: stage === 'told' ? `${q.name}, ${byId.get(q.country)!.name}` : 'Where is this, right now?' }),
       ...(stage === 'told' ? [
-        el('p', { className: 'task', textContent: `${Math.round(r.km).toLocaleString('en')} km off: ${r.got} / ${MOST.toLocaleString('en')} points.` }),
+        el('p', { className: 'task', textContent: `${Math.round(r.km).toLocaleString('en')} km off: ${r.got.toLocaleString('en')} / ${MOST.toLocaleString('en')} points.` }),
         button(at + 1 < list.length ? 'Next case' : 'See the result', next),
       ] : guess ? [button('This is the place', settle)] : [el('p', { className: 'task', textContent: `Read the clues, then ${tap().toLowerCase()} the map. Up to 1,000 points: the closer, the more.` })]),
       ...clues(q, reports?.[at] ?? (silent ? 'No report today' : 'Calling…'), helped),
@@ -175,7 +175,10 @@ export function detective(host: SideHost): Side {
   map.reset();
   for (const r of results) total += r.got;
   if (results.length) { at = results.length - 1; stage = 'told'; since = -1000; next(); }
-  if (saved?.stage === 'look') helped = saved.helped;
+  if (saved?.stage === 'look') {
+    helped = saved.helped;
+    if (saved.guess) { guess = saved.guess; map.pins = [{ at: guess, colour: '#b9493a' }]; map.redraw(); }
+  }
   if (stage === 'look') draw();
   return {
     kind: 'clock',
@@ -191,6 +194,6 @@ export function detective(host: SideHost): Side {
     tick() { if (stage !== 'over' && local(new Date(), list[at].zone).text !== minute) draw(); },
     wrap() { if (stage === 'told' && at + 1 >= list.length) { since = -1000; next(); } },
     close() { closed = true; map.pins = []; },
-    state: () => ({ results, guesses, helped, stage }),
+    state: () => ({ results, guesses, helped, stage, guess }),
   };
 }

@@ -36,12 +36,14 @@ function write(key: string, value: unknown) {
 }
 
 export const store = {
+  /** False when the browser blocks storage, or has no room left. */
+  keeps(): boolean { try { localStorage.setItem(`${PREFIX}try`, '1'); localStorage.removeItem(`${PREFIX}try`); return true; } catch { return false; } },
   settings: (): Partial<Settings> => read<Settings>('settings') ?? {},
   saveSettings: (s: Settings) => write('settings', s),
   /** This browser is the maker's own, so its visits don't count. */
   skipsVisits: () => read<boolean>('skip-visits') === true,
   skipVisits: (skip: boolean) => write('skip-visits', skip || undefined),
-  game: () => read<Saved>('game'),
+  game: () => { const g = read<Saved>('game'); return Array.isArray(g?.found) ? g : undefined; },
   /** Only the window that played last may save the round; otherwise two open windows overwrite each other. */
   saveGame: (g: Saved) => { if (read<string>('owner') === WINDOW) write('game', g); },
   claim: () => { if (read<string>('owner') !== WINDOW) write('owner', WINDOW); },
@@ -53,11 +55,11 @@ export const store = {
   },
   quiet: () => read<boolean>('quiet') ?? false,
   saveQuiet: (q: boolean) => write('quiet', q),
-  trip: () => read<Trip>('trip'),
-  /** Never over a later day, or over a trip that went further: another window may be ahead of this one. */
+  trip: () => { const t = read<Trip>('trip'); return Array.isArray(t?.results) ? t : undefined; },
+  /** Never over a later day, or over a trip that went further: another window may be ahead of this one. Unless that day is still to come: then the clock was wrong. */
   saveTrip(t: Trip) {
-    const old = read<Trip>('trip');
-    if (!old || (old.day === t.day ? old.results.length <= t.results.length : old.day < t.day)) write('trip', t);
+    const old = this.trip();
+    if (!old || (old.day === t.day ? old.results.length <= t.results.length : old.day < t.day || old.day > dayOf())) write('trip', t);
   },
   record: (key: string): number | undefined => read<Record<string, number>>('records')?.[key],
   /** Keep the better of the old record and `value`, and return it. */
@@ -81,7 +83,7 @@ export const store = {
   /** Never over a later day, or over the finished round: another window may be ahead of this one. */
   saveDaily(kind: string, r: DailyRound) {
     const all = read<Record<string, DailyRound>>('daily'), old = all?.[kind];
-    if (!old || (old.day === r.day ? r.over || !old.over : old.day < r.day)) write('daily', { ...all, [kind]: r });
+    if (!old || (old.day === r.day ? r.over || !old.over : old.day < r.day || old.day > dayOf())) write('daily', { ...all, [kind]: r });
   },
   /** The days on which something was played, oldest first. */
   days: (): string[] => read<string[]>('days') ?? [],

@@ -65,6 +65,7 @@ button .fill { fill: currentColor; stroke: none; }
 
 #toast { position: absolute; top: var(--bar); left: 50%; translate: -50% -100%; max-width: 100%; padding: 9px 18px 10px; background: var(--ink); color: var(--paper); font-weight: 560; transition: translate .18s ease-out; pointer-events: none; z-index: 2; }
 #toast.on { translate: -50% 0; }
+@media (max-width: 379px) { .side #scoreTotal { font-size: 12px; } .which select { font-size: 19px; } } #toast { overflow-wrap: anywhere; } #toast button { margin-left: 12px; padding: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; pointer-events: auto; }
 
 /* ---- Map tools ---- */
 #controls { position: absolute; right: 0; bottom: calc(var(--foot) + 20px + env(safe-area-inset-bottom)); display: grid; background: var(--paper); border: 1.5px solid var(--ink); border-right: 0; z-index: 1; }
@@ -436,6 +437,7 @@ dialog::backdrop { background: transparent; }
 .stops .new::before { background: none; box-shadow: inset 0 0 0 1.5px var(--pale); }
 #board .tally { position: absolute; right: 26px; top: 22px; height: 36px; padding: 0; color: var(--dim); font-size: 14px; }
 .tally b { color: var(--pale); font-weight: 700; } .tally:enabled { text-decoration: underline; text-underline-offset: 4px; }
+@media (min-width: 701px) and (max-width: 1099px) and (max-height: 780px) { .scene, .game .why, #board .tally { display: none; } .game { top: 46%; } }
 @media (max-height: 560px) and (orientation: landscape) { .fact, .scene, .game .why { display: none; } .game { top: 52%; } #board nav { bottom: 4px; } }
 .pin { transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
 .scene .pin path { fill: #24180f; stroke: none; }
@@ -758,6 +760,7 @@ label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0
 .room.words { font: 700 clamp(34px, 5vw, 60px)/1.05 var(--water); font-stretch: 100%; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
 .elsewhere { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
 /* Reloading in the middle of a game: nothing of another one while the map is on its way. */
+#app.opening #paused { display: none; }
 #app.opening :is(#score, #middle, #timer, #pause, #giveUp, #progress > *) { visibility: hidden; }
 /* The score of a big round lies over the right edge, or the foot of a phone. */
 #app:has(#results:not([hidden])) #controls { right: 360px; border-right: 1.5px solid var(--ink); }

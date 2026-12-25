@@ -54,7 +54,7 @@ export function expedition(host: SideHost): Side {
   card.setAttribute('aria-live', 'polite');
   /** A misspelled answer waits here until the player says yes. */
   let offer: { text: string; id: string } | undefined;
-  const box = el('input', { type: 'text', placeholder: 'Type one answer', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', dir: 'auto' });
+  const box = el('input', { type: 'text', maxLength: 80, placeholder: 'Type one answer', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', dir: 'auto' });
   box.setAttribute('aria-label', 'Your answer');
   box.setAttribute('autocorrect', 'off');
   box.setAttribute('autocapitalize', 'off');
@@ -158,7 +158,8 @@ export function expedition(host: SideHost): Side {
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: results.length < STOPS ? 'Next question' : 'See your trip', onclick: ask })));
     drawPips();
     host.refresh();
-    const at = total(), go = () => { me.to(at, () => { if (id) camp(at, p, id, true); }); focus(); };
+    const at = total();
+    go = () => { me.to(at, () => { if (id) camp(at, p, id, true); }); focus(); };
     if (id && id === best.id) {
       play(6);
       show = rarest(root, nameOf(p, id), `+${far(got)}`, () => { show = undefined; scraps(root, label, r.colour, 90); go(); });
@@ -169,6 +170,9 @@ export function expedition(host: SideHost): Side {
     if (id) scraps(root, label, r.colour, [0, 0, 8, 18, 36, 64][Math.min(5, level)]);
     go();
   }
+  /** The menu ends the show of the rarest answer, and the car drives on. */
+  let go = () => {};
+  const cut = () => { if (!show) return; show(); show = undefined; go(); };
   /** One question of the finished trip. All its answers unfold below it; until the trip is over they stay secret. */
   function stopOf(p: Prompt, r: { id?: string; km: number }) {
     const box = el('details', { name: 'stops' }, el('summary', {}, dot(r.km),
@@ -196,7 +200,7 @@ export function expedition(host: SideHost): Side {
     ]) facts.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
     const seal = stamp(Number(day.slice(-2)), passed ? passed[1] : 'The driveway', new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), true, 'Got as far as');
     const text = `Geografino Assassino, ${day}\n${results.map((r) => rank(r.km).square).join('')} ${far(sum)} / ${far(FARTHEST)}`;
-    card.replaceChildren(el('p', { className: 'step', textContent: 'That’s today’s trip. A new one tomorrow.' }),
+    card.replaceChildren(el('p', { className: 'step', textContent: day === today() ? 'That’s today’s trip. A new one tomorrow.' : 'That was the trip of the day before. Today’s is ready.' }),
       el('div', { className: 'arrival' }, el('h2', { className: 'sum' }, far(sum), el('small', { textContent: ` / ${far(FARTHEST)}` })), seal),
       facts,
       el('div', { className: 'row' }, el('button', { type: 'button', className: 'go', textContent: 'My passport', onclick: () => host.passport() }), el('button', { type: 'button', className: 'text', textContent: 'My stats', onclick: () => host.stats() }), copyButton(text)),
@@ -217,15 +221,17 @@ export function expedition(host: SideHost): Side {
     tick() {
       if (!since) return;
       showClock();
-      if (remaining()) keepClock(); else settle(offer?.id); // the bell counts as a yes to "Did you mean"
+      if (remaining()) keepClock(); else settle(offer?.id ?? read(list[results.length].answers, box.value)?.id); // the bell counts as Enter, and as a yes to "Did you mean"
     },
     pause(on) {
+      if (on) cut();
       if (!over() && !answered) {
         if (on) { left = remaining(); since = 0; } else if (!since) since = performance.now();
       }
       if (!on && !show) focus();
     },
-    wrap() { if (answered && results.length >= STOPS) { show?.(); ask(); } },
+    wrap() { if (answered && results.length >= STOPS) { cut(); ask(); } },
+    slept(ms) { if (since) since += ms; },
     close() { show?.(); keepClock(); since = 0; me.stop(); },
   };
 }

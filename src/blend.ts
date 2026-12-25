@@ -2,7 +2,7 @@
 import { TRIES } from './game';
 import { el } from './dom';
 import { seeded, shuffle, type Random } from './random';
-import { allFlags, button, flagUrl, placeById, plural, readCountry, readFlag, type Side, type SideHost } from './side';
+import { DOUBLE, allFlags, button, flagUrl, placeById, plural, readCountry, readFlag, type Side, type SideHost } from './side';
 import { store } from './storage';
 import { finishRound, watch } from './watch';
 import { newSeed } from './daily';
@@ -285,12 +285,13 @@ export function blender(host: SideHost): Side {
     at = 0;
     show();
   }
+  let shownAt = 0;
   function show() {
     wrong = 0; named = {}; tried = [];
     host.toast('', 0);
     settled = late = false;
     left = LEVELS[level!].ms;
-    last = performance.now();
+    shownAt = last = performance.now();
     picture = sewn(mix(rounds[at]));
     draw(true);
   }
@@ -309,7 +310,7 @@ export function blender(host: SideHost): Side {
       el('h2', { textContent: !settled ? 'Which three flags are in it?' : n === PARTS.length ? 'You got all three' : late ? 'Out of time' : 'It was made of these' }),
       el('ul', { className: 'parts' }, ...PARTS.map(part)),
       ...(settled ? [button(at + 1 < rounds.length ? 'Next flag' : 'See the result', next)]
-        : [el('p', { textContent: `In any order. ${plural(TRIES - wrong, 'wrong guess', 'wrong guesses')} left.` }), button('Show answer', () => settle(), 'plain')])], turn);
+        : [el('p', { textContent: `In any order. ${plural(TRIES - wrong, 'wrong guess', 'wrong guesses')} left.` }), button('Show answer', () => { if (performance.now() - shownAt > DOUBLE) settle(); }, 'plain')])], turn);
     host.refresh();
   }
   function settle(time = false) {
