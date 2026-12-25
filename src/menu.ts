@@ -8,7 +8,7 @@ import type { Mode } from './game';
 import { WorldMap, type Palette } from './map';
 import { pick, shuffle } from './random';
 import { factOf } from './facts';
-import { lands } from './lands';
+import { usualLands } from './lands';
 import { heatColour, route, routePair, today, type RoundKind } from './rounds';
 import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
 import { RAD, byId, countries, dot, type Country, type Level } from './world';
@@ -158,7 +158,7 @@ function capitals(): Scene {
 }
 
 function flags(): Scene {
-  const deck = shuffle([...countries, ...lands]).slice(0, 24);
+  const deck = shuffle([...countries, ...usualLands]).slice(0, 24);
   const cards = [0, 1, 2].map(() => el('img', { alt: '' }));
   let i = 0;
   const step = () => {

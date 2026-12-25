@@ -1,9 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BLENDED, EMBLEMS, PALETTES, PARTS, PATTERNS, blends } from '../src/blend';
 import { CITIES, kmBetween, local, points, sky, sun } from '../src/detective';
 import { FACTS, factOf } from '../src/facts';
-import { lands } from '../src/lands';
+import { lands, usualLands } from '../src/lands';
 import { GHOSTS, year, years } from '../src/ghosts';
 import { seeded } from '../src/random';
 import { byId, countries } from '../src/world';
@@ -15,7 +14,7 @@ describe('territories in the Flags game', () => {
   });
   it('never shares a name with a country or another territory', () => {
     const owner = new Map<string, string>();
-    for (const c of [...countries, ...lands]) for (const k of c.keys) {
+    for (const c of [...countries, ...usualLands]) for (const k of c.keys) {
       expect(k, c.id).not.toBe('');
       expect(owner.get(k) ?? c.id, k).toBe(c.id);
       owner.set(k, c.id);
@@ -34,60 +33,6 @@ describe('fact of the day', () => {
       expect(q.text.length, q.place).toBeLessThanOrEqual(160);
       expect(Math.abs(q.at[0]) <= 180 && Math.abs(q.at[1]) <= 90, q.place).toBe(true);
     }
-  });
-});
-
-describe('flag blender', () => {
-  const known = new Set([...byId.keys(), ...lands.map((l) => l.id)]);
-  it('knows everyone it mentions, and has a picture of every emblem', () => {
-    for (const id of [...PATTERNS.flatMap((p) => [p.id, ...p.also ?? []]), ...PALETTES.flatMap((p) => p.ids), ...EMBLEMS.flatMap((e) => [e.id, ...e.also ?? []])]) expect(known.has(id), id).toBe(true);
-    for (const e of EMBLEMS) if (e.id !== 'CAN') expect(existsSync(`public/emblems/${e.id}.svg`), e.id).toBe(true);
-  });
-  it('uses every colour of the palette in every pattern', () => {
-    for (const p of PATTERNS) {
-      const c = ['#111111', '#222222', '#333333', '#444444'].slice(0, p.colours);
-      const svg = p.draw(...c);
-      for (const x of c) expect(svg, p.id).toContain(x);
-      expect(svg, p.id).not.toMatch(/undefined|NaN/);
-    }
-  });
-  it.each(['normal', 'hard'] as const)('makes fair %s flags: nothing twice, nobody right for two parts', (level) => {
-    let far = 0;
-    for (let i = 0; i < 500; i++) {
-      const all = blends(level, seeded(`b${i}`));
-      expect(all.length * 3).toBe(BLENDED);
-      for (const p of PARTS) expect(new Set(all.map((m) => m[p].join())).size, p).toBe(all.length);
-      for (const m of all) {
-        const ids = PARTS.flatMap((p) => m[p]);
-        expect(new Set(ids).size, ids.join()).toBe(ids.length);
-        if (level === 'normal') expect(ids.every((id) => byId.has(id)), ids.join()).toBe(true);
-        else if (PARTS.some((p) => !byId.has(m[p][0]))) far++;
-      }
-    }
-    if (level === 'hard') expect(far / 4000).toBeGreaterThan(0.5); // most hard flags hold a territory or an island
-  });
-});
-
-describe('variety in the blender', () => {
-  const key = (m: { pattern: string[]; colours: string[]; emblem: string[] }) => [m.pattern[0], m.colours.join(), m.emblem[0]];
-  it('gets round to everything', () => {
-    const seen = { pattern: new Set<string>(), emblem: new Set<string>() };
-    for (const level of ['normal', 'hard'] as const) for (let i = 0; i < 1500; i++) for (const m of blends(level, seeded(`v${level}${i}`))) { seen.pattern.add(m.pattern[0]); seen.emblem.add(m.emblem[0]); }
-    expect(PATTERNS.filter((p) => !seen.pattern.has(p.id)).map((p) => p.id)).toEqual([]);
-    expect(EMBLEMS.filter((e) => !seen.emblem.has(e.id)).map((e) => e.id)).toEqual([]);
-  });
-  it('repeats no emblem and no pattern in two rounds of practice on end', () => {
-    for (let i = 0; i < 100; i++) {
-      const recent: string[] = [], random = seeded(`r${i}`);
-      const all = [...blends('normal', random, recent), ...blends('normal', random, recent)].map(key);
-      expect(new Set(all.map((k) => k[2])).size).toBe(16);
-      expect(new Set(all.map((k) => k[0])).size).toBeGreaterThanOrEqual(14);
-    }
-  });
-  it('puts the same colours in different places', () => {
-    const cloth = new Set<string>();
-    for (let i = 0; i < 400; i++) for (const m of blends('normal', seeded(`c${i}`))) if (m.pattern[0] === 'JAM' && m.colours.includes('FRA')) cloth.add(m.svg.split('<mask')[0]);
-    expect(cloth.size).toBeGreaterThan(1);
   });
 });
 

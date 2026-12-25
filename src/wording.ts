@@ -20,6 +20,7 @@ const EXACT: Record<string, string> = {
   'A region of France, from today’s map or an old one': 'Name a region of France, new or old',
   'One of the seven wonders, ancient or new': 'Name one of the Seven Wonders, ancient or new',
   'One of the fourteen mountains above 8,000 metres': 'Name one of the 14 mountains taller than 8,000 metres',
+  'An island of Indonesia': 'Name an Indonesian island',
   'A mountain that isn’t in the Himalayas': 'Name a mountain outside the Himalayas',
   'A river at least 1,000 km long': 'Name a river longer than 1,000 km',
   'A strait or a canal between seas': 'Name a strait or canal that ships squeeze through',

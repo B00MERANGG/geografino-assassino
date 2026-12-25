@@ -1,18 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="600" viewBox="0 0 180 120">
-<rect width="180" height="120" fill="#000"/>
-<rect width="180" height="80" fill="#fff"/>
-<rect width="180" height="40" fill="#ce1126"/>
-<g id="s" fill="#007a3d">
-<g id="f">
-<g id="t">
-<path d="M54,47v13h8" transform="rotate(18,54,47)" id="o"/>
-<use xlink:href="#o" x="-108" transform="scale(-1,1)"/>
-</g>
-<use xlink:href="#t" transform="rotate(72,54,60)"/>
-</g>
-<use xlink:href="#t" transform="rotate(-72,54,60)"/>
-<use xlink:href="#f" transform="rotate(144,54,60)"/>
-</g>
-<use xlink:href="#s" x="72"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 180 120">
+<path fill="#000" d="M0 0h180v120H0z"/>
+<path fill="#fff" d="M0 0h180v80H0z"/>
+<path fill="#007a3d" d="M0 0h180v40H0z"/>
+<g fill="#ce1126"><polygon transform="translate(45,61)" points="0.00,-12.00 2.69,-3.71 11.41,-3.71 4.36,1.42 7.05,9.71 0.00,4.58 -7.05,9.71 -4.36,1.42 -11.41,-3.71 -2.69,-3.71"/><polygon transform="translate(90,61)" points="0.00,-12.00 2.69,-3.71 11.41,-3.71 4.36,1.42 7.05,9.71 0.00,4.58 -7.05,9.71 -4.36,1.42 -11.41,-3.71 -2.69,-3.71"/><polygon transform="translate(135,61)" points="0.00,-12.00 2.69,-3.71 11.41,-3.71 4.36,1.42 7.05,9.71 0.00,4.58 -7.05,9.71 -4.36,1.42 -11.41,-3.71 -2.69,-3.71"/></g>
 </svg>

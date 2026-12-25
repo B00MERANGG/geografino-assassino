@@ -14,7 +14,7 @@ import { prepareTrip, tripReady } from './expedition';
 import { FARTHEST, STOPS } from './questions';
 import { SOLVED } from './detective';
 import { Board, GAMES, type GameId } from './menu';
-import { flagged, onMap, startSide, type Side } from './side';
+import { FLAG_SETS, flagged, isFlagSet, onMap, startSide, type FlagSet, type Side } from './side';
 import { fillPassport } from './passport';
 import { fillStats } from './stats';
 import { hold, hush, play, soundSwitch } from './sound';
@@ -37,13 +37,17 @@ const confirmBox = $<HTMLDialogElement>('confirm');
 const touchFirst = matchMedia('(pointer: coarse)');
 const narrow = matchMedia('(max-width: 700px)');
 
-const settings: Settings = {
+/** `flagSet`: what the Flags game asks instead of a region. */
+const settings: Settings & { flagSet?: FlagSet } = {
   mode: 'type', region: 'World', projection: 'globe', ...store.settings(),
 };
 if (!GAMES.some((g) => g.id === settings.mode)) settings.mode = 'type';
 if (settings.projection !== 'flat') settings.projection = 'globe';
 if (settings.theme !== 'light' && settings.theme !== 'dark') settings.theme = undefined;
 if (settings.region !== 'World' && !CONTINENTS.includes(settings.region)) settings.region = 'World';
+if (!isFlagSet(settings.flagSet)) settings.flagSet = undefined;
+/** Where the questions of a game come from. Only Flags has more than the regions. */
+const whereOf = (kind: Mode | RoundKind): Region | FlagSet => (kind === 'flags' && settings.flagSet) || settings.region;
 const themeName = () => settings.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 const map = new WorldMap($<HTMLCanvasElement>('map'), themes[themeName()]);
@@ -508,7 +512,7 @@ let waiting: { kind: GameId; asked: boolean; /** For its questions, not for the 
 const needsShapes = (kind: GameId) => onMap(kind) || kind === 'route' || kind === 'outline';
 
 /** The round of practice that is open: enough to have it back after a reload. */
-interface Practice { seed: string; region: Region; state?: unknown; ms: number; over: boolean }
+interface Practice { seed: string; region: Region | FlagSet; state?: unknown; ms: number; over: boolean }
 let practising: Practice | undefined;
 /** Playing with friends, or about to. */
 let facing = false;
@@ -545,7 +549,7 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
   }
   side?.wrap?.();
   keepDaily();
-  practising = !ofTheDay && friend === undefined && kind !== 'soundings' ? back ?? { seed: newSeed(), region: settings.region, ms: 0, over: false } : undefined;
+  practising = !ofTheDay && friend === undefined && kind !== 'soundings' ? back ?? { seed: newSeed(), region: whereOf(kind), ms: 0, over: false } : undefined;
   facing = friend !== undefined;
   app.classList.remove('opening');
   side?.close();
@@ -559,8 +563,9 @@ function openSide(kind: GameId, ofTheDay = false, friend?: string, back?: Practi
   scene(kind, friend === undefined && onMap(kind), friend === undefined && kind === 'soundings');
   const day = today(), saved: { state?: unknown; ms: number; over: boolean; said?: string } | undefined = ofTheDay ? store.daily(kind, day) : back?.state ? back : undefined;
   daily = ofTheDay && !isBig(kind) ? { kind, day, said: saved?.said } : undefined;
+  const where = ofTheDay ? 'World' : practising?.region ?? whereOf(kind);
   const host = {
-    map, matcher, plate: $('plate'), region: ofTheDay ? 'World' as const : practising?.region ?? settings.region, draw: daily ? drawOf(daily.kind, day) : practiceOf(practising?.seed ?? newSeed()), saved: saved?.state, ending, toast, refresh, colour: (c: Pick<Country, 'continent'>) => themes[themeName()].continents[c.continent],
+    map, matcher, plate: $('plate'), region: CONTINENTS.find((k) => k === where) ?? 'World' as const, set: isFlagSet(where) ? where : undefined, draw: daily ? drawOf(daily.kind, day) : practiceOf(practising?.seed ?? newSeed()), saved: saved?.state, ending, toast, refresh, colour: (c: Pick<Country, 'continent'>) => themes[themeName()].continents[c.continent],
     flash: (good: boolean, colour?: string, mute?: boolean) => flash(good ? 'good' : 'bad', colour, mute),
     clearInput() { input.value = ''; },
     menu: () => openMenu(),
@@ -653,14 +658,14 @@ function practise(some: Country[]) {
   focusInput();
 }
 
-const regionSize = (r: string | number) => countries.filter((c) => r === 'World' || c.continent === r).length;
+const regionSize = (r: string) => (isFlagSet(r) ? FLAG_SETS[r].length : countries.filter((c) => r === 'World' || c.continent === r).length);
 
-for (const [value, label] of [['World', 'The whole world'], ...CONTINENTS.map((k) => [k, k])] as [Region, string][]) {
-    const radio = el('input', { type: 'radio', name: 'region', value, checked: settings.region === value });
-    radio.addEventListener('change', () => { settings.region = value; store.saveSettings(settings); refreshMenu(); });
+for (const [value, label] of [['World', 'The whole world'], ...CONTINENTS.map((k) => [k, k]), ...Object.keys(FLAG_SETS).map((k) => [k, k])] as [Region | FlagSet, string][]) {
+    const radio = el('input', { type: 'radio', name: 'region', value });
+    radio.addEventListener('change', () => { settings.flagSet = isFlagSet(value) ? value : undefined; settings.region = isFlagSet(value) ? 'World' : value; store.saveSettings(settings); refreshMenu(); });
     const item = el('label', {}, radio, el('span', { textContent: label }));
     item.append(el('em', { textContent: String(regionSize(value)) }));
-    if (value !== 'World') item.style.setProperty('--c', themes.light.continents[value]);
+    if (isFlagSet(value)) item.style.gridColumn = '1 / -1'; else if (value !== 'World') item.style.setProperty('--c', themes.light.continents[value]);
     $('regionChoice').append(item);
 }
 
@@ -694,7 +699,7 @@ function bestText(id: GameId): string {
     const said = [normal === undefined ? '' : `${normal} / ${BLENDED} on normal`, hard === undefined ? '' : `${hard} / ${BLENDED} on hard`].filter(Boolean).join(', ');
     return said && `Best: ${said}`;
   }
-  const record = store.record(needsSetup(id) ? `${id}|${settings.region}` : id);
+  const record = store.record(needsSetup(id) ? `${id}|${whereOf(id)}` : id);
   const unit: Partial<Record<GameId, string>> = { soundings: ` / ${FARTHEST.toLocaleString('en')} km`, heat: record === 1 ? ' guess' : ' guesses, 1 is the best possible', size: ` / ${STREAK} in a row`, clock: ` / ${SOLVED.toLocaleString('en')} points`, ghosts: ` / ${HAUNTED}`, capitals: ' / 10', flags: ' / 10', outline: ' / 10' };
   if (id === 'route' && record !== undefined) return record ? `Best: ${record} more than the shortest way` : 'Best: the shortest way';
   return record === undefined ? '' : `Best: ${(id === 'size' ? Math.min(STREAK, record) : record).toLocaleString('en')}${unit[id] ?? ''}`;
@@ -717,7 +722,9 @@ function refreshMenu() {
   $('start').className = DAILY.has(mode) ? 'text' : 'solid';
   // The Flags game has more to it than countries.
   for (const radio of document.querySelectorAll<HTMLInputElement>('#regionChoice input')) {
-    const n = mode === 'flags' ? flagged(radio.value as Region).flat().length : regionSize(radio.value);
+    const set = isFlagSet(radio.value), n = mode === 'flags' && !set ? flagged(radio.value as Region).flat().length : regionSize(radio.value);
+    radio.checked = radio.value === whereOf(mode);
+    radio.parentElement!.hidden = set && mode !== 'flags';
     radio.parentElement!.querySelector('em')!.textContent = String(n);
   }
   const played = store.played();

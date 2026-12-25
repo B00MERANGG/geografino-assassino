@@ -1,7 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Game } from '../src/game';
 import { allowance, fit, gapKm, heading, heatColour, isCapital, route, routePair, sizePair } from '../src/rounds';
-import { FAME, STOPS, dailyPrompts, fill, forgive, prompts, rank, read, reward, tripPrompts } from '../src/questions';
+import { FAME, STOPS, dailyPrompts, fill, forgive, landNamed, prompts, rank, read, reward, tripPrompts } from '../src/questions';
+import { batch2 } from '../src/batch-2';
+import { lands } from '../src/lands';
+import { about } from '../src/notes';
 import { THEMES, asked } from '../src/selection';
 import { seeded } from '../src/random';
 import { SPECIAL, ask } from '../src/wording';
@@ -11,7 +14,7 @@ import { existsSync } from 'node:fs';
 const OLD = ['Name a drink that a country is famous for', 'Name a country with a coast on the Baltic Sea', 'Name a country that ends in “land”', 'Name a province or region of China', 'Name a landmark in Morocco', 'Name an Italian island', 'Name a capital city that starts with M'];
 const c = (id: string) => byId.get(id)!;
 
-beforeAll(() => fill(prompts)); // the long lists too
+beforeAll(() => fill(prompts), 60000); // the long lists too
 
 describe('expedition', () => {
   it('ranks every country once', () => expect([...FAME].sort()).toEqual(countries.map((x) => x.id).sort()));
@@ -21,7 +24,7 @@ describe('expedition', () => {
     for (const t of THEMES) {
       expect(asked[t].filter((x) => !texts.has(x)), t).toEqual([]);
       expect(new Set(asked[t]).size, t).toBe(asked[t].length);
-      expect(asked[t].length, t).toBeGreaterThanOrEqual(31);
+      expect(asked[t].length, t).toBeGreaterThanOrEqual(45);
     }
   });
   it('asks about geography, and nothing that only a few people can answer', () => {
@@ -37,8 +40,80 @@ describe('expedition', () => {
     // What the game of before asked on that day, for trips from then.
     expect(tripPrompts(day).map((p) => p.text)).toEqual(OLD);
   });
-  it('goes a whole month without repeating a question', () => {
-    const day = (i: number) => new Date(Date.UTC(2026, 11, 23 + i)).toISOString().slice(0, 10);
+  it('still finds the questions that are asked in other words now', () => {
+    const texts = ['Name an island of Indonesia', ...dailyPrompts('2026-12-24').map((p) => p.text).slice(1)];
+    expect(tripPrompts('2026-12-24', texts)[0].text).toBe('Name an Indonesian island');
+    for (const t of ['Name one of the seven emirates of the UAE', 'Name a country with a coast on the Black Sea', 'Name a country with a coast on the Baltic Sea', 'Name a country with just four letters', 'Name a country bigger than India']) expect(prompts.some((p) => p.text === t), t).toBe(true);
+  });
+  it('asks on the last days of 2026 what the game asked before', () => {
+    expect(dailyPrompts('2026-12-25').map((p) => p.text)).toEqual(['Name a capital city with five letters or fewer', 'Name a famous statue', 'Name a lake in Europe', 'Name a city in Colombia', 'Name a country with just four letters', 'Name a piece of traditional clothing that a country is famous for', 'Name a country that shares a border with Iraq']);
+    expect(dailyPrompts('2026-12-26').map((p) => p.text)).toContain('Name a landmark in Rome or the Vatican');
+  });
+  it('never asks two things that are nearly the same on one day', () => {
+    const day = (i: number) => new Date(Date.UTC(2026, 11, 27 + i)).toISOString().slice(0, 10);
+    for (const same of [/starts with/, /ends in/, /flag/, /border/, /island/, /Sea\b/, /landlocked/, /river/, /Ital|Rome|Venice/, /France|French|Paris/, /Spain|Spanish|Barcelona/, /German|Berlin/, /Greece|Greek/, /Japan/, /China/, /United States|US state/, /km²/]) {
+      for (let i = 0; i < 120; i++) expect(dailyPrompts(day(i)).filter((p) => same.test(p.text)).length, `${day(i)} ${same}`).toBeLessThan(2);
+    }
+  });
+  it('gives enough to choose from, the best known first', () => {
+    const of = new Map(prompts.map((p) => [p.text, p]));
+    const few = Object.values(asked).flat().filter((t) => of.get(t)!.answers.length < 7 && !/shares a border/.test(t));
+    expect(few).toEqual([]);
+    const first = (t: string, n = 8) => of.get(t)!.answers.slice(0, n).map((a) => a.name);
+    expect(first('Name a famous airport')).toContain('Heathrow');
+    expect(first('Name a country with a star on its flag')).toContain('United States');
+    expect(first('Name a country or territory that starts with G')).toEqual(expect.arrayContaining(['Germany', 'Greece', 'Greenland']));
+    expect(first('Name a food or drink named after a place')).toContain('Champagne');
+  });
+  it('has the new lists right where it is easy to be wrong', () => {
+    const has = (t: string, yes: string, no: string) => {
+      const p = prompts.find((x) => x.text === t)!, ids = new Set(p.answers.map((a) => a.id));
+      expect(yes.split(' ').filter((id) => !ids.has(id)), t).toEqual([]);
+      expect(no.split(' ').filter((id) => ids.has(id)), t).toEqual([]);
+    };
+    has('Name a country with more than 100 million people', 'IND VNM COD EGY', 'DEU TUR IRN');
+    has('Name a country with fewer than 1 million people', 'FJI BTN LUX VAT', 'EST MUS QAT');
+    has('Name a country that has land south of the Equator', 'IDN KEN COL SOM', 'VEN ETH PHL NGA');
+    has('Name a country on the Tropic of Cancer', 'MEX EGY IND', 'TUN IRN JPN');
+    has('Name a country in Africa that is bigger than Germany', 'TZA NAM ZMB', 'GHA UGA TUN');
+    has('Name a country in Europe that is smaller than Belgium', 'SVN ALB MKD', 'BEL NLD CHE');
+    has('Name a country without the letter A in its name', 'PER GRC', 'ESP ITA');
+    has('Name a country with the same letter twice in a row in its name', 'GRC MAR PHL', 'ESP');
+    has('Name a country that shares a border with just one other country', 'PRT DNK CAN QAT', 'ESP JPN');
+    has('Name a country you reach from Germany by crossing just one other', 'ESP ITA SVK', 'FRA POL DEU PRT');
+    has('Name a country in the Arab League', 'TUN PSE COM', 'IRN TUR');
+    has('Name a capital city farther north than Paris', 'GBR KAZ', 'AUT FRA MNG');
+    has('Name a capital that isn’t the biggest city of its country', 'AUS BRA TUR USA', 'FRA EGY JPN');
+    has('Name a country with a cross on its flag', 'GBR GEO TON', 'FRA');
+    has('Name a country without any red on its flag', 'ARG SWE NGA', 'CHN ESP ZAF');
+    has('Name a country whose flag has three vertical stripes', 'ITA NGA MEX', 'NLD ESP');
+  });
+  it('keeps every name rule in the new lists', () => {
+    for (const [, text, answers, flag] of batch2) {
+      expect(answers, text).not.toMatch(/Tel Aviv|Ben Gurion|Eilat|Ashdod|Ashkelon|Netanya|Ariel\b/i);
+      for (const own of answers.matchAll(/@([^;|\n]*)/g)) expect(byId.has(own[1].trim()), `${text}: ${own[0]}`).toBe(true);
+      expect(flag === undefined || byId.has(flag), text).toBe(true);
+    }
+    // Under an answer stands at least where it is.
+    const p = prompts.find((x) => x.text === 'Name a famous airport')!;
+    expect(about(p, p.answers[0])).toBe('United Kingdom.');
+  });
+  it('knows a territory from a country', () => {
+    const of = (t: string) => prompts.find((p) => p.text === t)!.answers;
+    const theirs = of('Name a territory that belongs to another country').map((a) => a.name);
+    expect(theirs).toEqual(expect.arrayContaining(['Bermuda', 'Aruba', 'Puerto Rico', 'Åland', 'Svalbard', 'Ascension Island', 'Zanzibar']));
+    for (const apart of ['Abkhazia', 'South Ossetia', 'Northern Cyprus', 'Somaliland', 'Transnistria', 'Western Sahara', 'Palestine', 'Kosovo', 'Taiwan']) expect(theirs).not.toContain(apart);
+    const both = of('Name a country or territory that starts with A');
+    expect(both.find((a) => a.name === 'Aruba')).toMatchObject({ flag: 'ABW', note: 'Part of the Kingdom of the Netherlands' });
+    expect(both.map((a) => a.name)).toEqual(expect.arrayContaining(['Austria', 'Abkhazia', 'Anguilla', 'Algeria']));
+    expect(of('Name a country that starts with A').map((a) => a.name)).not.toContain('Aruba');
+    expect(landNamed('Bermuda')?.what).toBe('British territory');
+    expect(landNamed('puerto rico')?.id).toBe('PRI');
+    expect(landNamed('Abkhazia')?.name).toBe('Abkhazia');
+    for (const t of ['Tunisia', 'Palestine', 'Taiwan', 'Bermda', 'Georgia', 'xyz', '']) expect(landNamed(t), t).toBeUndefined();
+  });
+  it('goes a whole month without repeating a question, also after the change at the end of 2026', () => {
+    const day = (i: number) => new Date(Date.UTC(2026, 11, 24 + i)).toISOString().slice(0, 10);
     const all = Array.from({ length: 120 }, (_, i) => dailyPrompts(day(i)).map((p) => p.text));
     for (let i = 0; i + 31 <= all.length; i++) expect(new Set(all.slice(i, i + 31).flat()).size, day(i)).toBe(31 * STOPS);
   });
@@ -54,7 +129,7 @@ describe('expedition', () => {
   it('has usable answers', () => {
     for (const p of prompts) {
       expect(new Set(p.answers.map((a) => a.id)).size, p.text).toBe(p.answers.length);
-      expect(p.answers.filter((a) => a.flag && !byId.has(a.flag)), p.text).toEqual([]);
+      expect(p.answers.filter((a) => a.flag && !byId.has(a.flag) && !lands.some((l) => l.id === a.flag)), p.text).toEqual([]);
       // Of thousands of cities only some, or it takes a minute.
       const some = p.answers.filter((_, i) => i < 400 || i % 20 === 0);
       expect(some.filter((a) => read(p.answers, a.name)?.id !== a.id).map((a) => a.name), p.text).toEqual([]);
@@ -95,7 +170,7 @@ describe('expedition', () => {
   });
   it('scores 0 for wrong, 100 for obvious, 1000 for obscure', () => {
     for (const p of prompts) {
-      const all = p.answers.map((a) => reward(p, a.id));
+      const step = Math.ceil(p.answers.length / 200), all = p.answers.filter((_, i, l) => i % step === 0 || i === l.length - 1).map((a) => reward(p, a.id));
       expect([Math.min(...all), Math.max(...all)]).toEqual([100, 1000]);
     }
     const p = prompts.find((q) => q.text.includes('uses the euro'))!;

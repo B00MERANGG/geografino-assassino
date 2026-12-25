@@ -8,7 +8,7 @@ import { TRIES } from '../game';
 import type { Land } from '../lands';
 import { pick, shuffle } from '../random';
 import { NO_CAPITAL, isCapital } from '../rounds';
-import { LANDS, PAPERS, allFlags, cutout, flagImage, flagUrl, flagged, placeById, plural, readCountry, readFlag, type SideHost } from '../side';
+import { PAPERS, alsoWears, askFlag, cutout, dealFlags, flagImage, flagNames, flagUrl, isFlagOf, placeById, plural, readCountry, readFlag, type SideHost } from '../side';
 import { byId, countries, type Country } from '../world';
 
 type Kind = 'capitals' | 'flags' | 'outline';
@@ -25,15 +25,14 @@ const shortly = (c: Place) => capitalOf(c).split(' / ')[0];
 export const rulesOf = (kind: Kind): Rules<Place> => ({
   deal(region, random) {
     const some = <T>(list: readonly T[], n: number) => shuffle(list, random).slice(0, n);
-    const extra = kind === 'flags' ? some(flagged(region as 'World')[1], LANDS) : [];
-    return shuffle<Place>([...extra, ...some(poolOf(kind, region), COUNT - extra.length)], random);
+    return kind === 'flags' ? dealFlags(region, some, random) : shuffle<Place>(some(poolOf(kind, region), COUNT), random);
   },
   print: (q) => q.id,
   prizes: () => ['point'],
   time: () => (kind === 'outline' ? 25000 : 20000),
   shown: 3500,
   tries: TRIES,
-  judge: (q, id) => (id === q.id ? 'point' : undefined),
+  judge: (q, id) => ((kind === 'flags' ? isFlagOf(q.id, id) : id === q.id) ? 'point' : undefined),
 });
 
 /** "Bo was first", with a square in the colour of whoever it was. Also for the other games with one point. */
@@ -67,8 +66,8 @@ function quizDuel(kind: Kind): Arena<Place> {
   const picture = (host: SideHost, c: Place, n: number) => pinned(kind === 'flags' ? flagImage(c, 'A flag') : paper(host, c, n), kind === 'outline' ? 'bare' : '');
   return {
     rules: rulesOf(kind),
-    options: ({ region }) => [{ id: region, name: 'Open a room', text: region === 'World' ? 'The whole world' : region }],
-    optionName: (id) => (id === 'World' ? 'the whole world' : id),
+    options: ({ region, set }: Pick<SideHost, 'region' | 'set'>) => [{ id: kind === 'flags' && set || region, name: 'Open a room', text: kind === 'flags' && set || (region === 'World' ? 'The whole world' : region) }],
+    optionName: (id) => (id === 'World' ? 'the whole world' : id.replace(/^(Terr|Stat)/, (s) => s.toLowerCase())),
     invite: `Everybody sees the same ${{ capitals: 'country', flags: 'flag', outline: 'outline' }[kind]}. The first to name ${kind === 'capitals' ? 'its capital' : 'it'} gets the point.`,
     brief(list) {
       // The flags are fetched now, so that nobody has to wait for one during the match.
@@ -88,15 +87,15 @@ function quizDuel(kind: Kind): Arena<Place> {
         const by = ring.won.point?.by, us = by === ring.us;
         const title = shown ? (kind === 'capitals' ? capitalOf(q) : q.name)
           : kind === 'capitals' ? `What is the capital of ${q.name}?` : kind === 'flags' ? 'Whose flag is this?' : 'Which country is this?';
-        const about = kind === 'capitals' ? `Capital of ${q.name}` : 'what' in q ? q.what : `Capital: ${q.capital}`;
+        const about = kind === 'capitals' ? `Capital of ${q.name}` : ['what' in q ? q.what : `Capital: ${q.capital}`, kind === 'flags' ? alsoWears(q.id) : ''].filter(Boolean).join('. ');
         ring.table.open([el('p', { className: 'step', textContent: `${thing[0].toUpperCase()}${thing.slice(1)} ${at + 1} of ${ring.count}` }),
           object ?? ticket(q.name, shown ? capitalOf(q) : '', `${at + 1}`),
           ...(shown ? [stamp(at, kind === 'capitals' ? shortly(q) : q.name, `No. ${at + 1}`, us, us ? 'Yours' : by === undefined ? 'Missed' : ring.name(by))] : [])],
-        [el('h2', { textContent: title }), ...(shown ? [el('p', { textContent: about }), first(ring)] : [crossed]), under], turn);
+        [el('h2', { textContent: title }), ...(shown ? [el('p', { textContent: about }), first(ring)] : [...(ring.option === 'States and regions' && 'what' in q ? [el('p', { textContent: q.what })] : []), crossed]), under], turn);
       }
       return {
-        ask: kind === 'capitals' ? 'Name the capital, then Enter' : kind === 'flags' ? 'Name the country or territory' : 'Name the country',
-        auto: kind !== 'capitals', names: kind === 'flags' ? allFlags : undefined,
+        ask: kind === 'capitals' ? 'Name the capital, then Enter' : kind === 'flags' ? askFlag(ring.option) : 'Name the country',
+        auto: kind !== 'capitals', names: kind === 'flags' ? flagNames(ring.option) : undefined,
         draw(turn) {
           // Only a new page moves; the stamp comes down once.
           const fresh = turn || shown !== ring.shown;
@@ -107,7 +106,7 @@ function quizDuel(kind: Kind): Arena<Place> {
         },
         enter(text) {
           if (kind === 'capitals') return sayCapital(text, ring);
-          const c = kind === 'flags' ? readFlag(text, host) : readCountry(text, host);
+          const c = kind === 'flags' ? readFlag(text, host, q, flagNames(ring.option)) : readCountry(text, host);
           if (c && ring.answer(c.id, c.name) !== 'no') host.clearInput();
         },
       };

@@ -9,7 +9,7 @@ import { newCode, readCode } from './duel';
 import { loadNotes } from './notes';
 import { connect, type Line } from './online';
 import { asks, prepareAsks, promptOf } from './party';
-import { RANKS, forgive, isName, rank, read, reward } from './questions';
+import { RANKS, forgive, isName, landNamed, rank, read, reward } from './questions';
 import { scraps } from './rare';
 import { makeRoad, smallCar } from './road';
 import { alone, awake, invitation, keepRoom, roomOf, seat as seatIn, sit } from './seats';
@@ -411,7 +411,8 @@ export function convoy(host: SideHost, invited?: string): Side {
         return;
       }
       const known = host.matcher.match(text, () => false).type === 'hit' || isName(text);
-      wrong(known ? `“${text}” doesn’t fit. Try another` : `“${text}” isn’t on the list. Check the spelling or try another`);
+      const land = landNamed(text);
+      wrong(land ? `${land.name} doesn’t fit. ${land.what}` : known ? `“${text}” doesn’t fit. Try another` : `“${text}” isn’t on the list. Check the spelling or try another`);
     }
 
     function clock() {

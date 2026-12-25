@@ -1,6 +1,10 @@
 // Collects real landmarks from Wikidata (CC0) for scripts/landmarks.mjs. Run: node scripts/landmarks-fetch.mjs FILE
 // One short question per kind of place, then the details 250 at a time: longer questions time out.
+// What it has is kept in FILE, so run it again after a failure. The things people really say are in scripts/landmarks-said.json: question → { typed: item of Wikidata }.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
+
+setDefaultAutoSelectFamilyAttemptTimeout(8000);
 
 async function sparql(q){for(let k=0;k<4;k++){const r=await fetch('https://query.wikidata.org/sparql',{method:'POST',headers:{'User-Agent':'quiz-notes/1.0','Accept':'application/sparql-results+json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({query:q})}).catch(e=>({status:e.message}));if(r.ok){try{return JSON.parse(await r.text()).results.bindings}catch{}}console.log('retry',r.status);await new Promise(f=>setTimeout(f,(Number(r.headers?.get('retry-after'))||5*(k+1))*1000))}throw Error('no answer')}
 
@@ -12,7 +16,7 @@ stadium:'Q483110 Q1154710 Q1049757 Q641226 Q1193438 Q595452',monument:'Q4989906 
 place:'Q174782 Q22746 Q167346 Q1107656 Q43501 Q45782 Q194195 Q2416723 Q2080521 Q219760 Q153562 Q24354 Q1060829 Q39614 Q38720 Q244568 Q148319 Q207934 Q54114 Q676050 Q15243209 Q186347 Q2338524',
 volcano:'Q8072 Q169358',waterfall:'Q34038',cave:'Q35509',park:'Q46169',beach:'Q40080',lake:'Q23397',mountain:'Q8502',rock:'Q631305 Q107679',gorge:'Q150784 Q1668451',glacier:'Q35666'};
 const F=process.argv[2]; const out=existsSync(F)?JSON.parse(readFileSync(F)):{ids:{},info:{}};
-const save=()=>writeFileSync(F,JSON.stringify(out)); const t=Date.now(), sec=()=>((Date.now()-t)/1000).toFixed(0)+'s'; const failed=[];
+out.facts??={};const save=()=>writeFileSync(F,JSON.stringify(out)); const t=Date.now(), sec=()=>((Date.now()-t)/1000).toFixed(0)+'s'; const failed=[];
 const pool=async(jobs,f)=>{await Promise.all([1,2,3].map(async()=>{for(let x;(x=jobs.shift())!==undefined;)try{await f(x)}catch{failed.push(JSON.stringify(x).slice(0,40))}}))};
 await pool(Object.entries(K).flatMap(([k,v])=>v.split(' ').map(q=>[k,q])).filter(([,q])=>!out.ids[q]),async([k,q])=>{
  out.ids[q]=(await sparql(`SELECT ?i ?n WHERE { ?i wdt:P31 wd:${q}; wikibase:sitelinks ?n. FILTER(?n>=8) }`)).map(b=>[b.i.value.split('/').pop(),+b.n.value]);save();});
@@ -35,17 +39,34 @@ const classOf=new Map(Object.entries(K).flatMap(([k,v])=>v.split(' ').filter(q=>
 await pool([...placeOf].filter(([c])=>!out.small[c]),async([c,q])=>{
  out.small[c]=(await sparql(`SELECT ?i ?n (GROUP_CONCAT(DISTINCT ?t;separator=" ") AS ?ts) WHERE { ?i wdt:P17 wd:${q}; wikibase:sitelinks ?n; wdt:P31 ?t. FILTER(?n>=3) } GROUP BY ?i ?n`)).map(b=>[b.i.value.split('/').pop(),+b.n.value,b.ts.value.split(' ').map(t=>t.split('/').pop()).filter(t=>classOf.has(t))]).filter(x=>x[2].length);save();});
 for(const [c,list] of Object.entries(out.small))for(const [i,n,ts] of list)for(const t of ts){const l=out.ids[t]??=[];if(!l.some(([j])=>j===i))l.push([i,n]);}
-const deep=new Set(Object.values(out.small).flat().map(([i])=>i));
-const all=new Map();for(const [k,v] of Object.entries(K))for(const q of v.split(' '))for(const [i,n] of out.ids[q]??[]){const e=all.get(i)??{n,k:new Set()};e.k.add(k);all.set(i,e)}
-const dull=['mountain','lake','church','stadium','glacier'];
-const icons=new Set(out.ids.icons.map(([i])=>i));
-const want=[...all].filter(([i,e])=>(icons.has(i)||deep.has(i)||e.n>=([...e.k].every(k=>dull.includes(k))?14:8))&&(out.info[i]===undefined||(out.info[i]===0&&deep.has(i)))).map(([i])=>i);
-console.log(sec(),'found',all.size,'to look up',want.length,'failed',failed.join());
-const parts=[];for(let i=0;i<want.length;i+=250)parts.push(want.slice(i,i+250));
-await pool(parts,async(p)=>{const b=await sparql(`SELECT ?i ?a (GROUP_CONCAT(DISTINCT ?c0;separator=" ") AS ?c) (SAMPLE(?d0) AS ?gone) (SAMPLE(?e0) AS ?d) (GROUP_CONCAT(DISTINCT ?x;separator="|") AS ?also) WHERE { VALUES ?i { ${p.map(q=>'wd:'+q).join(' ')} } ?p schema:about ?i; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?a. ?i wdt:P17 ?p17. OPTIONAL{?p17 wdt:P298 ?c1} BIND(IF(?p17=wd:Q55,"NLD",IF(?p17=wd:Q1246,"UNK",?c1)) AS ?c0) FILTER(BOUND(?c0)) OPTIONAL{?i wdt:P576 ?d0} OPTIONAL{?i schema:description ?e0. FILTER(lang(?e0)="en")} OPTIONAL{ {?i rdfs:label ?x} UNION {?i skos:altLabel ?x} FILTER(lang(?x) IN ("en","fr","es","de","it","pt","nl")) } } GROUP BY ?i ?a`);
- for(const q of p)out.info[q]=0; for(const r of b)out.info[r.i.value.split('/').pop()]={t:r.a.value,c:r.c.value,g:r.gone?1:0,d:r.d?.value??'',x:r.also?.value??''};save();});
-// Where exactly, for the places whose country our map draws differently.
-if(!out.at){out.at={};const near=Object.entries(out.info).filter(([,x])=>x&&/ISR|PSE/.test(x.c)).map(([i])=>i);const some=[];for(let i=0;i<near.length;i+=250)some.push(near.slice(i,i+250));
-await pool(some,async(p)=>{for(const b of await sparql(`SELECT ?i (SAMPLE(?p) AS ?at) WHERE { VALUES ?i { ${p.map(q=>'wd:'+q).join(' ')} } ?i wdt:P625 ?p } GROUP BY ?i`))out.at[b.i.value.split('/').pop()]=b.at.value.match(/-?[\d.]+/g).map(Number);});}
-out.kinds=Object.fromEntries(Object.entries(K).map(([k,v])=>[k,v.split(' ')]));save();
-console.log(sec(),'info',Object.values(out.info).filter(Boolean).length,'failed',failed.join());
+// The same kinds again, with every narrower class below them, and what isn't a sight: nature, food, dances, people, vanished countries.
+const DEEP=(q,n)=>`SELECT DISTINCT ?i ?n WHERE { ?t wdt:P279* wd:${q}. ?i wdt:P31 ?t; wikibase:sitelinks ?n. FILTER(?n>=${n}) }`;
+const FROM=(q,n)=>`SELECT DISTINCT ?i ?n WHERE { ?t wdt:P279* wd:${q}. ?i wdt:P31|wdt:P279 ?t; wdt:P495|wdt:P17|wdt:P2596 ?o; wikibase:sitelinks ?n. FILTER(?n>=${n}) }`;
+const MORE={museum:DEEP('Q33506',8),castle:DEEP('Q23413',8),fort:DEEP('Q57831',8),palace:DEEP('Q16560',8),bridge:DEEP('Q12280',8),tower:DEEP('Q12518',8),skyscraper:DEEP('Q11303',8),church:DEEP('Q16970',11),cathedral:DEEP('Q2977',11),mosque:DEEP('Q32815',7),temple:DEEP('Q44539',8),shrine:DEEP('Q697295',8),monastery:DEEP('Q44613',10),synagogue:DEEP('Q34627',8),pilgrim:DEEP('Q15135589',12),
+ruin:DEEP('Q839954',10),ancient:DEEP('Q15661340',12),stadium:DEEP('Q483110',12),arena:DEEP('Q641226',12),statue:DEEP('Q179700',6),sculpture:DEEP('Q860861',14),square:DEEP('Q174782',6),tomb:DEEP('Q162875',6),tomb2:DEEP('Q381885',6),cemetery:DEEP('Q39614',6),park:DEEP('Q46169',7),beach:DEEP('Q40080',5),waterfall:DEEP('Q34038',7),volcano:DEEP('Q8072',10),lake:DEEP('Q23397',14),mountain:DEEP('Q8502',20),fountain:DEEP('Q483453',8),zoo:DEEP('Q43501',10),garden:DEEP('Q1107656',8),gate:DEEP('Q82117',8),themepark:DEEP('Q2416723',8),monument:DEEP('Q4989906',9),library:DEEP('Q7075',14),market:DEEP('Q330284',8),dam:DEEP('Q12323',12),attraction:DEEP('Q570116',8)};
+const WILD={island:DEEP('Q23442',12),group:DEEP('Q1402592',12),archipelago:DEEP('Q33837',12),range:DEEP('Q46831',12),desert:DEEP('Q8514',6),sea:DEEP('Q165',8),marginal:DEEP('Q986177',8),gulf:DEEP('Q1322134',8),bay:DEEP('Q39594',10),strait:DEEP('Q37901',8),canal:DEEP('Q12284',14),
+canyon:DEEP('Q150784',8),valley:DEEP('Q39816',10),peninsula:DEEP('Q34763',8),river:DEEP('Q4022',20),river2:`SELECT DISTINCT ?i ?n WHERE { ?i wdt:P31 wd:Q4022; wikibase:sitelinks ?n. FILTER(?n>=8) }`,street:'SELECT DISTINCT ?i ?n WHERE { VALUES ?t { wd:Q79007 wd:Q54114 wd:Q7543083 wd:Q1251403 wd:Q628179 wd:Q34442 wd:Q46622 wd:Q269949 } ?i wdt:P31 ?t; wikibase:sitelinks ?n. FILTER(?n>=8) }',road:DEEP('Q34442',18),
+explorer:`SELECT DISTINCT ?i ?n WHERE { ?i wdt:P106 wd:Q11900058; wikibase:sitelinks ?n. FILTER(?n>=22) }`,former:DEEP('Q3024240',25),empire:DEEP('Q48349',15),dish:FROM('Q746549',8),food:FROM('Q2095',15),drink:FROM('Q40050',8),dance:FROM('Q11639',6),clothes:FROM('Q11460',6),
+alps:`SELECT DISTINCT ?i ?n WHERE { ?i wdt:P4552/(wdt:P4552|wdt:P361)* wd:Q1286; wikibase:sitelinks ?n. FILTER(?n>=12) }`,trail:DEEP('Q628179',12)};
+await pool([...Object.entries(MORE).map(([k,q])=>['w_'+k,q]),...Object.entries(WILD).map(([k,q])=>['x_'+k,q])].filter(([k])=>!out.ids[k]),async([k,q])=>{out.ids[k]=(await sparql(q)).map(b=>[b.i.value.split('/').pop(),+b.n.value]);save();});
+out.said=JSON.parse(readFileSync(new URL('landmarks-said.json',import.meta.url),'utf8'));
+const told=[...new Set(Object.values(out.said).flatMap(Object.values).filter(Boolean))],famous=new Map();for(const l of Object.values(out.ids))for(const [i,n] of l)famous.set(i,Math.max(n,famous.get(i)??0));
+const cut=(a,n)=>{const p=[];for(let i=0;i<a.length;i+=n)p.push(a.slice(i,i+n));return p},these=(p)=>`VALUES ?i { ${p.map(q=>'wd:'+q).join(' ')} }`;
+await pool(cut(told.filter(q=>!famous.has(q)),400),async(p)=>{for(const b of await sparql(`SELECT ?i ?n WHERE { ${these(p)} ?i wikibase:sitelinks ?n }`))famous.set(b.i.value.split('/').pop(),+b.n.value);});
+out.ids.said=told.map(q=>[q,famous.get(q)??1]);
+const L='en fr es de it pt nl ar tr id pl ro sv nb da cs hu hr fi vi ca ms mul'.split(' ');
+const IN=L.map(l=>`"${l}"`),spoken=new Set(told),every=[...famous.keys()].sort((a,b)=>famous.get(b)-famous.get(a));
+const LABELS=(p)=>`SELECT ?i ?k ?v WHERE { ${these(p)} { ?w schema:about ?i; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?v. BIND("t" AS ?k) } UNION { ?i schema:description ?v. FILTER(lang(?v)="en") BIND("d" AS ?k)} UNION { ?i rdfs:label ?v. FILTER(lang(?v) IN (${IN})) BIND("x" AS ?k)} UNION { ?i skos:altLabel ?v. FILTER(lang(?v) IN (${IN})) BIND("y" AS ?k)}}`;
+// Only what has a page in English, or what somebody would say.
+await pool(cut(every.filter(i=>out.facts[i]===undefined),250),async(p)=>{const got={};for(const r of await sparql(LABELS(p))){const f=got[r.i.value.split('/').pop()]??={x:{},y:{},d:''},k=r.k.value,v=r.v.value;if(k==='x')f.x[r.v['xml:lang']]=[v];else if(k==='y')(f.y[r.v['xml:lang']]??=[]).push(v);else f[k]=v}
+ for(const q of p){const g=got[q];if(g&&!g.t&&spoken.has(q))g.t=(g.x.en??g.x.mul??Object.values(g.x)[0])?.[0];if(!g?.t){out.facts[q]=0;continue}for(const [l,v] of Object.entries(g.y))(g.x[l]??=[]).push(...v);delete g.y;out.facts[q]=g}save();});
+// c: countries, o: where it comes from, p: where it stands, l: length in metres, k: classes, g: when it ended.
+await pool(cut(every.filter(i=>out.facts[i]&&!out.facts[i].s),400),async(p)=>{const got={};for(const r of await sparql(`SELECT ?i ?k ?v WHERE { ${these(p)} { ?i wdt:P17/wdt:P298 ?v. BIND("c" AS ?k) } UNION { ?i wdt:P17 wd:Q55. BIND("NLD" AS ?v) BIND("c" AS ?k) } UNION { ?i wdt:P17 wd:Q1246. BIND("UNK" AS ?v) BIND("c" AS ?k) } UNION { ?i wdt:P495/wdt:P298 ?v. BIND("o" AS ?k) } UNION { ?i wdt:P625 ?v. BIND("p" AS ?k)} UNION {?i p:P2043/psn:P2043/wikibase:quantityAmount ?v. BIND("l" AS ?k)} UNION {?i wdt:P31 ?v. BIND("k" AS ?k)} UNION {?i wdt:P576 ?v. BIND("g" AS ?k)} }`)){const f=got[r.i.value.split('/').pop()]??={},k=r.k.value,v=r.v.value;if(k==='p')f.p??=v.match(/-?[\d.]+/g)?.map(Number);else if(k==='l')f.l=Math.max(f.l??0,+v);else if(k==='g')f.g=v.slice(0,5);else if(k==='k')(f.k??=[]).push(v.split('/').pop());else(f[k]??=[]).push(v)}
+ for(const q of p)if(out.facts[q])Object.assign(out.facts[q],got[q],{s:1,n:famous.get(q)});save();});
+const SIGHTS={castle:'castle fort',palace:'palace',museum:'museum',church:'church cathedral monastery synagogue',mosque:'mosque',temple:'temple shrine pilgrim',bridge:'bridge',tower:'tower skyscraper',ruin:'ruin ancient',stadium:'stadium arena',monument:'statue sculpture tomb tomb2 fountain gate monument',place:'square cemetery zoo garden themepark attraction',library:'library',market:'market',dam:'dam',volcano:'volcano',waterfall:'waterfall',park:'park',beach:'beach',lake:'lake',mountain:'mountain'};
+const LORE={sea:'sea marginal',island:'island',group:'group archipelago',range:'range',desert:'desert',gulf:'gulf bay',strait:'strait',canal:'canal',canyon:'canyon',valley:'valley',peninsula:'peninsula',river:'river river2',street:'street road',explorer:'explorer',former:'former empire',dish:'dish food',drink:'drink',dance:'dance',clothes:'clothes',trail:'trail',alps:'alps'};
+out.kinds=Object.fromEntries(Object.entries(K).map(([k,v])=>[k,v.split(' ')]));
+for(const [k,v] of Object.entries(SIGHTS))(out.kinds[k]??=[]).push(...v.split(' ').map(w=>'w_'+w));
+for(const [k,v] of Object.entries(LORE))out.kinds[k]=v.split(' ').map(w=>'x_'+w);
+out.kinds.said=['said'];save();
+console.log(sec(),'facts',Object.values(out.facts).filter(Boolean).length,'failed, run again:',failed.join());process.exit(0);

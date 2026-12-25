@@ -35,7 +35,7 @@ const fame = new Map(FAME.map((id, i) => [id, i]));
 const easy = (list: Reply[]) => (list.map((a) => fame.get(a.id) ?? 999).sort((a, b) => a - b)[3] ?? 999) < 62;
 const PLAIN = / in (Africa|Asia|Europe|North America|South America|Oceania)\b/;
 for (const p of prompts) {
-  if (p.kind.includes(' ') || PLAIN.test(p.text)) continue;
+  if (/ |^either/.test(p.kind) || PLAIN.test(p.text)) continue;
   for (const k of CONTINENTS) {
     const those = p.answers.filter((a) => onContinent(a.id, k));
     if (those.length < FEWEST || those.length > p.answers.length * 0.8 || !easy(those)) continue;
@@ -77,6 +77,23 @@ const STANDS: [group: Group, kind: string, name: string, countries: string, cont
   ['lore', 'A drink that comes from somewhere', 'a famous drink', '', ['Europe', 'Asia', 'North America']],
   ['lore', 'A dance that comes from somewhere', 'a famous dance', '', ['Europe', 'North America']],
   ['lore', 'A piece of clothing that belongs to one place', 'a piece of traditional clothing', '', ['Asia', 'Europe']],
+  ['sights', 'A famous gate, arch or wall', 'a gate, arch or wall', '', ['Asia', 'Europe']],
+  ['sights', 'A famous market, bazaar or souk', 'a market, bazaar or souk', '', ['Asia', 'Europe']],
+  ['sights', 'A famous theme park or water park', 'a theme park or water park', 'USA', ['Asia', 'Europe']],
+  ['sights', 'A famous park or garden in a city', 'a park or garden', 'GBR USA FRA', ['Asia', 'Europe']],
+  ['sights', 'A famous theatre, opera house or concert hall', 'a theatre, opera house or concert hall', 'USA GBR', ['Europe']],
+  ['sights', 'A famous airport', 'an airport', 'USA', ['Asia', 'Europe', 'South America']],
+  ['nature', 'A famous forest or jungle', 'a forest or jungle', '', ['Europe']],
+  ['nature', 'A famous cape', 'a cape', '', ['Africa', 'Europe']],
+  ['cities', 'A city with a metro, subway or underground', 'a city with a metro, subway or underground', 'CHN DEU JPN USA', ['Asia', 'Europe', 'North America', 'South America']],
+  ['cities', 'A city that used to be the capital of a country, a kingdom or an empire', 'a city that used to be a capital', 'CHN DEU ITA', ['Africa', 'Asia', 'Europe']],
+  ['cities', 'A city or town on the Mediterranean Sea', 'a city or town on the Mediterranean Sea', 'ESP FRA GRC ITA TUR', ['Africa', 'Asia']],
+  ['lore', 'A martial art or a sport that comes from one country', 'a martial art or a sport', 'GBR JPN USA', ['Asia', 'Europe']],
+  ['lore', 'A sweet or dessert that a country is famous for', 'a sweet or dessert', 'FRA GBR ITA USA', ['Asia', 'Europe', 'South America']],
+  ['lore', 'A musical instrument that a country or a people is famous for', 'a musical instrument', '', ['Africa', 'Asia', 'Europe', 'South America']],
+  ['lore', 'A food or drink named after a place', 'a food or drink named after a place', 'FRA GBR ITA USA', ['Asia', 'Europe']],
+  ['lore', 'A famous festival or carnival', 'a festival or carnival', 'ESP USA', ['Asia', 'Europe', 'South America']],
+  ['lore', 'A famous train or railway', 'a train or railway', 'GBR', ['Asia', 'Europe', 'North America']],
 ];
 /** In the long lists for a reason, but not quite what these questions ask for, or on an island far from the country it belongs to. */
 const NOT = new Set(['Basilica Cistern', 'Ani', 'Kafes', 'Flamenco Beach', 'Fort Jesus', 'Bora Bora', 'Nereid Monument', 'Gorham’s Cave', 'Réunion National Park']);
@@ -84,7 +101,7 @@ for (const [group, kind, name, where, continents] of STANDS) {
   const from = prompts.find((p) => p.kind === kind)!, add = (text: string, place: string, there: (a: Reply) => boolean) => {
     if (!daily.has(text)) pool.push({ group, text, place, from, fits: (a) => (a.flag && there(a) && !NOT.has(a.id) ? a : undefined) });
   };
-  const from_ = group === 'lore' ? 'from' : 'in';
+  const from_ = group === 'lore' && !/ place$|festival|train/.test(name) ? 'from' : 'in';
   for (const id of where.split(' ').filter(Boolean)) add(`Name ${name} ${from_} ${THE[id] ?? byId.get(id)!.name}`, id, (a) => a.flag === id);
   for (const k of continents) add(`Name ${name} ${from_} ${k}`, k, (a) => placeOn(a, k, group));
 }
@@ -94,6 +111,15 @@ for (const l of 'ABCDFGHIJKLMNOPRSTVW') {
   const from = prompts.find((p) => p.kind === 'A city anywhere in the world')!;
   pool.push({ group: 'cities', text: `Name a city that starts with ${l}`, from, fits: (a) => (normalize(a.name)[0] === l.toLowerCase() ? a : undefined) });
 }
+for (const [k, ls] of [['Europe', 'ABCLMPSV'], ['Asia', 'BDHKMST'], ['Africa', 'ACKM'], ['North America', 'BCMST']] as const) for (const l of ls) {
+  pool.push({ group: 'cities', text: `Name a city in ${k} that starts with ${l}`, place: k, from: prompts.find((p) => p.kind === `A city in ${k}`)!, fits: (a) => (normalize(a.name)[0] === l.toLowerCase() ? a : undefined) });
+}
+/** Whole lists that are never asked on a day. */
+const WHOLE: [group: Group, kind: string, place: string][] = [
+  ['cities', 'A city or town in Florida', 'USA'], ['cities', 'A city or town in Texas', 'USA'], ['nature', 'An island of Thailand', 'THA'], ['nature', 'A lake in Italy', 'ITA'], ['nature', 'A river in Spain', 'ESP'],
+];
+for (const [group, kind, place] of WHOLE) { const from = prompts.find((p) => p.kind === kind)!; pool.push({ group, text: from.text, place, from, fits: (a) => a }); }
+for (const p of prompts) if (/^either/.test(p.kind) && !daily.has(p.text)) pool.push({ group: 'countries', text: p.text, from: p, fits: (a) => a });
 for (const k of CONTINENTS) pool.push({ group: 'cities', text: `Name a city in ${k}`, place: k, from: prompts.find((p) => p.kind === `A city in ${k}`)!, fits: (a) => a });
 
 /** Lists that are only asked for a part of the alphabet, which comes where the # is. The letters that are asked alone are those with enough that everybody knows. */

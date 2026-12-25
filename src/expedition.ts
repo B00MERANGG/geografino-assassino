@@ -5,7 +5,7 @@ import { stamp } from './desk';
 import { el } from './dom';
 import { about, factOn, loadNotes } from './notes';
 import { rarest, scraps } from './rare';
-import { RANKS, STOPS, STOP_MS, FAR, FARTHEST, fill, forgive, isName, rank, read, reward, tripPrompts, dailyPrompts, type Prompt, type Reply } from './questions';
+import { RANKS, STOPS, STOP_MS, FAR, FARTHEST, fill, forgive, isName, landNamed, rank, read, reward, tripPrompts, dailyPrompts, type Prompt, type Reply } from './questions';
 import { streak, today } from './rounds';
 import { svg } from './shapes';
 import type { Side, SideHost } from './side';
@@ -132,7 +132,8 @@ export function expedition(host: SideHost): Side {
     if (near) return didYouMean(text, near);
     const m = host.matcher.match(text, () => false);
     const known = m.type === 'hit' || isName(text);
-    wrong(known ? `“${text}” doesn’t fit. Try another` : `“${text}” isn’t on the list. Check the spelling or try another`);
+    const land = landNamed(text);
+    wrong(land ? `${land.name} doesn’t fit. ${land.what}` : known ? `“${text}” doesn’t fit. Try another` : `“${text}” isn’t on the list. Check the spelling or try another`);
   }
   function settle(id?: string) {
     const p = list[results.length];

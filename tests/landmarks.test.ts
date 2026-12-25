@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { countries } from '../src/world';
+import { batch2 } from '../src/batch-2';
 import { fill, forgive, prompts, rank, read, reward, type Prompt } from '../src/questions';
 
 const of = (kind: string) => prompts.find((p) => p.kind === kind)!;
-const long = () => prompts.filter((p) => p.byHand !== undefined && p.topic !== 'cities');
+/** Those lists only name the country. */
+const hand = new Set(batch2.map((b) => b[1]));
+const long = () => prompts.filter((p) => p.byHand !== undefined && p.topic !== 'cities' && !hand.has(p.kind));
 beforeAll(() => fill(prompts));
 
 describe('the long lists of landmarks', () => {
@@ -43,11 +46,30 @@ describe('the long lists of landmarks', () => {
   });
   it('never names the country that is not on this map', () => {
     const folder = new URL('../src/data/landmarks/', import.meta.url);
-    for (const f of readdirSync(folder)) expect(/israel|tel aviv/i.test(readFileSync(new URL(f, folder), 'utf8')), f).toBe(false);
+    for (const f of readdirSync(folder)) expect(/israel|tel aviv|judea and samaria/i.test(readFileSync(new URL(f, folder), 'utf8')), f).toBe(false);
   });
   it('corrects a slip quickly', () => {
     const p: Prompt = of('Something to see in Spain'), t = performance.now();
     expect(forgive(p.answers, 'Toledo Cathedrl')?.name).toBe('Toledo Cathedral');
     expect(performance.now() - t).toBeLessThan(400);
+  });
+
+  it('knows what people say about every part of the world', () => {
+    const says: [string, string][] = [
+      ['A famous church, mosque, temple or shrine', 'Kiyomizu-dera; Shwedagon; Hassan II; Djinguereber; Al-Aqsa; Las Lajas; Lalibela; Borobudur; Golden Temple; المسجد الأقصى'],
+      ['An ancient city or ruin', 'Great Zimbabwe; Kuelap; Mitla; Ghadames; Mohenjo-daro; Leptis Magna; Tiwanaku; Merv; Nan Madol; Bagan'],
+      ['A dish that one country is famous for', 'Moi moi; Nsima; Musakhan; Pelau; Ajiaco; Manti; Kokoda; Burek; Thieboudienne; Bunny chow'],
+      ['A country or empire that no longer exists', 'Oyo; Kushan; Luba; Tiwanaku; Safavid; Kilwa Sultanate; Champa; Gran Colombia'],
+      ['A famous waterfall', 'Kaieteur; Epupa; Blue Nile Falls; Kuang Si; Sutherland Falls'],
+      ['A famous street, avenue or road', 'Omotesando; Calle Ocho; Khao San Road; La Croisette; Avenida da Liberdade'],
+      ['An old name of a country', 'Hellas; Portuguese East Africa; British Guiana; Taprobane; Cathay; Friendly Islands'],
+      ['An old name of a city', 'Alma-Ata; Karl-Marx-Stadt; Poona; Tananarive; Stettin; Bytown'],
+      ['A region of France, from today’s map or an old one', 'La Réunion; Martinique; Guyane; Mayotte; Béarn; Haute-Normandie'],
+      ['One of the seven wonders, ancient or new', 'Cheops; Zeus; Ephesus; Halicarnassus'],
+    ];
+    for (const [kind, list] of says) for (const t of list.split('; ')) expect(read(of(kind).answers, t), `${kind}: ${t}`).toBeDefined();
+  });
+  it('leaves out what is not an answer', () => {
+    for (const [kind, t] of [['A mountain in the Alps', 'Lake Geneva'], ['A gulf or a bay', 'Malmö'], ['A country or empire that no longer exists', 'Hamburg'], ['A piece of clothing that belongs to one place', 'Order of the Garter'], ['A river in Asia', 'Lake Biwa']]) expect(read(of(kind).answers, t), t).toBeUndefined();
   });
 });

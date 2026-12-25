@@ -9,7 +9,8 @@ import type { Draw } from './daily';
 import { detective } from './detective';
 import { expedition } from './expedition';
 import { ghosts } from './ghosts';
-import { lands, type Land } from './lands';
+import { firstLands, lands, usualLands, type Land } from './lands';
+import { normalize } from './normalize';
 import { el } from './dom';
 import { pick, shuffle } from './random';
 import { fitTo, mainland, pathOf, silhouette, svg } from './shapes';
@@ -28,6 +29,8 @@ export interface SideHost {
   matcher: Matcher;
   plate: HTMLElement;
   region: Continent | 'World';
+  /** Only in the Flags game: one of its own choices instead of a region. */
+  set?: FlagSet;
   colour(c: Pick<Country, 'continent'>): string;
   toast(text: string, ms?: number): void;
   /** Also makes the sound of a right or wrong answer; `mute` when the game makes its own. */
@@ -323,17 +326,52 @@ function crossing(host: SideHost): Side {
 const ROUNDS = 10;
 /** How many of the ten flags are of a territory, an island or a region. */
 export const LANDS = 3;
-/** Every flag there is to guess in a region. */
-export const flagged = (region: Continent | 'World') => [countries, lands].map((l) => l.filter((c) => region === 'World' || c.continent === region));
-export const allFlags = new Matcher([...countries, ...lands]);
+/** Every flag there is to guess in a region: the countries, and the rest. */
+export const flagged = (region: Continent | 'World') => [countries, usualLands].map((l) => l.filter((c) => region === 'World' || c.continent === region));
+export const allFlags = new Matcher([...countries, ...usualLands]);
 export const placeById = new Map<string, Country | Land>([...countries, ...lands].map((c) => [c.id, c]));
-/** The country or territory a typed answer means, or undefined after telling the player there is none. */
-export function readFlag(text: string, host: SideHost): Country | Land | undefined {
+
+/** What the Flags game has beside the regions. The key is also the name. */
+export const FLAG_SETS = {
+  'Territories and islands': lands.filter((l) => l.group === 'territory'),
+  'US states': lands.filter((l) => l.what === 'US state'),
+  'States and regions': lands.filter((l) => l.region),
+};
+export type FlagSet = keyof typeof FLAG_SETS;
+export const isFlagSet = (x: unknown): x is FlagSet => typeof x === 'string' && Object.hasOwn(FLAG_SETS, x);
+const setNames = new Map<string, Matcher>();
+/** The names that count in a round. A country is no wrong guess where only states are asked. */
+export function flagNames(where: string): Matcher {
+  if (!isFlagSet(where) || where === 'Territories and islands') return allFlags;
+  if (!setNames.has(where)) setNames.set(where, new Matcher(FLAG_SETS[where]));
+  return setNames.get(where)!;
+}
+/** Ten flags. `where` is a region or one of the sets; `older` deals as it was done before there were sets. */
+export function dealFlags(where: string, deal: Draw['deal'], random: Draw['random'], older = false): (Country | Land)[] {
+  if (isFlagSet(where)) {
+    // Two of a country at most, so that a round isn't all Japan and Brazil.
+    const met = new Map<string, number>(), state = (l: Land) => (where === 'States and regions' ? l.what : l.id);
+    return deal<Land>(FLAG_SETS[where], 1e4).filter((l) => { const n = met.get(state(l)) ?? 0; met.set(state(l), n + 1); return n < 2; }).slice(0, ROUNDS);
+  }
+  const [own, more] = flagged(where as Continent | 'World');
+  const extra = deal<Country | Land>(older ? firstLands.filter((l) => more.includes(l)) : more, LANDS);
+  return shuffle([...extra, ...deal<Country | Land>(own, ROUNDS - extra.length)], random);
+}
+export const askFlag = (where: string) => (where === 'US states' ? 'Name the state' : where === 'States and regions' ? 'Name the state or region' : where === 'Territories and islands' ? 'Name the territory' : 'Name the country or territory');
+/** Flags that nobody can tell apart: either name is right. */
+const TWINS = [['IDN', 'MCO'], ['TCD', 'ROU'], ['ES-TF', 'GB-SCT'], ['EC-W', 'SLE']];
+export const twinsOf = (id: string) => TWINS.filter((t) => t.includes(id)).flatMap((t) => t.filter((x) => x !== id));
+export const isFlagOf = (id: string, answer: string) => id === answer || twinsOf(id).includes(answer);
+/** For under the answer: who else has this flag. */
+export const alsoWears = (id: string) => twinsOf(id).map((x) => `The flag of ${placeById.get(x)!.name} looks the same.`).join(' ');
+/** The place a typed answer means, or undefined after telling the player there is none. Of two places with one name it is `shown`, the one whose flag is on the page. */
+export function readFlag(text: string, host: Pick<SideHost, 'flash' | 'toast'>, shown?: Country | Land, names = allFlags): Country | Land | undefined {
   if (!text.trim()) return undefined;
-  const m = allFlags.match(text, () => false);
-  const id = m.type === 'hit' ? m.id : allFlags.fuzzy(text);
-  if (!id) { host.flash(false); host.toast(`No flag for “${text.trim()}” in this game`); }
-  return id ? placeById.get(id) : undefined;
+  if (shown?.keys.includes(normalize(text))) return shown;
+  const m = names.match(text, () => false);
+  const id = m.type === 'hit' ? m.id : names.fuzzy(text), place = id ? placeById.get(id) : undefined;
+  if (!place) { host.flash(false); host.toast(`No flag for “${text.trim()}” in this game`); }
+  return place && shown && place.name === shown.name ? shown : place;
 }
 
 /** A country cut out of coloured paper. */
@@ -347,11 +385,14 @@ export const PAPERS = ['#c9685a', '#2f6f73', '#c89b4a', '#5d7d4a', '#8a5a86'];
 function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   const { map, plate, region } = host;
   const pool = countries.filter((c) => (region === 'World' || c.continent === region) && (kind !== 'outline' || !c.tiny) && (kind !== 'capitals' || !NO_CAPITAL.has(c.id)));
-  const extra = kind === 'flags' ? host.draw.deal(flagged(region)[1], LANDS) : [];
-  const list: (Country | Land)[] = shuffle([...extra, ...host.draw.deal(pool as Country[], ROUNDS - extra.length)], host.draw.random);
-  const saved = host.saved as { marks: boolean[]; shown: boolean; tried: string[]; wrong: string[]; tries: number } | undefined;
+  const where = kind === 'flags' && host.set || region;
+  const saved = host.saved as { marks: boolean[]; shown: boolean; tried: string[]; wrong: string[]; tries: number; /** The questions; rounds from before they were kept are dealt again, from what there was then. */ asked?: string[] } | undefined;
+  const list: (Country | Land)[] = saved?.asked ? saved.asked.map((id) => placeById.get(id)!)
+    : kind === 'flags' ? dealFlags(where, host.draw.deal, host.draw.random, !!saved)
+      : shuffle(host.draw.deal(pool, ROUNDS), host.draw.random);
+  if (list.some((c) => !c)) throw new Error('A question of the saved round is gone');
   const capitalOf = (c: Country | Land) => 'capital' in c ? c.capital : '';
-  const key = `${kind}|${region}`;
+  const key = `${kind}|${where}`;
   const marks: boolean[] = saved?.marks ?? [];
   let tries = 0, shown = false;
   let tried: string[] = []; // wrong guesses for this question; the same one only counts once
@@ -402,12 +443,12 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     const title = shown ? (kind === 'capitals' ? capitalOf(c) : c.name)
       : kind === 'capitals' ? `What is the capital of ${c.name}?` : kind === 'flags' ? 'Whose flag is this?' : 'Which country is this?';
     const n = marks.length - (shown ? 1 : 0), good = marks[n];
-    const about = kind === 'capitals' ? `Capital of ${c.name}` : 'what' in c ? c.what : `Capital: ${c.capital}`;
+    const about = kind === 'capitals' ? `Capital of ${c.name}` : ['what' in c ? c.what : `Capital: ${c.capital}`, kind === 'flags' ? alsoWears(c.id) : ''].filter(Boolean).join('. ');
     const object = kind === 'capitals' ? ticket(c.name, shown ? capitalOf(c) : '', `${n + 1}`)
       : pinned(kind === 'flags' ? flagImage(c, shown ? `Flag of ${c.name}` : 'A flag') : cutout(map, c as Country, PAPERS[n % PAPERS.length]), kind === 'outline' ? 'bare' : '');
     table.open([el('p', { className: 'step', textContent: `${{ flags: 'Flag', capitals: 'Ticket', outline: 'Shape' }[kind]} ${n + 1} of ${list.length}` }), object,
       ...(shown ? [stamp(n, kind === 'capitals' ? capitalOf(c).split(' / ')[0] : c.name, `No. ${n + 1}`, good)] : [])],
-    [el('h2', { textContent: title }), el('p', { textContent: shown ? about : `${plural(TRIES - tries, 'try', 'tries')} left` }),
+    [el('h2', { textContent: title }), el('p', { textContent: shown ? about : `${where === 'States and regions' && 'what' in c ? `${c.what}. ` : ''}${plural(TRIES - tries, 'try', 'tries')} left` }),
       ...(wrong.length && !shown ? [el('p', { className: 'crossed' }, ...wrong.map((t) => el('s', { textContent: t })))] : []),
       album(), shown ? button({ flags: 'Next flag', capitals: 'Next ticket', outline: 'Next shape' }[kind], next) : button('Show answer', () => { if (performance.now() - asked > DOUBLE) settle(false); }, 'plain')], n !== onPage);
     onPage = n;
@@ -425,10 +466,10 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
   if (saved && !saved.shown && saved.tries && !over()) { ({ tries, tried, wrong } = saved); draw(); }
   return {
     kind,
-    names: kind === 'flags' ? allFlags : undefined,
+    names: kind === 'flags' ? flagNames(where) : undefined,
     view: () => ({
       score: String(right()), of: `of ${list.length}`, over: over(),
-      ask: over() ? undefined : shown ? 'Enter for the next one' : kind === 'capitals' ? 'Name the capital, then Enter' : kind === 'flags' ? 'Name the country or territory' : 'Name the country', auto: kind !== 'capitals' && !over() && !shown,
+      ask: over() ? undefined : shown ? 'Enter for the next one' : kind === 'capitals' ? 'Name the capital, then Enter' : kind === 'flags' ? askFlag(where) : 'Name the country', auto: kind !== 'capitals' && !over() && !shown,
     }),
     enter(text) {
       if (over()) return;
@@ -444,9 +485,9 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
         guessed = of.map((x) => x.id).join();
         remark = of.length === 1 ? `${of[0].capital.split(' / ')[0]} is the capital of ${of[0].name}` : `Not “${text.trim()}”`;
       } else {
-        const guess = kind === 'flags' ? readFlag(text, host) : readCountry(text, host);
+        const guess = kind === 'flags' ? readFlag(text, host, c, flagNames(where)) : readCountry(text, host);
         if (!guess) return; // a slip of the keyboard, not a guess
-        good = guess === c;
+        good = kind === 'flags' ? isFlagOf(c.id, guess.id) : guess === c;
         guessed = guess.id;
         remark = `Not ${guess.name}`;
       }
@@ -461,7 +502,7 @@ function quiz(kind: 'capitals' | 'flags' | 'outline', host: SideHost): Side {
     },
     wrap() { if (shown && marks.length >= list.length) next(); },
     close() { clearTimeout(timer); },
-    state: () => ({ marks, shown, tried, wrong, tries }),
+    state: () => ({ marks, shown, tried, wrong, tries, asked: list.map((c) => c.id) }),
   };
 }
 

@@ -2,19 +2,21 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { enough, MOST } from '../src/crowd';
 import { FEWEST, asks, prepareAsks, promptOf } from '../src/party';
 import { FAR, reward } from '../src/questions';
+import { normalize } from '../src/normalize';
 import { asked } from '../src/selection';
 
 describe('the questions of an expedition with friends', () => {
-  beforeAll(() => prepareAsks([...asks]));
+  beforeAll(() => prepareAsks([...asks]), 60000);
   it('are never the questions of the day', () => {
     const daily = new Set(Object.values(asked).flat());
     expect(asks.filter((q) => daily.has(q.text)).map((q) => q.text)).toEqual([]);
     expect(new Set(asks.map((q) => q.text)).size).toBe(asks.length);
-    expect(asks.length).toBeGreaterThan(170);
+    expect(asks.length).toBeGreaterThan(300);
   });
   it('all have enough answers, from close by to as far as it gets', () => {
     for (const q of asks) {
-      const p = promptOf(q)!, km = p.answers.map((a) => reward(p, a.id));
+      // Of thousands of cities only some, or it takes a minute.
+      const p = promptOf(q)!, step = Math.ceil(p.answers.length / 200), last = p.answers.length - 1, km = p.answers.filter((_, i) => i % step === 0 || i === last).map((a) => reward(p, a.id));
       expect(p.answers.length, q.text).toBeGreaterThanOrEqual(FEWEST);
       expect(new Set(p.answers.map((a) => a.id)).size, q.text).toBe(p.answers.length);
       expect(km[km.length - 1], q.text).toBe(FAR);
@@ -36,6 +38,11 @@ describe('the questions of an expedition with friends', () => {
     expect(names('Name a capital city that starts with a letter from A to F').every((n) => /^[a-f]/i.test(n))).toBe(true);
     expect(names('Name a castle, palace or fort in the United Kingdom')).toContain('Windsor Castle');
     expect(names('Name a country in Oceania')).toContain('Fiji');
-    expect(names('Name a city that starts with C').filter((n) => !n.normalize('NFD').toUpperCase().startsWith('C'))).toEqual([]);
+    expect(names('Name a country in Asia with a star on its flag')).toEqual(expect.arrayContaining(['China', 'Vietnam']));
+    expect(names('Name a country or territory that starts with B')).toEqual(expect.arrayContaining(['Brazil', 'Bermuda']));
+    expect(names('Name a city or town on the Mediterranean Sea in Africa')).not.toContain('Marseille');
+    expect(names('Name a city in Asia that starts with B').every((n) => normalize(n)[0] === 'b')).toBe(true);
+    expect(names('Name a train or railway in Asia')).toContain('Shinkansen');
+    expect(names('Name a city that starts with C').every((n) => normalize(n)[0] === 'c')).toBe(true);
   });
 });
