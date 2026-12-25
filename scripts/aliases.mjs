@@ -1,5 +1,6 @@
 // Extra accepted answers, on top of the English, French and Arabic names from world-countries.
 export const aliases = {
+  CYP: ['Southern Cyprus'],
   ARE: ['UAE', 'Emirates', 'EAU', 'Emirats', 'الإمارات العربية المتحدة', 'الامارات'],
   AFG: ['افغانستان'],
   AGO: ['أنغولا'],
