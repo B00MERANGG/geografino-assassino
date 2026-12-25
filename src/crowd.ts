@@ -2,6 +2,7 @@
 // until enough has been said about it, or until most of them voted to skip it, which cost nothing.
 // One of them keeps the score for all, and everybody has a copy, so that another can go on when that one disappears.
 // No page and no network in here, so that it can be tested.
+import { tidy } from './duel';
 import { asks, promptOf, type Ask } from './party';
 import { reward, type Prompt } from './questions';
 import { shuffle, type Random } from './random';
@@ -65,7 +66,7 @@ export type Note =
   | { t: 'party'; party: Party };
 
 /** The rules are part of it: goes up when they change. */
-const RULES = 2;
+const RULES = 3;
 export const MADE = (() => { let h = RULES; for (const c of asks.map((q) => q.text).join()) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return h.toString(36); })();
 export const legOf = (p: Party) => p.legs[p.legs.length - 1];
 export const askOf = (l: Leg): Ask => asks[l.q];
@@ -79,15 +80,25 @@ export const barOf = (s: Seat) => 4000 + 2000 * (s.won ?? 0);
 /** After so many answers comes the next question, and nobody loses a heart. The fewer answers people know, the sooner. */
 export const limitOf = (list: Prompt, players: number) => Math.min(list.answers.length, Math.max(players, Math.min(10, Math.round(0.75 * list.answers.length)), Math.min(30, Math.round(0.6 * (list.byHand || list.answers.length)))));
 /** So many votes skip a question: more than half of those who still play and are here. */
-export const votesFor = (p: Party) => Math.floor(living(p).filter((s) => !s.away).length / 2) + 1;
+export const votesFor = (p: Party) => Math.floor(p.seats.filter(voting).length / 2) + 1;
+export const voting = (s: Seat | undefined) => alive(s) && !s!.away;
 /** The time for an answer, in seconds. From the eleventh question on there is a little less each time, or good players would never finish. */
 export const timeFor = (p: Party) => Math.max(Math.min(p.seconds, 4), Math.round(p.seconds * 0.92 ** Math.max(0, p.legs.length - 10)));
 /** So many answers a question needs for so many people. */
 export const enough = (players: number) => Math.max(12, players * 2);
+/** Whether all of it is there: what comes over the line may be damaged, or sent by somebody who wants to spoil the game. */
+export const whole = (p: Party) => !!p && [p.n, p.term, p.no, p.left, p.hearts, p.seconds, p.first].every((n) => Number.isFinite(n)) && p.term < 1e6 && ['lobby', 'play', 'shown', 'over'].includes(p.phase)
+  && Array.isArray(p.seats) && p.seats.every((s) => typeof s?.id === 'string' && typeof s.name === 'string' && Number.isFinite(s.hearts)) && p.seats.some((s) => s.id === p.host)
+  && Array.isArray(p.legs) && p.legs.every((l) => !!asks[l?.q] && Array.isArray(l.said) && l.said.every((s) => !!p.seats[s?.by] && typeof s.id === 'string') && (l.loser === undefined || !!p.seats[l.loser]))
+  && (p.phase === 'lobby' || (p.legs.length > 0 && !!p.seats[p.turn]));
+/** Whether `a` got farther than `b`: of two people who kept the score, one may have done so for nobody. */
+export const farther = (a: Party, b: Party) => {
+  const how = (p: Party) => [p.no, p.legs.length, p.legs.reduce((n, l) => n + l.said.length, 0)], x = how(a), y = how(b), i = x.findIndex((n, k) => n !== y[k]);
+  return i >= 0 && x[i] > y[i];
+};
 /** The first in line to go on with the score when the one who has it is gone. */
 export const heirs = (p: Party) => p.seats.filter((s) => s.id !== p.host && !s.gone && !s.away);
 
-const tidy = (name: unknown) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, Math.round(n) || least));
 
 export class Keeper {
@@ -114,11 +125,11 @@ export class Keeper {
   hear(m: Note): { changed: boolean; full?: string } {
     const no = { changed: false }, yes = () => { this.party.n++; return { changed: true }; };
     if (m.t === 'party' || m.t === 'full' || m.t === 'typing') return no;
-    if (typeof m.id !== 'string' || !m.id) return no;
+    if (typeof m.id !== 'string' || !m.id || m.id.length > 40) return no;
     const p = this.party, i = p.seats.findIndex((s) => s.id === m.id), seat = p.seats[i];
     if (m.id !== this.me.id) this.silent.set(m.id, 0);
     if (m.t === 'hello') {
-      if (!seat && p.seats.filter((s) => !s.gone).length >= MOST) return { changed: false, full: m.id };
+      if (!seat && (p.seats.filter((s) => !s.gone).length >= MOST || p.seats.length >= 5 * MOST)) return { changed: false, full: m.id };
       this.sit(m.id, m.name);
       return yes();
     }
@@ -148,8 +159,8 @@ export class Keeper {
 
   /** Time goes by. True when something changed. */
   tick(ms: number): boolean {
-    // After a long sleep nobody should be punished for all of it at once.
-    ms = Math.min(ms, 1500);
+    // After a long sleep nobody should be punished for all of it at once. Up to eight seconds is a hidden tab, which only wakes up for a message.
+    if (ms > 8000) ms = 1500;
     const p = this.party;
     let changed = false;
     for (const s of p.seats) {
@@ -165,7 +176,7 @@ export class Keeper {
       if (p.left <= (seat.id === this.me.id || seat.away ? 0 : -LATE)) { this.lose(p.turn); changed = true; }
     } else if (p.phase === 'shown') {
       p.left -= ms;
-      if (p.left <= 0) { if (living(p).length > 1) this.ask(); else this.end(); changed = true; }
+      if (p.left <= 0 && (living(p).length < 2 || asks.some((q) => this.book(q)))) { if (living(p).length > 1) this.ask(); else this.end(); changed = true; }
     }
     if (changed) p.n++;
     return changed;
@@ -231,7 +242,7 @@ export class Keeper {
   /** Whether enough of them want another question. */
   private poll() {
     const p = this.party, leg = legOf(p);
-    if (p.phase !== 'play' || (leg.votes ?? []).filter((i) => alive(p.seats[i])).length < votesFor(p)) return;
+    if (p.phase !== 'play' || (leg.votes ?? []).filter((i) => voting(p.seats[i])).length < votesFor(p)) return;
     leg.skipped = true;
     this.show();
   }

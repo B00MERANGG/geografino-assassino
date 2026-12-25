@@ -108,11 +108,22 @@ export const present = (m: Match) => m.players.filter(here);
 export const heirs = (m: Match) => m.players.filter((p) => p.id !== m.host && here(p));
 /** Whether `a` is the newer news of the two. */
 export const newer = (a: Match, b: Match) => (a.term !== b.term ? a.term > b.term : a.host !== b.host ? a.host > b.host : a.n >= b.n);
+/** Whether all of it is there: what comes over the line may be damaged, or sent by somebody who wants to spoil the game. */
+export const whole = (m: Match) => !!m && [m.n, m.term, m.no, m.at, m.left].every((n) => Number.isFinite(n)) && m.term < 1e6 && ['lobby', 'ready', 'play', 'shown', 'over'].includes(m.phase)
+  && [m.players, m.won, m.given, m.took, m.wrong, m.missed, m.on].every(Array.isArray) && m.players.every((p) => typeof p?.id === 'string' && typeof p.name === 'string') && m.players.some((p) => p.id === m.host)
+  && m.won.every((w) => !!w && Object.values(w).every((x) => !!m.players[x?.by] && typeof x.id === 'string')) && m.given.every(Array.isArray) && m.missed.every(Array.isArray)
+  && (m.phase === 'lobby' || m.phase === 'ready' || (!!m.won[m.at] && !!m.given[m.at]));
+/** Whether `a` got farther than `b`: of two people who kept the score, one may have done so for nobody. */
+export const farther = (a: Match, b: Match) => {
+  const how = (m: Match) => [m.no, m.at, m.won.reduce((n, w) => n + Object.keys(w).length, 0)], x = how(a), y = how(b), i = x.findIndex((n, k) => n !== y[k]);
+  return i >= 0 && x[i] > y[i];
+};
 /** Without vowels, so that no words come up, and without letters that look like others. */
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 export const newCode = (random = Math.random) => Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
 export const readCode = (text: string) => { const c = text.toUpperCase().replace(/[^A-Z]/g, ''); return c.length === 4 && [...c].every((x) => LETTERS.includes(x)) ? c : undefined; };
-const tidy = (name: unknown) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
+/** Whole characters, and none that can't be seen or that turn the writing around. */
+export const tidy = (name: unknown) => (typeof name === 'string' ? [...name.slice(0, 200).replace(/\s+/g, ' ').replace(/(?!\u200d)[\p{C}]/gu, '').trim()].slice(0, 14).join('').trim() : '');
 
 type Book = (game: string) => Rules | undefined;
 
@@ -214,10 +225,11 @@ export class Referee {
   /** What to do with a message. `full`: tell this one that there is no room left. */
   hear(msg: Message): { changed: boolean; full?: string } {
     const m = this.match, before = m.n;
-    if (!('id' in msg) || typeof msg.id !== 'string' || !msg.id) return { changed: false };
+    if (!('id' in msg) || typeof msg.id !== 'string' || !msg.id || msg.id.length > 40) return { changed: false };
     if (msg.t === 'hello') {
       this.silent.set(msg.id, 0);
       if (!m.players.some((p) => p.id === msg.id)) {
+        if (m.players.length >= 5 * MOST) return { changed: false, full: msg.id }; // somebody comes and goes for fun
         if (m.players.filter((p) => !p.gone).length >= MOST) {
           const away = m.players.findIndex((p) => p.away); // a seat that nobody uses
           if (away < 0) return { changed: false, full: msg.id };
@@ -233,7 +245,7 @@ export class Referee {
     this.silent.set(msg.id, 0);
     if (seat.away) { delete seat.away; m.n++; }
     if (msg.t === 'guess') this.guess(by, msg);
-    if (msg.t === 'pick' && msg.no === m.no && m.phase === 'over' && this.book(msg.game)) {
+    if (msg.t === 'pick' && msg.no === m.no && m.phase === 'over' && this.knows(msg)) {
       m.next = { game: msg.game, option: msg.option, by };
       m.on = m.players.map((_, i) => i === by); // the others have to agree to this one
       m.n++;
@@ -249,6 +261,8 @@ export class Referee {
     if (msg.t === 'bye') { this.leave(by); if (m.phase === 'play' && this.allDone) this.show(); m.n++; }
     return { changed: m.n !== before };
   }
+  /** Whether there is such a game and such a kind of it. */
+  private knows({ game, option }: { game: string; option: string }) { try { return typeof option === 'string' && questionsOf(this.book(game)!, { option, seed: 'x' }).length > 0; } catch { return false; } }
   private guess(by: Who, { no, at, answer, ms }: Extract<Message, { t: 'guess' }>) {
     const m = this.match, { rules } = this, q = this.list[at];
     if (m.phase !== 'play' || no !== m.no || at !== m.at || this.done(by) || typeof answer !== 'string' || answer.length > 2000 || typeof ms !== 'number') return;
@@ -263,7 +277,7 @@ export class Referee {
     }
     const prize = rules.judge(q, answer);
     if (prize === undefined) {
-      if (m.missed[by].includes(answer)) return;
+      if (m.missed[by].includes(answer) || m.missed[by].length >= 300 || answer.length > 100) return;
       m.missed[by].push(answer);
       m.wrong[by]++;
       m.n++;

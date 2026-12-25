@@ -2,7 +2,7 @@
 // The rules are in crowd.ts. Everybody has a copy of the score, and one of them keeps it.
 import { answerList, dot, nameOf } from './answers';
 import './convoy.css';
-import { HEARTS, Keeper, MADE, MOST, READ, SECONDS, alive, askOf, barOf, heirs, legOf, living, newer, row, type Leg, type Note, type Party, type Seat, limitOf, votesFor, timeFor } from './crowd';
+import { HEARTS, Keeper, MADE, MOST, READ, SECONDS, alive, askOf, barOf, farther, heirs, legOf, living, newer, row, whole, type Leg, type Note, type Party, type Seat, limitOf, votesFor, voting, timeFor } from './crowd';
 import { desk, type Desk } from './desk';
 import { el } from './dom';
 import { newCode, readCode } from './duel';
@@ -12,7 +12,7 @@ import { asks, prepareAsks, promptOf } from './party';
 import { RANKS, forgive, isName, rank, read, reward } from './questions';
 import { scraps } from './rare';
 import { makeRoad, smallCar } from './road';
-import { keepRoom, roomOf, seat as seatIn, sit } from './seats';
+import { alone, awake, invitation, keepRoom, roomOf, seat as seatIn, sit } from './seats';
 import { svg } from './shapes';
 import { button, plural, type Side, type SideHost } from './side';
 import { play, soundSwitch } from './sound';
@@ -62,7 +62,7 @@ export function convoy(host: SideHost, invited?: string): Side {
   let line: Line | undefined, keeper: Keeper | undefined, party: Party | undefined;
   let calls = 0, closed = false, knocking = 0, ready = false;
   /** By the clock on the wall, which goes on while a phone sleeps. */
-  let last = Date.now(), beat = 0, heard = 0, followed = 0, posted = 0;
+  let last = Date.now(), beat = 0, heard = 0, followed = 0, claimed = 0, posted = 0;
   let left = 0, drawn = '';
   /** An answer that the keeper has not seen yet: sent again until the score shows it. */
   let outbox: Extract<Note, { t: 'say' | 'pass' }> | undefined;
@@ -76,7 +76,7 @@ export function convoy(host: SideHost, invited?: string): Side {
   const at = () => party!.legs.length - 1;
   const myTurn = () => !!party && party.phase === 'play' && party.turn === mine() && alive(my()) && !outbox;
   const boss = () => party?.seats.find((s) => s.id === party!.host)?.name ?? 'your friend';
-  const remember = () => { if (code) keep({ code, me, ...(party ? { party } : {}) }); };
+  const remember = () => { if (code) keep({ code, me, ...(party ? { party: { ...keeper?.party ?? party, left } } : {}) }); };
 
   void loadNotes().catch(() => {}); // without them the lists only say less
   async function fetchLists() {
@@ -93,6 +93,8 @@ export function convoy(host: SideHost, invited?: string): Side {
   // ---- The door ----------------------------------------------------------------------
   function shut() {
     calls++;
+    awake(false);
+    board?.close();
     keep();
     line?.close();
     line = keeper = party = outbox = ballot = board = undefined;
@@ -103,6 +105,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     if (problem) invited = undefined; // then show everything there is to do
     shut();
     code = '';
+    invitation(invited ? `#party=${invited}` : '');
     host.scene('soundings', false);
     const name = el('input', { type: 'text', value: me.name, placeholder: 'Write your name', maxLength: 14, autocomplete: 'off', spellcheck: false });
     const room = el('input', { type: 'text', value: typed, placeholder: 'ABCD', maxLength: 8, autocomplete: 'off', spellcheck: false, className: 'code' });
@@ -124,6 +127,7 @@ export function convoy(host: SideHost, invited?: string): Side {
     host.refresh();
   }
   async function dial(c: string) {
+    awake(true);
     code = c;
     const call = ++calls;
     try {
@@ -137,19 +141,25 @@ export function convoy(host: SideHost, invited?: string): Side {
   async function open(from?: Party) {
     code = code || newCode();
     keeper = new Keeper(me, from);
+    void alone(me.id);
     sit(code, me.id);
     take(keeper.party);
     await dial(code);
   }
-  async function enter(c: string) {
+  /** `own`: your seat, when this tab still knows it. */
+  async function enter(c: string, own = seatIn(c) ?? me.id) {
     knocking = Date.now();
     typed = code = c;
-    me.id = seatIn(c) ?? me.id;
-    sit(c, me.id);
-    remember();
+    invitation();
     host.scene('soundings', false);
     knock('One moment.');
     host.refresh();
+    const call = ++calls;
+    me.id = await alone(own) ? own : Math.random().toString(36).slice(2); // or another tab sits there
+    void alone(me.id);
+    if (closed || call !== calls) return;
+    sit(c, me.id);
+    remember();
     await dial(c);
   }
   let knocked = '';
@@ -195,7 +205,8 @@ export function convoy(host: SideHost, invited?: string): Side {
     if (m.t === 'typing') { const s = party?.seats[party.turn]; if (s && s.id === m.id && s.id !== me.id) { typing = String(m.text).slice(0, 40); board?.typing(typing); } return; }
     if (m.t === 'party') {
       const p = m.party;
-      if (!p || !Array.isArray(p.seats) || !Array.isArray(p.legs)) return;
+      if (!p) return;
+      if (p.made === MADE && !whole(p)) return;
       if (keeper) return meet(p);
       if (!p.seats.some((s) => s.id === me.id && !s.gone)) { if (party && p.term >= party.term && Date.now() - posted > AGAIN) { posted = Date.now(); greet(); } return; }
       if (party && !newer(p, party)) return;
@@ -218,7 +229,8 @@ export function convoy(host: SideHost, invited?: string): Side {
   function meet(p: Party) {
     if (p.host === me.id) return;
     if (!newer(p, keeper!.party)) return tell();
-    if (Date.now() - followed < LOST && p.seats.length > 2) { keeper!.party.term = p.term + 1; return tell(); }
+    // Once: with followers on both sides they would shout each other down for ever.
+    if (Date.now() - claimed > 2 * LOST && ((Date.now() - followed < LOST && p.seats.length > 2) || farther(keeper!.party, p))) { claimed = Date.now(); keeper!.party.term = p.term + 1; return tell(); }
     if (p.made !== MADE) return;
     keeper = undefined;
     heard = Date.now();
@@ -427,7 +439,7 @@ export function convoy(host: SideHost, invited?: string): Side {
       if (s.id === me.id) return task.replaceChildren(el('b', { textContent: 'Your turn' }), outbox ? ' ' : '. Say one that nobody said yet.');
       task.replaceChildren(el('b', { textContent: s.name }), s.away ? ' lost the connection' : text ? ' is typing ' : ' is thinking', ...(text ? [el('q', { textContent: text })] : []));
     }
-    const votes = (l: Leg) => (l.votes ?? []).filter((i) => alive(party!.seats[i])).length;
+    const votes = (l: Leg) => (l.votes ?? []).filter((i) => voting(party!.seats[i])).length;
     /** Skipping costs nobody anything, but it takes more than one. */
     function skipper(l: Leg) {
       const mine_ = ballot ? ballot.on : !!l.votes?.includes(mine()), n = votes(l), need = votesFor(party!);
@@ -533,8 +545,10 @@ export function convoy(host: SideHost, invited?: string): Side {
       const place = heirs(party).findIndex((s) => s.id === me.id);
       if (passed > LOST) heard = now; // we were asleep, not they
       else if (heard && line?.up && place >= 0 && now - heard > LOST + place * LINE) {
-        keeper = new Keeper(me, party);
+        const waiting = [outbox, ballot];
+        keeper = new Keeper(me, { ...party, left });
         outbox = ballot = undefined;
+        for (const m of waiting) if (m) keeper.hear(m);
         take(keeper.party);
         tell();
       } else if (quiet() !== drawn.endsWith('true]')) draw();
@@ -549,12 +563,12 @@ export function convoy(host: SideHost, invited?: string): Side {
   if (before && (!invited || invited === before.code)) {
     ({ code, me } = before);
     // Whoever kept the score goes on with it, unless somebody else took over; they will hear about that.
-    if (before.party?.host === me.id && before.party.made === MADE) void open(before.party); else void enter(before.code);
+    if (before.party?.host === me.id && before.party.made === MADE) void alone(me.id).then((ok) => { if (!closed) void (ok ? open(before.party) : enter(before.code, me.id)); }); else void enter(before.code, me.id);
   } else door();
   return {
     kind: 'soundings',
     view: () => ({ score: '', of: '', over: false, clock: undefined, noClock: true }),
     enter() {},
-    close() { closed = true; clearInterval(timer); window.removeEventListener('pagehide', remember); board?.close(); leave(); keep(); line?.close(); },
+    close() { closed = true; awake(false); invitation(); clearInterval(timer); window.removeEventListener('pagehide', remember); board?.close(); leave(); keep(); line?.close(); },
   };
 }

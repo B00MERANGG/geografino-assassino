@@ -12,7 +12,7 @@ export async function connect(room: string, hear: (message: unknown) => void, ch
     return { send: (m) => c.postMessage(m), up: true, close: () => c.close() };
   }
   const { RealtimeClient } = await import('@supabase/realtime-js');
-  const client = new RealtimeClient(`${HOST.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: KEY } });
+  const client = new RealtimeClient(`${HOST.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: KEY }, heartbeatIntervalMs: 4000 });
   const channel = client.channel(`duel2-${room}`, { config: { broadcast: { self: false } } });
   let up = false;
   channel.on('broadcast', { event: 'm' }, ({ payload }) => hear(payload)).subscribe((status) => { up = status === 'SUBSCRIBED'; changed(); });

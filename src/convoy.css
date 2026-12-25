@@ -69,5 +69,7 @@
   .trek.crowd .reply { bottom: 8px; } .crowd .plain { height: 30px; }
 }
 @media (max-height: 520px) and (min-width: 600px) { #plate .seats[data-many=yes] { grid-template-columns: repeat(10, 1fr); } .seats[data-many=yes] li { grid-template-columns: 1fr; justify-items: center; } .seats[data-many=yes] .small-car { display: none; } .seats[data-many=yes] .name { max-width: 100%; font-size: 12px; } }
-@media (max-height: 520px) and (max-width: 599px) { .seats .small-car { display: none; } .seats li { padding: 1px 3px; } }
+@media (max-height: 520px) and (max-width: 599px) { .seats .small-car { display: none; } .seats li { padding: 1px 3px; }
+  /* With the keyboard open there is room for one row: yours and whoever's turn it is, and what has been said. */
+  #plate .seats[data-many=yes] { grid-template-columns: repeat(2, 1fr); } #plate .seats[data-many=yes] li:not(.us, .now, .hit) { display: none; } .page #plate .trek.crowd .question .step { display: none; } }
 @media (prefers-reduced-motion: reduce) { .land .one.now .body, .seats .hit, .fuel i, .fuel i.again { animation: none; } }

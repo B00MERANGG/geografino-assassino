@@ -11,4 +11,4 @@
 .standings b { font-variant-numeric: tabular-nums; } .standings .us { font-weight: 700; } .standings .away { opacity: .5; }
 #plate .leaf > div:has(> .standings) { width: 100%; min-width: 0; }
 /* One line on a phone, to swipe through: the map needs the room. */
-@media (max-width: 700px), (max-height: 520px) { #plate .standings { flex-wrap: nowrap; width: 100%; gap: 13px; margin-top: 6px; padding-top: 6px; overflow-x: auto; scrollbar-width: none; font-size: 14px; } .standings li { flex: none; } }
+@media (max-width: 700px), (max-height: 520px) { #plate .standings { flex-wrap: nowrap; width: 100%; gap: 13px; margin-top: 6px; padding-top: 6px; overflow-x: auto; scrollbar-width: none; font-size: 14px; } .standings li { flex: none; } .standings span { max-width: 7em; } }

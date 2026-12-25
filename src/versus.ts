@@ -2,12 +2,12 @@
 import { colourOf, type Arena, type Ring, type Stage } from './arena';
 import { desk, type Desk } from './desk';
 import { el } from './dom';
-import { MOST, Referee, VERSION, heirs, here, madeOf, newCode, newer, offer, points, present, questionsOf, readCode, type Match, type Message, type Who } from './duel';
+import { MOST, Referee, VERSION, farther, heirs, here, madeOf, newCode, newer, offer, points, present, questionsOf, readCode, whole, type Match, type Message, type Who } from './duel';
 import { ARENAS } from './duels';
 import { GAMES, type GameId } from './menu';
 import { connect, type Line } from './online';
 import { button, plural, type Side, type SideHost } from './side';
-import { keepRoom, roomOf, seat, sit } from './seats';
+import { alone as unshared, awake, invitation, keepRoom, roomOf, seat, sit } from './seats';
 import { store } from './storage';
 import './versus.css';
 
@@ -33,7 +33,8 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   let typed = invited ?? '';
   let line: Line | undefined, referee: Referee | undefined, match: Match | undefined, list: unknown[] = [];
   let me = { id: Math.random().toString(36).slice(2), name: store.name() }, code = '';
-  let left = 0, last = performance.now(), beat = 0, heard = 0, followed = 0, knocking = 0, closed = false;
+  /** By the clock on the wall, which goes on while a phone sleeps. */
+  let left = 0, last = Date.now(), beat = 0, heard = 0, followed = 0, claimed = 0, knocking = 0, closed = false;
   /** By the clock on the wall, which goes on while the page reloads. */
   let shownAt = 0;
   /** Messages to the referee that may have got lost: sent again until the match shows them. */
@@ -52,7 +53,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   /** "Bo", "Bo and Cy" or "3 people". */
   const all = (names: string[]) => (names.length > 2 ? `${names.length} people` : names.join(' and '));
   /** Nothing from the referee. */
-  const quiet = () => !referee && !!heard && performance.now() - heard > LOST - 3000;
+  const quiet = () => !referee && !!heard && Date.now() - heard > LOST - 3000;
   /** Everybody else lost their connection. */
   const alone = () => !!match && match.phase !== 'lobby' && present(match).length < 2 && match.players.some((p) => p.away);
   const trouble = () => (line && !line.up ? 'No connection. This page keeps trying.' : quiet() ? `Waiting for ${boss()}…`
@@ -82,6 +83,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   // ---- The door ----------------------------------------------------------------------
   function shut() {
     calls++;
+    awake(false);
     endStage();
     keep();
     line?.close();
@@ -91,6 +93,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     if (problem) invited = undefined; // then show everything there is to do
     shut();
     code = '';
+    invitation(invited && `#duel=${invited}`);
     scene(false);
     const name = el('input', { type: 'text', value: me.name, placeholder: 'Write your name', maxLength: 14, autocomplete: 'off', spellcheck: false });
     const room = el('input', { type: 'text', value: typed, placeholder: 'ABCD', maxLength: 8, autocomplete: 'off', spellcheck: false, className: 'code' });
@@ -119,6 +122,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     return b;
   }));
   async function dial(c: string) {
+    awake(true);
     code = c;
     const call = ++calls;
     try {
@@ -132,20 +136,26 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   async function open(option: string, from?: Match) {
     referee = new Referee(rulesOf, me, from ?? { game, option });
     code = code || newCode();
+    void unshared(me.id);
     sit(code, me.id);
     take(referee.match);
     if (!referee) return; // it could not be read any more
     await dial(code);
   }
-  async function enter(c: string) {
-    knocking = performance.now();
+  /** `own`: your seat, when this tab still knows it. */
+  async function enter(c: string, own = seat(c) ?? me.id) {
+    knocking = Date.now();
     typed = code = c;
-    me.id = seat(c) ?? me.id;
-    sit(c, me.id);
-    keep({ code: c, me, game, tried: kept()?.tried });
+    invitation();
     scene(false);
     knock('One moment.');
     host.refresh();
+    const call = ++calls;
+    me.id = await unshared(own) ? own : Math.random().toString(36).slice(2); // or another tab sits there
+    void unshared(me.id);
+    if (closed || call !== calls) return;
+    sit(c, me.id);
+    keep({ code: c, me, game, tried: kept()?.tried });
     await dial(c);
   }
 
@@ -158,7 +168,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   }
 
   // ---- Messages ----------------------------------------------------------------------
-  const tell = () => { if (referee) { line?.send({ t: 'match', match: referee.match } satisfies Message); beat = performance.now(); } };
+  const tell = () => { if (referee) { line?.send({ t: 'match', match: referee.match } satisfies Message); beat = Date.now(); } };
   /** Whether the referee has dealt with a message. */
   function arrived(m: Message, now: Match): boolean {
     const us = now.players.findIndex((p) => p.id === me.id);
@@ -177,7 +187,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     if (!referee) {
       if (m.t !== 'match') outbox.push(m);
       if (!line?.up) host.toast('No connection just now. It is sent as soon as there is one.', 2600); else line.send(m);
-      posted = performance.now();
+      posted = Date.now();
       return true;
     }
     if (referee.hear(m).changed) { take(referee.match); tell(); }
@@ -186,22 +196,23 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   function hear(m: Message) {
     if (closed || !m || typeof m !== 'object' || (m.t === 'match' && !(m.match && Array.isArray(m.match.players) && Array.isArray(m.match.won) && Array.isArray(m.match.missed)))) return;
     step(); // a hidden tab has slow timers, but messages come through
-    if ((m as { t: string }).t === 'party') { const c = code; code = ''; keepRoom('geografino.party', { code: c, me }); return host.meet('soundings', c); } // the room of an expedition
+    if ((m as { t: string }).t === 'party') { if (match || !knocking) return; const c = code; code = ''; keepRoom('geografino.party', { code: c, me }); return host.meet('soundings', c); } // the room of an expedition
     if (m.t === 'full') { if (m.to === me.id && !match) door(`This room is full: ${MOST} people is the most.`); return; }
     if (m.t === 'match') {
       const next = m.match;
       if (next.v !== VERSION) { if (!match || next.term === undefined) differ(); return; }
+      if (!whole(next)) return;
       if (referee) return meet(next);
-      if (!next.players.some((p) => p.id === me.id && !p.gone)) { if (match && next.term >= match.term && performance.now() - posted > AGAIN) { posted = performance.now(); greet(); } return; }
+      if (!next.players.some((p) => p.id === me.id && !p.gone)) { if (match && next.term >= match.term && Date.now() - posted > AGAIN) { posted = Date.now(); greet(); } return; }
       if (match && !newer(next, match)) return;
-      heard = performance.now();
+      heard = Date.now();
       if (next.host !== me.id) return take(next);
       referee = new Referee(rulesOf, me, next); // it was handed over to us
       take(referee.match);
       return tell();
     }
     if (!referee) return;
-    if (m.t === 'ping' && m.host === me.id) followed = performance.now();
+    if (m.t === 'ping' && m.host === me.id) followed = Date.now();
     const { changed, full } = referee.hear(m);
     if (full) line?.send({ t: 'full', to: full } satisfies Message);
     if (changed) { take(referee.match); tell(); }
@@ -210,10 +221,11 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   function meet(next: Match) {
     if (next.host === me.id) return;
     if (!newer(next, referee!.match)) return tell();
-    if (performance.now() - followed < LOST && next.players.length > 2) { referee!.match.term = next.term + 1; return tell(); }
+    // Once: with followers on both sides they would shout each other down for ever.
+    if (Date.now() - claimed > 2 * LOST && ((Date.now() - followed < LOST && next.players.length > 2) || farther(referee!.match, next))) { claimed = Date.now(); referee!.match.term = next.term + 1; return tell(); }
     referee = undefined;
     match = undefined;
-    heard = performance.now();
+    heard = Date.now();
     if (next.players.some((p) => p.id === me.id)) take(next);
     greet();
   }
@@ -229,6 +241,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       try { dealt = questionsOf(rules, next); } catch (e) { console.warn(e); return differ(); }
       if (madeOf(rules, dealt) !== next.made) return differ();
     }
+    if (next.seed && next.at >= dealt.length) return;
     const fresh = !old || old.no !== next.no || old.at !== next.at || (old.phase !== next.phase && next.phase === 'play');
     if (fresh) { endStage(); tried = []; pending.clear(); sent = false; host.clearInput(); }
     match = structuredClone(next);
@@ -241,6 +254,11 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     if (!old) { // after a reload: what was tried before
       const t = kept()?.tried;
       if (t && t.no === match.no && t.at === match.at) { tried = [...t.list]; shownAt = t.since; }
+      else if (match.phase === 'play') { // or closed the tab, or only comes now: the question has been there for a while
+        const { rules } = arena(), time = rules.time(list[match.at], match.option);
+        tried = [...match.missed[mine()] ?? []];
+        shownAt = Date.now() - (time ? time - left : left);
+      }
     }
     if ((match.phase === 'play' || match.phase === 'shown') && !stage) {
       scene(!!arena().onMap);
@@ -346,9 +364,9 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   /** A match without a time limit may be an hour's work: one stray click must not end it. */
   let sure = 0;
   function surrender() {
-    const long = !arena().rules.time(list[match!.at], match!.option), asked = performance.now() < sure;
+    const long = !arena().rules.time(list[match!.at], match!.option), asked = Date.now() < sure;
     return button(long && asked ? 'Press again to give up' : list.length === 1 ? 'I give up' : 'I give up on this one', () => {
-      const now = performance.now();
+      const now = Date.now();
       if (!long || (now < sure && now > sure - 3500)) { sure = 0; return on(); }
       if (now < sure) return; // the second half of a double click
       sure = now + 4000;
@@ -409,7 +427,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
       : [...wants, ...(going ? [el('p', { textContent: `Waiting for ${boss()} to start.` })] : [button(wish ? 'Play that' : 'Play again', on)])];
     const more = !enough ? [] : choosing ? [el('h3', { textContent: nameOfGame(choosing) }), choices(choosing, (o) => pickNext(choosing, o)), button('Back', () => { choosing = ''; redraw(); }, 'plain')] : [el('h3', { textContent: 'Or play something else together' }), others];
     const left = m.players.filter((q) => q.gone).map((q) => q.name);
-    const winner = !played ? `${all(top.map(nameOf))} won the match.` : top.length > 1 ? (two ? 'A draw.' : `${top.includes(us) ? all(['You', ...top.filter((i) => i !== us).map(nameOf)]) : all(top.map(nameOf))} share first place.`) : top[0] === us ? 'You won the match.' : `${nameOf(top[0])} won the match.`;
+    const winner = !played ? `${all(top.map(nameOf))} won the match.` : !p[top[0]] ? 'Nobody scored this time.' : top.length > 1 ? (two ? 'A draw.' : `${top.includes(us) ? all(['You', ...top.filter((i) => i !== us).map(nameOf)]) : all(top.map(nameOf))} share first place.`) : top[0] === us ? 'You won the match.' : `${nameOf(top[0])} won the match.`;
     const place = (i: number) => 1 + order.filter((o) => p[o.i] > p[i]).length;
     table().open([
       el('p', { className: 'step', textContent: two && played ? `You against ${nameOf(order.find(({ i }) => i !== us)!.i)}` : `${nameOfGame(game)}, ${order.length} players` }),
@@ -428,7 +446,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     try { onStep(); } finally { stepping = false; }
   }
   function onStep() {
-    const now = performance.now(), passed = now - last;
+    const now = Date.now(), passed = Math.max(0, now - last);
     last = now;
     if (knocking) {
       if (now - knocking > KNOCKS) knock(line?.up ? 'Nobody there yet. Your friend has to have the page open. Check the letters too. This page keeps trying.' : 'No connection. This page keeps trying.');
@@ -472,7 +490,7 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
   if (before && (!invited || invited === before.code)) {
     ({ code, me, game } = before);
     // Whoever was the referee goes on with it, unless somebody else took over; they will hear about that.
-    if (before.match?.host === me.id && before.match.v === VERSION) void open(before.match.option, before.match); else void enter(before.code);
+    if (before.match?.host === me.id && before.match.v === VERSION) void unshared(me.id).then((ok) => { if (!closed) void (ok ? open(before.match!.option, before.match) : enter(before.code, me.id)); }); else void enter(before.code, me.id);
   } else door();
   return {
     get kind() { return game; },
@@ -491,6 +509,6 @@ export function versus(first: GameId, host: SideHost, invited?: string): Side {
     enter(text) { if (stage && can()) stage.enter?.(text); },
     click(hit, place) { stage?.click?.(hit, place); },
     tick() { stage?.tick?.(); },
-    close() { closed = true; clearInterval(beatTimer); window.removeEventListener('pagehide', remember); endStage(); leave(); keep(); line?.close(); },
+    close() { closed = true; awake(false); invitation(); clearInterval(beatTimer); window.removeEventListener('pagehide', remember); endStage(); leave(); keep(); line?.close(); },
   };
 }
